@@ -678,27 +678,25 @@ export function applyDefaults(options: BymaxCacheModuleOptions): Readonly<Resolv
 
 /**
  * Every top-level option, as a complete record: an option added to the interface fails the type
- * check here until it is listed, so the snapshot cannot miss one. Only the keys are read.
+ * check here until it is listed, so the snapshot cannot miss one. Only the keys are read; each value is a placeholder.
  */
-// Stryker disable BooleanLiteral: only the keys of the record are read, so flipping a `true` value changes nothing
-export const OPTION_KEYS: Readonly<Record<keyof BymaxCacheModuleOptions, true>> = {
-  mode: true,
-  connection: true,
-  sentinel: true,
-  cluster: true,
-  namespace: true,
-  keySeparator: true,
-  keyEscaping: true,
-  serializer: true,
-  events: true,
-  shutdownTimeoutMs: true,
-  pubsubMaxConcurrentHandlers: true,
-  pubsubMaxQueuedMessages: true,
-  allowFlushInProduction: true,
-  isGlobal: true,
-  scripts: true
+export const OPTION_KEYS: Readonly<Record<keyof BymaxCacheModuleOptions, 0>> = {
+  mode: 0,
+  connection: 0,
+  sentinel: 0,
+  cluster: 0,
+  namespace: 0,
+  keySeparator: 0,
+  keyEscaping: 0,
+  serializer: 0,
+  events: 0,
+  shutdownTimeoutMs: 0,
+  pubsubMaxConcurrentHandlers: 0,
+  pubsubMaxQueuedMessages: 0,
+  allowFlushInProduction: 0,
+  isGlobal: 0,
+  scripts: 0
 }
-// Stryker restore BooleanLiteral
 
 /**
  * Validates the consumer options and applies the defaults: the one sequence every entry

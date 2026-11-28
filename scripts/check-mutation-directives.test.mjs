@@ -95,7 +95,8 @@ for (const [shape, source] of [
   ['an empty list', 'export const allMutators = []\n'],
   ['no list', 'export const other = 1\n']
 ]) {
-  // Scenario: an instrumenter that yields no names would let every directive through unchecked.
+  // Scenario: an instrumenter yields no names. Without the guard the run would still fail, calling every
+  // named mutator unknown (empty list) or with a TypeError (no list); the guard gives the accurate error.
   test(`fails when the instrumenter exports ${shape} of mutators`, () => {
     const { status, output } = run(projectWithStubStryker(source))
     assert.equal(status, 1, output)

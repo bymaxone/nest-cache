@@ -9,11 +9,12 @@
  * the tick that opens the socket, and the object handed to Node has no prototype.
  */
 import { createConnection } from 'node:net'
-import type { Socket } from 'node:net'
+import type { NetConnectOpts, Socket } from 'node:net'
 import { connect as tlsConnect } from 'node:tls'
 import type { ConnectionOptions } from 'node:tls'
 
 import { AbstractConnector, SentinelConnector } from 'ioredis'
+import type { Redis } from 'ioredis'
 
 import { assertNoThen, pinned } from '../utils/settle'
 import { assertDriverUnshadowed, DRIVER_OPTION_NAMES } from './driver-option-names'
@@ -123,14 +124,16 @@ export class GuardedConnector extends AbstractConnector {
       return new NativePromise<Socket>((_resolve, reject) => reject(error))
     }
     this.connecting = true
-    const target = createObject(null)
+    // Without a prototype before the first assignment, so no setter planted on `Object.prototype` runs.
+    const target: ConnectionOptions & { family?: number | undefined } = {}
+    setPrototypeOf(target, null)
     const { path, host, port } = this.destinationOf(options)
     if (path) {
-      target['path'] = path
+      target.path = path
     } else {
-      if (port != null) target['port'] = port
-      if (host != null) target['host'] = host
-      if (options.family != null) target['family'] = options.family
+      if (port != null) target.port = port
+      if (host != null) target.host = host
+      if (options.family != null) target.family = options.family
     }
     const { tls } = options
     // `Object.assign` ignores an `undefined` source, so a connector without tls options hands Node nothing of it.
@@ -144,9 +147,7 @@ export class GuardedConnector extends AbstractConnector {
         }
         try {
           assertDriverUnshadowed()
-          this.stream = tls
-            ? tlsConnect(target as unknown as ConnectionOptions)
-            : createConnection(target as unknown as { path: string })
+          this.stream = tls ? tlsConnect(target) : createConnection(target as NetConnectOpts)
         } catch (error) {
           reject(error)
           return
@@ -204,6 +205,9 @@ interface IProbeClient {
   readonly options: Record<string, unknown>
 }
 
+/** The private method of `SentinelConnector` that builds a probe client. */
+type ConnectToSentinel = (endpoint: object, extra?: object) => IProbeClient
+
 /**
  * The connector of a sentinel client: ioredis's own `SentinelConnector` with the guard run before the connect
  * and again once it resolved, the socket's table of listeners sealed, and the same guard and shadows on the
@@ -222,12 +226,10 @@ export class GuardedSentinelConnector extends SentinelConnector {
    */
   public constructor(options: ConstructorParameters<typeof SentinelConnector>[0]) {
     super(options)
-    // `connectToSentinel` is private in the typings of ioredis, so it is replaced on the instance.
-    const self = this as unknown as {
-      connectToSentinel: (endpoint: object, extra?: object) => IProbeClient
-    }
-    const original = self.connectToSentinel.bind(this)
-    self.connectToSentinel = (endpoint, extra): IProbeClient => {
+    // `connectToSentinel` is private in the typings of ioredis, so it is replaced on the instance. Bracket
+    // access reaches it by a name the compiler still checks; ioredis declares it without a type.
+    const original: ConnectToSentinel = this['connectToSentinel'].bind(this)
+    this['connectToSentinel'] = (endpoint: object, extra?: object): IProbeClient => {
       const probe = original(endpoint, {
         ...extra,
         Connector: probeConnectorFor(endpoint as { host?: string; port?: number })
@@ -278,7 +280,8 @@ export class GuardedSentinelConnector extends SentinelConnector {
  * @param client - A client built with `GuardedSentinelConnector`.
  * @returns The same client.
  */
-export function bindSentinelEmitter<T extends object>(client: T): T {
-  ;(client as unknown as { connector: { emitter: unknown } }).connector.emitter = client
+export function bindSentinelEmitter<T extends Redis>(client: T): T {
+  // `connector` is private in the typings of ioredis, which declare it without a type.
+  client['connector'].emitter = client
   return client
 }

@@ -68,5 +68,7 @@ export function guardRefusal(reason: string, count: number): CacheException {
   )
   setPrototypeOf(error, PROTOTYPE)
   captureStackTrace(error, guardRefusal)
+  // The error is assembled without its constructor, which TypeScript cannot follow. A type predicate here
+  // would have no reachable false case: the prototype was set to the class's two lines up.
   return error as unknown as CacheException
 }
