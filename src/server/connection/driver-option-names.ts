@@ -31,10 +31,19 @@ import {
 
 /**
  * The names a standalone or sentinel client reads and the typed key records leave out (`ClusterRedisOptions`
- * omits `port`, `host`, `path`, `sentinels`, `retryStrategy` and `readOnly`), and `timeout`, which ioredis
- * reads and does not type.
+ * omits `port`, `host`, `path`, `sentinels`, `retryStrategy`, `readOnly` and, from 6.1.0,
+ * `maintNotifications`), and `timeout`, which ioredis reads and does not type.
  */
-const UNTYPED = ['host', 'path', 'port', 'readOnly', 'retryStrategy', 'sentinels', 'timeout']
+const UNTYPED = [
+  'host',
+  'maintNotifications',
+  'path',
+  'port',
+  'readOnly',
+  'retryStrategy',
+  'sentinels',
+  'timeout'
+]
 
 /** Every option name of a Redis client, a cluster and the options a cluster gives each node. */
 export const DRIVER_OPTION_NAMES: readonly string[] = [

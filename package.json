@@ -175,6 +175,7 @@
     "@stryker-mutator/typescript-checker": "^9",
     "@types/jest": "^30.0.0",
     "@types/node": "^24",
+    "@types/redis-errors": "^1.2.3",
     "@typescript-eslint/eslint-plugin": "^8.59.3",
     "@typescript-eslint/parser": "^8.59.3",
     "eslint": "^10.9.1",

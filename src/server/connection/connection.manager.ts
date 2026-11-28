@@ -9,6 +9,8 @@
  *
  * @see `docs/technical_specification.md` §11 — Connection Strategy
  */
+import type { ConnectionOptions as TlsConnectionOptions } from 'node:tls'
+
 import { HttpStatus, Inject, Injectable, Optional } from '@nestjs/common'
 import type { OnApplicationShutdown, OnModuleInit } from '@nestjs/common'
 import { Cluster, Redis } from 'ioredis'
@@ -76,6 +78,24 @@ type OwnedRedisOptions = Omit<RedisOptions, 'replyMapping'> & {
  */
 type OwnedClusterOptions = Omit<ClusterOptions, 'redisOptions'> & {
   redisOptions?: OwnedRedisOptions
+}
+
+/**
+ * The data nodes' `tls` as `sentinelTLS` takes it. `tls` also accepts a profile name where `sentinelTLS`
+ * takes an object only, so a name travels as `{ profile }`, which the driver resolves the same way.
+ *
+ * @param tls - The resolved `tls` of the data nodes.
+ * @returns An object for a profile name, otherwise the value as given.
+ */
+function sentinelTlsOf(
+  tls: NonNullable<RedisOptions['tls']>
+): NonNullable<RedisOptions['sentinelTLS']> {
+  if (typeof tls !== 'string') {
+    return tls
+  }
+  // The annotation keeps this checking under 6.0.x, whose `tls` has no string form.
+  const named: TlsConnectionOptions & { profile: string } = { profile: tls }
+  return named
 }
 
 /**
@@ -408,7 +428,7 @@ export class ConnectionManager implements OnModuleInit, OnApplicationShutdown {
       // discovery included.
       ...(this.#redisOptionsResolved.tls !== undefined && {
         enableTLSForSentinelMode: true,
-        sentinelTLS: this.#redisOptionsResolved.tls
+        sentinelTLS: sentinelTlsOf(this.#redisOptionsResolved.tls)
       })
     }
     // The cast sits on the result, not on the literal above: the instrumenter skips what is under `as`.

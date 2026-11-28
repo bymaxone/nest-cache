@@ -25,26 +25,73 @@ export interface ClosableClient {
 const DOWN_STATUSES: ReadonlySet<string> = new Set(['reconnecting', 'close', 'wait'])
 
 /**
- * Rejects what a down client still has queued, at once. A client in its retry delay has a stream that
- * is already closed, so disconnecting it emits no `close` and ioredis never flushes its queue: each
- * queued command would keep its own timeout timer, and the process alive, until it fires. ioredis has
- * no public call for the flush, only `flushQueue` on both client classes, declared private; it is
- * called when it is there and skipped when it is not or when it throws, so a release without it, or
- * with one that fails, leaves the queue to the command timeouts, as before. The error carries fixed text only.
+ * Calls the flush of one client, when it has one. ioredis has no public call for it, only `flushQueue`
+ * on both client classes, declared private; it is called when it is there and skipped when it is not or
+ * when it throws, so a release without it, or with one that fails, leaves that queue to the driver and
+ * to the command timeouts.
  *
- * @param client - The client that was just disconnected.
+ * @param holder - A client or a cluster node.
+ * @param error - What each queued command is rejected with.
+ */
+function flushOne(holder: unknown, error: CacheException): void {
+  try {
+    const flush: unknown = Reflect.get(Object(holder), 'flushQueue')
+    if (typeof flush === 'function') {
+      Reflect.apply(flush, holder, [error])
+    }
+  } catch {
+    // A private API of ioredis that fails or changed must not fail the application's shutdown.
+  }
+}
+
+/**
+ * The node clients of a cluster, where its in-flight and waiting commands live; none for a standalone
+ * client, or when the call fails or answers something else.
+ *
+ * @param client - The client being closed.
+ */
+function nodesOf(client: ClosableClient): readonly unknown[] {
+  try {
+    const nodes: unknown = Reflect.get(client, 'nodes')
+    const found: unknown = typeof nodes === 'function' ? Reflect.apply(nodes, client, []) : []
+    return Array.isArray(found) ? found : []
+  } catch {
+    return []
+  }
+}
+
+/** The library's own refusal for a command the shutdown will never send, with fixed text only. */
+function shutdownRefusal(): CacheException {
+  return new CacheException(CACHE_ERROR_CODES.CONNECTION_LOST, { reason: 'shutdown' })
+}
+
+/**
+ * Rejects what waits in a cluster's own queue once its quit has been called: a quitting cluster never
+ * becomes ready, so nothing there can still be sent, and the driver would reject it with its own plain
+ * error or leave it pending. A standalone client is left alone, because it sends its queue ahead of the
+ * `QUIT`.
+ *
+ * @param client - The client whose quit was just called.
+ */
+function rejectUnsendable(client: ClosableClient): void {
+  if (typeof Reflect.get(client, 'nodes') === 'function') {
+    flushOne(client, shutdownRefusal())
+  }
+}
+
+/**
+ * Rejects what a client and, for a cluster, its nodes still hold, with the library's own refusal
+ * carrying fixed text only. It runs before a disconnect: a client in its retry delay has a stream that
+ * is already closed, so a disconnect may emit no `close` and flush nothing, and a disconnect that does
+ * flush rejects each command with the driver's own plain error.
+ *
+ * @param client - The client being closed.
  */
 function rejectQueued(client: ClosableClient): void {
-  const flush: unknown = Reflect.get(client, 'flushQueue')
-  if (typeof flush === 'function') {
-    try {
-      Reflect.apply(flush, client, [
-        new CacheException(CACHE_ERROR_CODES.CONNECTION_LOST, { reason: 'shutdown' })
-      ])
-    } catch {
-      // A private API of ioredis that fails or changed must not fail the application's shutdown:
-      // the queue is left to the command timeouts, as when the method is missing.
-    }
+  const error = shutdownRefusal()
+  flushOne(client, error)
+  for (const node of nodesOf(client)) {
+    flushOne(node, error)
   }
 }
 
@@ -55,10 +102,10 @@ function rejectQueued(client: ClosableClient): void {
  * A live connection gets `QUIT` and at most `timeoutMs` to answer. When the quit rejects or the deadline
  * passes, `onForced` runs and the client is disconnected. A connect still in flight is quit or forced
  * within the same deadline. A client with no live socket (see {@link DOWN_STATUSES}) has nothing to quit:
- * it is disconnected without `onForced`, because nothing was forced, and what is queued on it is
- * rejected. A client that has ended is left
- * alone: it has nothing to quit and nothing to disconnect. When the promise machinery was replaced or
- * planted on, the close is not trusted to have been clean: it is forced.
+ * it is disconnected without `onForced`, because nothing was forced. In each of these, what is still
+ * queued on the client or on a cluster's nodes is rejected, before any disconnect. A client that has
+ * ended is left alone: it has nothing to quit and nothing to disconnect. When the promise machinery was
+ * replaced or planted on, the close is not trusted to have been clean: it is forced.
  *
  * @param client - The ioredis client to close.
  * @param timeoutMs - How long the graceful quit may take.
@@ -74,8 +121,8 @@ export async function closeClient(
     return
   }
   if (DOWN_STATUSES.has(client.status)) {
-    releaseClient(client)
     rejectQueued(client)
+    releaseClient(client)
     return
   }
   // The quit is clean only when it resolved before the deadline. A rejection, the deadline and a refusal
@@ -86,6 +133,8 @@ export async function closeClient(
     assertPromiseIntrinsics()
     const quit = client.quit()
     ignoreRejection(quit)
+    // Synchronously after the call: the driver may reject the same commands on the next tick.
+    rejectUnsendable(client)
     assertPromiseIntrinsics()
     const settlement = await pinned(settleWithin(quit, timeoutMs))
     if (settlement.kind === 'timeout') {
@@ -95,8 +144,13 @@ export async function closeClient(
   } catch {
     clean = false
   }
-  if (!clean) {
-    onForced()
-    releaseClient(client)
+  if (clean) {
+    // A clean quit can still leave commands behind: a cluster with no node yet answers it without
+    // sending anything, and nothing would ever settle what it queued.
+    rejectQueued(client)
+    return
   }
+  onForced()
+  rejectQueued(client)
+  releaseClient(client)
 }

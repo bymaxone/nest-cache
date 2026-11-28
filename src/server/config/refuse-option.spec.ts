@@ -189,7 +189,12 @@ const NOT_CREDENTIALS = [
   'db',
   'host',
   'port',
-  'tls'
+  'tls',
+  'maintEndpointType',
+  'maintRelaxedCommandTimeout',
+  'maintRelaxedSocketTimeout',
+  'shardedSubscriberHealthCheckInterval',
+  'subscriberNodeRole'
 ]
 
 /** The options that hold a credential: a number given to one is reported as the type only. */

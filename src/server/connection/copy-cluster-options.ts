@@ -14,10 +14,17 @@ import { readKey } from '../config/read-key'
 type ClusterRedisOptions = NonNullable<ClusterOptions['redisOptions']>
 
 /**
+ * Options ioredis declares from 6.1.0 on, named here so the records below are complete against the
+ * newest declarations and still type-check against 6.0.x, which has none of them.
+ */
+type NewerClusterKey = 'shardedSubscriberHealthCheckInterval' | 'subscriberNodeRole'
+type NewerNodeKey = 'maintEndpointType' | 'maintRelaxedCommandTimeout' | 'maintRelaxedSocketTimeout'
+
+/**
  * Every key of ioredis `ClusterOptions`. Typed as a complete record, so a key the driver adds fails
  * the type check here instead of being dropped.
  */
-export const CLUSTER_OPTION_KEYS: Record<keyof ClusterOptions, 0> = {
+export const CLUSTER_OPTION_KEYS: Record<keyof ClusterOptions | NewerClusterKey, 0> = {
   autoPipeliningIgnoredCommands: 0,
   clusterNodeRetryStrategy: 0,
   clusterRetryStrategy: 0,
@@ -38,15 +45,17 @@ export const CLUSTER_OPTION_KEYS: Record<keyof ClusterOptions, 0> = {
   retryDelayOnTryAgain: 0,
   scaleReads: 0,
   scripts: 0,
+  shardedSubscriberHealthCheckInterval: 0,
   shardedSubscribers: 0,
   showFriendlyErrorStack: 0,
   slotsRefreshInterval: 0,
   slotsRefreshTimeout: 0,
+  subscriberNodeRole: 0,
   useSRVRecords: 0
 }
 
 /** Every key of the options a cluster hands to each node, as ioredis declares them. */
-export const REDIS_OPTION_KEYS: Record<keyof ClusterRedisOptions, 0> = {
+export const REDIS_OPTION_KEYS: Record<keyof ClusterRedisOptions | NewerNodeKey, 0> = {
   Connector: 0,
   autoPipeliningIgnoredCommands: 0,
   autoResendUnfulfilledCommands: 0,
@@ -69,6 +78,9 @@ export const REDIS_OPTION_KEYS: Record<keyof ClusterRedisOptions, 0> = {
   keepAlive: 0,
   keyPrefix: 0,
   lazyConnect: 0,
+  maintEndpointType: 0,
+  maintRelaxedCommandTimeout: 0,
+  maintRelaxedSocketTimeout: 0,
   maxLoadingRetryTime: 0,
   maxRetriesPerRequest: 0,
   monitor: 0,
