@@ -25,6 +25,12 @@ export interface ClosableClient {
 const DOWN_STATUSES: ReadonlySet<string> = new Set(['reconnecting', 'close', 'wait'])
 
 /**
+ * The clients a close flushed while their handshake was still running. ioredis then reports errors
+ * about its own setup commands, which are the close at work and no driver failure.
+ */
+export const cutShort = new WeakSet<object>()
+
+/**
  * Calls the flush of one client, when it has one. ioredis has no public call for it, only `flushQueue`
  * on both client classes, declared private; it is called when it is there and skipped when it is not or
  * when it throws, so a release without it, or with one that fails, leaves that queue to the driver and
@@ -66,16 +72,6 @@ function shutdownRefusal(): CacheException {
 }
 
 /**
- * Whether an error is the refusal a close rejects waiting commands with. Rejecting a handshake command
- * that way makes ioredis report the refusal as an `error` of the client, which is no driver failure.
- *
- * @param error - What the client reported.
- */
-export function isShutdownRefusal(error: unknown): boolean {
-  return error instanceof CacheException && error.details?.['reason'] === 'shutdown'
-}
-
-/**
  * Rejects what waits in a cluster's own queue once its quit has been called: a quitting cluster never
  * becomes ready, so nothing there can still be sent, and the driver would reject it with its own plain
  * error or leave it pending. A standalone client is left alone, because it sends its queue ahead of the
@@ -98,6 +94,8 @@ function rejectUnsendable(client: ClosableClient): void {
  * @param client - The client being closed.
  */
 function rejectQueued(client: ClosableClient): void {
+  // `connect` is the status of a client whose socket is open and whose handshake is not done.
+  if (client.status === 'connect') cutShort.add(client)
   const error = shutdownRefusal()
   flushOne(client, error)
   for (const node of nodesOf(client)) {

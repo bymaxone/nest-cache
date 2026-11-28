@@ -3,20 +3,25 @@
  *
  * Layer: server. A port that accepts and does not complete the handshake keeps a client in `connect`
  * with the driver's own setup commands in flight. Rejecting them at shutdown makes ioredis report the
- * rejection as an `error` of the client, which must reach neither the host nor the boot verdict.
+ * rejection, or the failure of what it sends next, as an `error` of the client, which must reach neither
+ * the host nor the boot verdict.
  */
 import { createServer, type Socket } from 'node:net'
 
 import { applyDefaults } from '../config/default-options'
 import { CACHE_ERROR_CODES } from '../errors/cache-error-codes'
 import { CacheException } from '../errors/cache.exception'
-import { closeClient } from '../utils/close-client'
+import { closeClient, cutShort } from '../utils/close-client'
 import { ConnectionManager } from './connection.manager'
 
 /** How far the fake server takes the handshake: nowhere, or up to the ready check. */
-type Stage = 'before HELLO is answered' | 'during the ready check'
+type Stage = 'before HELLO is answered' | 'after only HELLO is answered' | 'during the ready check'
 
-const STAGES: readonly Stage[] = ['before HELLO is answered', 'during the ready check']
+const STAGES: readonly Stage[] = [
+  'before HELLO is answered',
+  'after only HELLO is answered',
+  'during the ready check'
+]
 
 /** The replies of the handshake commands the ready-check stage answers; `INFO` is never answered. */
 const REPLIES: Readonly<Record<string, string>> = {
@@ -33,7 +38,9 @@ async function stallingServer(stage: Stage): Promise<{ port: number; close: () =
       if (stage === 'before HELLO is answered') return
       // One reply per command: a command is an array whose first bulk string is its name.
       for (const [, name] of data.toString().matchAll(/\*\d+\r\n\$\d+\r\n([A-Za-z]+)\r\n/g)) {
-        const reply = REPLIES[(name ?? '').toUpperCase()]
+        const command = (name ?? '').toUpperCase()
+        if (stage === 'after only HELLO is answered' && command !== 'HELLO') continue
+        const reply = REPLIES[command]
         if (reply !== undefined) socket.write(reply)
       }
     })
@@ -125,17 +132,15 @@ describe.each(STAGES)('a shutdown %s', (stage) => {
   })
 })
 
-describe('an error that is not the shutdown refusal', () => {
-  // Scenario: the client reports a library exception of another kind, or one without details.
-  // Rule: only the shutdown's own refusal is held back.
+describe('an error the close did not raise', () => {
+  // Scenario: the client reports errors before any close, one of them reading like the refusal.
+  // Rule: only what a close raises is held back.
   it.each([
-    ['another reason', new CacheException(CACHE_ERROR_CODES.CONNECTION_LOST, { reason: 'other' })],
-    ['no details', new CacheException(CACHE_ERROR_CODES.CONNECTION_LOST)],
-    ['a driver error', new Error('boom')],
     [
-      'a plain error saying shutdown',
-      Object.assign(new Error('boom'), { details: { reason: 'shutdown' } })
-    ]
+      'the refusal itself',
+      new CacheException(CACHE_ERROR_CODES.CONNECTION_LOST, { reason: 'shutdown' })
+    ],
+    ['a driver error', new Error('boom')]
   ])('still reaches the host: %s', async (_name, error) => {
     const { manager, errors, close } = await managerAt('before HELLO is answered')
     const client = manager.getClient()
@@ -146,4 +151,36 @@ describe('an error that is not the shutdown refusal', () => {
 
     expect(errors[0]).toMatchObject({ role: 'main', err: error })
   })
+
+  // Scenario: an error raised by the close carries the arguments of the command it was for.
+  // Rule: it is redacted all the same, because a listener of the host still receives it.
+  it('is redacted even when it is not reported', async () => {
+    const { manager, errors, close } = await managerAt('before HELLO is answered')
+    const client = manager.getClient()
+    await settle()
+    await manager.onApplicationShutdown()
+    const error = Object.assign(new Error('boom'), {
+      command: { name: 'hello', args: ['3', 'AUTH', 'user', 'secret-value'] }
+    })
+    const reported = errors.length
+
+    client.emit('error', error)
+    close()
+
+    expect(errors).toHaveLength(reported)
+    expect(error).not.toHaveProperty('command')
+  })
+
+  // Scenario: a client is closed from a state with no handshake running.
+  // Rule: its later errors are reported as usual.
+  it.each(['ready', 'reconnecting', 'connecting'])(
+    'does not mark a client closed while %s',
+    async (status) => {
+      const client = { status, quit: () => Promise.resolve('OK'), disconnect: () => undefined }
+
+      await closeClient(client, 100, () => undefined)
+
+      expect(cutShort.has(client)).toBe(false)
+    }
+  )
 })
