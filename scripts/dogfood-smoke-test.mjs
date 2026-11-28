@@ -336,8 +336,9 @@ try {
   if (consumerDir) {
     try {
       rmSync(consumerDir, { recursive: true, force: true })
-    } catch {
-      // ignore
+    } catch (err) {
+      // A leftover temp directory says nothing about the package, so it is reported, not failed.
+      console.warn(`Could not remove ${consumerDir}: ${String(err.message)}`)
     }
   }
 }
