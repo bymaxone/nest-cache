@@ -68,7 +68,7 @@ export default [
       'no-undef': 'off',
       'no-unused-vars': 'off',
       '@typescript-eslint/no-unused-vars': [
-        'warn',
+        'error',
         {
           argsIgnorePattern: '^_',
           varsIgnorePattern: '^_',
@@ -104,13 +104,13 @@ export default [
           fixStyle: 'separate-type-imports'
         }
       ],
-      '@typescript-eslint/no-empty-function': 'warn',
+      '@typescript-eslint/no-empty-function': 'error',
 
       // Code quality
       'prefer-const': 'error',
       'no-var': 'error',
-      'no-empty': ['error', { allowEmptyCatch: true }],
-      'no-console': ['warn', { allow: ['warn', 'error'] }],
+      'no-empty': 'error',
+      'no-console': ['error', { allow: ['warn', 'error'] }],
 
       // Security — block dynamic code evaluation
       'no-eval': 'error',
@@ -135,8 +135,10 @@ export default [
       ],
 
       // Security plugin rules
-      'security/detect-object-injection': 'warn',
-      'security/detect-non-literal-regexp': 'warn',
+      // Off: it reports every computed access and has no option to narrow it. Own-key reads on
+      // untrusted names are held by review and by the specs.
+      'security/detect-object-injection': 'off',
+      'security/detect-non-literal-regexp': 'error',
       'security/detect-possible-timing-attacks': 'error',
 
       // Import ordering — node: → external → internal → parent/sibling
@@ -163,7 +165,7 @@ export default [
       'import-x/no-self-import': 'error',
 
       // Prettier — reads from .prettierrc (no inline options to avoid conflicts)
-      'prettier/prettier': 'warn'
+      'prettier/prettier': 'error'
     }
   },
 
@@ -183,7 +185,7 @@ export default [
     rules: {
       'no-eval': 'error',
       'no-new-func': 'error',
-      'security/detect-object-injection': 'warn'
+      'security/detect-object-injection': 'off'
     }
   },
 
@@ -219,7 +221,7 @@ export default [
           ]
         }
       ],
-      'security/detect-object-injection': 'warn'
+      'security/detect-object-injection': 'off'
     }
   },
 
@@ -227,7 +229,7 @@ export default [
   // — Jest + Node globals. `no-explicit-any`, `explicit-module-boundary-types` and `no-console`
   // are enforced here too; this block's `no-console` allows no method.
   {
-    files: ['**/*.spec.ts', '**/*.test.ts', '**/__tests__/**/*.ts'],
+    files: ['**/*.spec.ts', '**/*.test.ts', '**/__tests__/**/*.ts', 'test/**/*.ts'],
     languageOptions: {
       parser: tsParser,
       parserOptions: {
@@ -245,7 +247,10 @@ export default [
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/explicit-module-boundary-types': 'error',
-      '@typescript-eslint/no-unused-vars': 'off',
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }
+      ],
       'no-unused-vars': 'off',
       'no-undef': 'off',
       'no-console': 'error'

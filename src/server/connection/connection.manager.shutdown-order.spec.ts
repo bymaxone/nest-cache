@@ -16,11 +16,7 @@ import { CacheService } from '../services/cache.service'
 import { PubSubService } from '../services/pubsub.service'
 import { BymaxCacheModule } from '../bymax-cache.module'
 
-import type {
-  BeforeApplicationShutdown,
-  OnApplicationShutdown,
-  OnModuleDestroy
-} from '@nestjs/common'
+import type { BeforeApplicationShutdown, OnModuleDestroy } from '@nestjs/common'
 
 // Hoisted registry the mock factory fills with every client the module opens.
 var clients: ScriptedClient[]

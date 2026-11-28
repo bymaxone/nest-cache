@@ -4,7 +4,6 @@
  *
  * Layer: server.
  */
-import { DEFAULT_KEY_SEPARATOR } from '../constants/default-namespace'
 import { CACHE_ERROR_CODES } from '../errors/cache-error-codes'
 import { CacheException } from '../errors/cache.exception'
 import { validateOptions } from './default-options'

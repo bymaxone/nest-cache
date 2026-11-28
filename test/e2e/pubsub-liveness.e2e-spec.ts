@@ -129,7 +129,7 @@ describe('Pub/Sub liveness (real Redis)', () => {
     await app.get(PubSubService).subscribe('c4', () => undefined)
     const id = redis.container.getId()
     execFileSync('docker', ['pause', id])
-    let elapsed = 0
+    let elapsed: number
     try {
       const started = Date.now()
       await app.close()
@@ -157,7 +157,7 @@ describe('Pub/Sub liveness (real Redis)', () => {
     await app.get(PubSubService).subscribe('whole', () => undefined)
     const id = redis.container.getId()
     execFileSync('docker', ['pause', id])
-    let elapsed = 0
+    let elapsed: number
     try {
       const started = Date.now()
       await app.close()
