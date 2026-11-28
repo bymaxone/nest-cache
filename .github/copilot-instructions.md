@@ -1,6 +1,6 @@
 # nest-cache — Repository Instructions
 
-`@bymax-one/nest-cache` is a public npm library: a typed Redis cache for NestJS 11+ built on **ioredis 6**, with key namespacing, Pub/Sub, and a Lua script manager. Runtime: Node 24+. Package manager: pnpm.
+`@bymax-one/nest-cache` is a public npm library: a typed Redis cache for NestJS 11 built on **ioredis 6**, with key namespacing, Pub/Sub, and a Lua script manager. Runtime: Node 24+. Package manager: pnpm.
 
 ## Commands
 
@@ -30,7 +30,7 @@ src/
 
 ## Non-negotiable rules
 
-1. **`package.json → "dependencies"` must remain empty** — every runtime requirement lives in `peerDependencies` (`@nestjs/*`, `ioredis`, `reflect-metadata`, and the optional peers of `./metrics` and `./observability`). Adding a real dependency is a breaking change to the supply-chain contract.
+1. **`package.json → "dependencies"` must remain empty** — every runtime requirement lives in `peerDependencies`. Adding a real dependency is a breaking change to the supply-chain contract.
 2. **Error codes are namespaced `cache.*`** via `CACHE_ERROR_CODES` (append-only — never rename/remove without a major bump). Throw `CacheException`, never raw errors.
 3. **ioredis 6 only** — the single Redis client peer. No `redis`/node-redis.
 4. **DI tokens are `Symbol`** (`BYMAX_CACHE_*`) and **`@Inject(TOKEN)` is explicit** on every provider (tsup strips decorator metadata — implicit DI breaks after publish).
