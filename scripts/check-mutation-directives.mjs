@@ -27,8 +27,13 @@
  * is happening, which on this repo is post-merge — too late to block the change.
  *
  * The mutator list is read from the installed Stryker. It lives behind an internal
- * path, so a failure to load it downgrades that single check to a notice rather than
- * failing the build on a Stryker upgrade.
+ * path, and a failure to load it fails the gate: without the list a directive that
+ * silences nothing would pass.
+ *
+ * The list is version-specific and is read from the Stryker installed in the tree under
+ * inspection. Instrumenter releases add and rename mutators, so the same directive can be
+ * valid in one repository and silence nothing in another; only that tree's own Stryker
+ * can say which.
  */
 
 import { readdirSync, readFileSync, statSync } from 'node:fs'
@@ -61,30 +66,36 @@ const TOOL_DIRECTIVE_RE =
 /**
  * Resolves the mutator names the installed Stryker knows about.
  *
- * @returns {Promise<readonly string[] | null>} The names, or `null` when the internal
- *   module cannot be loaded — the caller then skips the name check.
+ * @returns {Promise<readonly string[]>} The names.
+ * @throws {Error} When the internal module cannot be loaded or exports no mutator.
  */
 async function loadMutatorNames() {
-  try {
-    const require = createRequire(import.meta.url)
-    // The instrumenter is a transitive dependency, so under pnpm's strict layout it is
-    // reachable from `core`'s own directory rather than from this package's root. `paths`
-    // entries are directories to start the `node_modules` walk from, hence the `dirname`.
-    const core = dirname(require.resolve('@stryker-mutator/core'))
-    const entry = require.resolve('@stryker-mutator/instrumenter', { paths: [core] })
-    const module = await import(pathToFileURL(join(entry, '..', 'mutators', 'index.js')).href)
-    const names = module.allMutators?.map((/** @type {{ name: string }} */ m) => m.name)
-    return Array.isArray(names) && names.length > 0 ? names : null
-  } catch {
-    return null
+  // Resolved from the tree being inspected, not from this file. The two differ the
+  // moment the script is run against another checkout, and then the mutator list
+  // comes from the wrong Stryker: a directive naming a mutator its own Stryker has
+  // and this one does not is reported as silencing nothing, which is a false
+  // positive of the most expensive kind -- acting on it deletes a working directive.
+  const require = createRequire(join(process.cwd(), 'package.json'))
+  // The instrumenter is a transitive dependency, so under pnpm's strict layout it is
+  // reachable from `core`'s own directory rather than from this package's root. `paths`
+  // entries are directories to start the `node_modules` walk from, hence the `dirname`.
+  const core = dirname(require.resolve('@stryker-mutator/core'))
+  const entry = require.resolve('@stryker-mutator/instrumenter', { paths: [core] })
+  const mutators = join(dirname(entry), 'mutators', 'index.js')
+  const module = await import(pathToFileURL(mutators).href)
+  const names = module.allMutators?.map((/** @type {{ name: string }} */ m) => m.name)
+  if (!Array.isArray(names) || names.length === 0) {
+    throw new Error('The installed Stryker instrumenter exports no mutator names.')
   }
+  return names
 }
 
 /**
  * Lists every TypeScript source file under a directory.
  *
- * @param {string} dir Directory to walk.
- * @returns {string[]} Absolute-from-cwd paths, sorted for stable output.
+ * @param {string} dir Directory to walk, relative to the current working directory.
+ * @returns {string[]} Paths in the same form as `dir` — relative to the cwd, not absolute —
+ *   sorted so the output is stable, and reported as-is so a reader can open them directly.
  */
 function sourceFiles(dir) {
   /** @type {string[]} */
@@ -101,10 +112,11 @@ function sourceFiles(dir) {
  * Collects every grammar violation in one file.
  *
  * @param {string} file Path to inspect.
- * @param {readonly string[] | null} mutatorNames Known mutator names, or `null` to skip that check.
+ * @param {ReadonlySet<string>} knownMutators Lowercased mutator names Stryker accepts.
+ *   A set, so the lookup does not rescan the list per directive.
  * @returns {Array<{ file: string, line: number, problem: string, hint: string }>} Violations found.
  */
-function inspect(file, mutatorNames) {
+function inspect(file, knownMutators) {
   const lines = readFileSync(file, 'utf8').split('\n')
   const problems = []
 
@@ -126,12 +138,20 @@ function inspect(file, mutatorNames) {
     const [, kind, , mutators, reason] = match
 
     for (const mutator of mutators.split(',').map((name) => name.trim())) {
-      if (mutator === WILDCARD || !mutatorNames) continue
-      if (!mutatorNames.some((known) => known.toLowerCase() === mutator.toLowerCase())) {
+      if (mutator === '') {
+        problems.push({
+          ...at,
+          problem: 'empty entry in the mutator list — a stray or trailing comma',
+          hint: 'list the mutators as "A,B", with no comma left dangling'
+        })
+        continue
+      }
+      if (mutator === WILDCARD) continue
+      if (!knownMutators.has(mutator.toLowerCase())) {
         problems.push({
           ...at,
           problem: `unknown mutator "${mutator}" — this directive silences nothing`,
-          hint: `known mutators: ${mutatorNames.join(', ')}`
+          hint: 'the names Stryker accepts are listed once below'
         })
       }
     }
@@ -164,16 +184,17 @@ function inspect(file, mutatorNames) {
 }
 
 const mutatorNames = await loadMutatorNames()
-if (!mutatorNames) {
-  console.log('• mutator names unavailable from the installed Stryker — skipping that check')
-}
+const knownMutators = new Set(mutatorNames.map((name) => name.toLowerCase()))
 
-const problems = sourceFiles('src').flatMap((file) => inspect(file, mutatorNames))
+const problems = sourceFiles('src').flatMap((file) => inspect(file, knownMutators))
 
 if (problems.length > 0) {
   for (const { file, line, problem, hint } of problems) {
     console.error(`✖ ${file}:${line} — ${problem}`)
     console.error(`  ${hint}`)
+  }
+  if (problems.some(({ problem }) => problem.startsWith('unknown mutator'))) {
+    console.error(`\nMutators Stryker accepts: ${mutatorNames.join(', ')}`)
   }
   console.error(`\n${problems.length} malformed Stryker directive(s).`)
   process.exit(1)
