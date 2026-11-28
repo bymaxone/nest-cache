@@ -21,9 +21,6 @@ function held(client: Redis | Cluster): Record<string, unknown> {
   return client.options as unknown as Record<string, unknown>
 }
 
-const NODES = [{ host: 'a', port: 7000 }]
-const SENTINELS = [{ host: 's', port: 26379 }]
-
 /** tls options outside the first security group, each with a value of its own. */
 const FIELDS: Array<[string, unknown]> = [
   ['ALPNProtocols', ['h2']],

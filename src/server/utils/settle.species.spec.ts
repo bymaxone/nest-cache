@@ -15,7 +15,6 @@ import {
   IntrinsicPromise,
   PROMISE_REASON,
   pinConstructor,
-  pinned,
   settleWithin
 } from './settle'
 

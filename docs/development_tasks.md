@@ -3513,7 +3513,7 @@ npx markdownlint-cli README.md --no-config || true
 >    - `*.config.ts`, `tsconfig.*.json`, `.stryker-tmp/`
 >    - `.eslintrc*`, `.prettierrc`, `eslint.config.mjs`
 >    - `pnpm-lock.yaml`
->    Only `dist/`, `package.json`, `README.md`, `LICENSE`, `CHANGELOG.md` stay in the tarball.
+>      Only `dist/`, `package.json`, `README.md`, `LICENSE`, `CHANGELOG.md` stay in the tarball.
 
 **Acceptance criteria:**
 

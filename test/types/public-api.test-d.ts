@@ -77,14 +77,14 @@ type _ForRoot = Expect<Equal<ReturnType<typeof BymaxCacheModule.forRoot>, Dynami
 type _ForRootAsync = Expect<Equal<ReturnType<typeof BymaxCacheModule.forRootAsync>, DynamicModule>>
 
 // `ISerializer` is symmetric and generic over the payload.
-declare const serializer: ISerializer
-type _Serialize = Expect<Equal<ReturnType<typeof serializer.serialize<Doc>>, string>>
-type _Deserialize = Expect<Equal<ReturnType<typeof serializer.deserialize<Doc>>, Doc>>
+declare const _serializer: ISerializer
+type _Serialize = Expect<Equal<ReturnType<typeof _serializer.serialize<Doc>>, string>>
+type _Deserialize = Expect<Equal<ReturnType<typeof _serializer.deserialize<Doc>>, Doc>>
 
 // `CacheException` exposes a typed `code` and structured, secret-free `details`.
-declare const error: CacheException
-type _Code = Expect<Equal<typeof error.code, CacheErrorCode>>
-type _Details = Expect<Equal<typeof error.details, Record<string, unknown> | null>>
+declare const _error: CacheException
+type _Code = Expect<Equal<typeof _error.code, CacheErrorCode>>
+type _Details = Expect<Equal<typeof _error.details, Record<string, unknown> | null>>
 
 // An `Unsubscribe` handle is an async, argument-free teardown.
 type _Unsub = Expect<Equal<Unsubscribe, () => Promise<void>>>

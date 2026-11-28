@@ -11,7 +11,6 @@
  * value `undefined`, for every name the driver reads (`withOwnKeys`) makes the merged object keep it: a
  * key planted later, enumerable or not, is shadowed, and `undefined` is what an absent option is to the driver.
  */
-import type { CacheException } from '../errors/cache.exception'
 import { CLUSTER_OPTION_KEYS, REDIS_OPTION_KEYS } from './copy-cluster-options'
 import { BUILTINS_REASON, guardRefusal, KEYS_REASON } from './guard-refusal'
 import {

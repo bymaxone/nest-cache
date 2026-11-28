@@ -6,7 +6,6 @@
  * the first read of the accessors answers for the iterator and forges a chunk of keys outside the namespace.
  * The library reads the stream through events into a promise it builds, and pins that promise.
  */
-import { Readable } from 'node:stream'
 
 import { plantSelfRestoring, restoreBuiltins } from '../../test-helpers/forge-promise'
 import { applyDefaults } from '../config/default-options'
