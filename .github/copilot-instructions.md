@@ -7,7 +7,7 @@
 ```bash
 pnpm install          # install dev dependencies
 pnpm typecheck        # tsc --noEmit (tsconfig.json, tsconfig.server.json + tsconfig.e2e.json)
-pnpm lint             # ESLint on src/
+pnpm lint             # ESLint on src/, scripts/ and test/, plus the script gates
 pnpm test             # Jest unit tests
 pnpm test:e2e         # Jest E2E tests (real NestJS bootstrap)
 pnpm test:cov:all     # all tests with coverage — 100% gate (pre-publish enforced)
@@ -30,7 +30,7 @@ src/
 2. **Error codes are namespaced `cache.*`** via `CACHE_ERROR_CODES` (append-only — never rename/remove without a major bump). Throw `CacheException`, never raw errors.
 3. **ioredis 5 only** — the single Redis client peer. No `redis`/node-redis, no embedded logger, no metrics peer deps (consumers plug those in via `events.onEvent`).
 4. **DI tokens are `Symbol`** (`BYMAX_CACHE_*`) and **`@Inject(TOKEN)` is explicit** on every provider (tsup strips decorator metadata — implicit DI breaks after publish).
-5. **No `console.*` in `src/`** — surface diagnostics through the `events.onEvent` callback. ESLint enforces `no-console: warn`.
+5. **No `console.*` in `src/`** — surface diagnostics through the `events.onEvent` callback. ESLint's `no-console` fails every method except `warn` and `error`.
 6. **JSDoc on every export** — every exported `class`, `function`, `interface`, `type`, and `const`.
 7. **Conventional Commits** — `feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`, validated by commitlint.
 
