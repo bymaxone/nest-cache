@@ -35,7 +35,7 @@ import { CACHE_ERROR_CODES } from '../errors/cache-error-codes'
 import { CacheException } from '../errors/cache.exception'
 import type { ICacheEvents } from '../interfaces/cache-events.interface'
 import { fireEvent } from '../utils/call-hook'
-import { closeClient } from '../utils/close-client'
+import { closeClient, isShutdownRefusal } from '../utils/close-client'
 import { parseRedisUrl } from '../utils/parse-redis-url'
 import { redactDriverError } from '../utils/redact-driver-error'
 import { releaseClient } from '../utils/release-client'
@@ -475,6 +475,8 @@ export class ConnectionManager implements OnModuleInit, OnApplicationShutdown {
     client.on('ready', () => this.emit('ready', { role }))
     // Registered before every other listener, so no hook, logger or `cause` sees the arguments.
     client.on('error', (err: Error) => {
+      // The close's own refusal, handed back by the driver: not an error to report.
+      if (isShutdownRefusal(err)) return
       redactDriverError(err)
       this.emit('error', { role, error: err.message, err })
     })
@@ -488,13 +490,13 @@ export class ConnectionManager implements OnModuleInit, OnApplicationShutdown {
    *
    * Rejects with `CONNECTION_FAILED` on a connection error, when the client ends (no more
    * reconnection), or when it is not ready within `connectTimeout`, and disconnects the client so a
-   * failed boot leaves nothing reconnecting.
+   * failed boot leaves nothing reconnecting. The close's own refusal, which a shutdown during boot
+   * puts on the client, counts as the connection ending.
    */
   private async waitUntilReady(client: AnyRedis): Promise<void> {
     if (client.status === 'ready') {
       return
     }
-    // A cluster takes its timers from `cluster.options.redisOptions`, every other mode from `connection`.
     const deadline = this.#connectDeadline
     try {
       const ready = new IntrinsicPromise<void>((resolve, reject) => {
@@ -519,8 +521,9 @@ export class ConnectionManager implements OnModuleInit, OnApplicationShutdown {
             )
           )
         const onReady = (): void => settle(resolve)
-        const onError = (err: Error): void => refuse('connection error before ready', err)
         const onEnd = (): void => refuse('connection ended before ready')
+        const onError = (err: Error): void =>
+          isShutdownRefusal(err) ? onEnd() : refuse('connection error before ready', err)
         const timer = setTimeout(() => refuse('not ready within connectTimeout'), deadline)
         client.once('ready', onReady)
         client.once('error', onError)

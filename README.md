@@ -139,10 +139,9 @@ yarn add @bymax-one/nest-cache ioredis
 > any NestJS app). `ioredis` is the single functional peer — the Redis client itself.
 
 > [!NOTE]
-> **Known limit, ioredis 6.1:** its type declarations import `redis-errors`, which ships none. A project
-> that type-checks with `skipLibCheck: false` fails with `TS7016` inside `node_modules/ioredis`. Add the
-> types, as [TypeScript documents](https://www.typescriptlang.org/docs/handbook/declaration-files/consumption.html):
-> `pnpm add -D @types/redis-errors`.
+> **Known limit.** The type declarations of `ioredis` 6.1.0 import `redis-errors`, which ships no types, so a project that
+> compiles them with [`skipLibCheck`](https://www.typescriptlang.org/tsconfig/#skipLibCheck) off and `noImplicitAny` on
+> reports `TS7016` inside `ioredis`. Add the types with `npm i -D @types/redis-errors`, or set `skipLibCheck` to `true`.
 
 ### 2. Register the Module
 

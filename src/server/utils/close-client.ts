@@ -66,6 +66,16 @@ function shutdownRefusal(): CacheException {
 }
 
 /**
+ * Whether an error is the refusal a close rejects waiting commands with. Rejecting a handshake command
+ * that way makes ioredis report the refusal as an `error` of the client, which is no driver failure.
+ *
+ * @param error - What the client reported.
+ */
+export function isShutdownRefusal(error: unknown): boolean {
+  return error instanceof CacheException && error.details?.['reason'] === 'shutdown'
+}
+
+/**
  * Rejects what waits in a cluster's own queue once its quit has been called: a quitting cluster never
  * becomes ready, so nothing there can still be sent, and the driver would reject it with its own plain
  * error or leave it pending. A standalone client is left alone, because it sends its queue ahead of the
