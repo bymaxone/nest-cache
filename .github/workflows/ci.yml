@@ -27,6 +27,9 @@ jobs:
       run-format-check: true
       run-build: false # build + integrity + size verified in the `verify` job below
       unit-command: pnpm test:cov:all
+      # Typecheck and unit tests again on the lowest ioredis the peer range allows: once the lockfile
+      # moves past it, no other job runs that release.
+      peer-floor: ioredis
       run-mutation: true
       mutation-source-globs: '^(src/)'
       # The per-push run is incremental, so its length follows how many files changed and whether
