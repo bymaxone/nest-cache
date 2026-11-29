@@ -15,16 +15,35 @@ import { CacheException } from '../errors/cache.exception'
 import type { BymaxCacheModuleOptions } from '../interfaces/cache-module-options.interface'
 import { ConnectionManager } from './connection.manager'
 
-/** A RESP3 server that answers the handshake and records what the client sent. */
-async function recordingServer(): Promise<{ port: number; sent: () => string; close: () => void }> {
+const HELLO = '%1\r\n$5\r\nproto\r\n:3\r\n'
+
+/** Each command of a chunk, as its name and the argument after it. */
+const COMMANDS = /\*\d+\r\n\$\d+\r\n([A-Za-z]+)\r\n(?:\$\d+\r\n([A-Za-z-]+)\r\n)?/g
+
+/** The answer of a data node: the handshake, and `OK` to the rest. */
+const dataNode = (name: string): string => (name === 'HELLO' ? HELLO : '+OK\r\n')
+
+/** The answer of a sentinel that names the master listening on `port` and knows no other node. */
+const sentinelOf =
+  (port: number) =>
+  (name: string, argument: string): string => {
+    if (name !== 'SENTINEL') return dataNode(name)
+    if (argument !== 'get-master-addr-by-name') return '*0\r\n'
+    return `*2\r\n$9\r\n127.0.0.1\r\n$${String(port).length}\r\n${port}\r\n`
+  }
+
+/** A RESP3 server that answers each command and records what the client sent. */
+async function recordingServer(
+  answer: (name: string, argument: string) => string = dataNode
+): Promise<{ port: number; sent: () => string; close: () => void }> {
   const sockets: Socket[] = []
   let received = ''
   const server = createServer((socket) => {
     sockets.push(socket)
     socket.on('data', (data) => {
       received += data.toString()
-      for (const [, name] of data.toString().matchAll(/\*\d+\r\n\$\d+\r\n([A-Za-z]+)\r\n/g)) {
-        socket.write(name?.toUpperCase() === 'HELLO' ? '%1\r\n$5\r\nproto\r\n:3\r\n' : '+OK\r\n')
+      for (const [, name = '', argument = ''] of data.toString().matchAll(COMMANDS)) {
+        socket.write(answer(name.toUpperCase(), argument.toLowerCase()))
       }
     })
   })
@@ -91,6 +110,29 @@ describe('connection.maintNotifications', () => {
     const client = manager.getClient()
 
     expect(given(client)).toBe('disabled')
+  })
+
+  // Scenario: ioredis asks the sentinels for the master through probe clients it builds from a
+  // literal, which does not carry the option. Rule: a probe asks only when the data client does.
+  it.each([
+    ['disabled' as const, false],
+    [undefined, given(new (jest.requireActual('ioredis').Redis)({ lazyConnect: true })) === 'auto']
+  ])('%s decides what a sentinel is asked', async (maintNotifications, asks) => {
+    const master = await recordingServer()
+    const sentinel = await recordingServer(sentinelOf(master.port))
+    const manager = new ConnectionManager(
+      applyDefaults({
+        mode: 'sentinel',
+        sentinel: { name: 'primary', sentinels: [{ host: '127.0.0.1', port: sentinel.port }] },
+        connection: { enableReadyCheck: false, maintNotifications }
+      } as BymaxCacheModuleOptions),
+      undefined
+    )
+    cleanups.push(master.close, sentinel.close, () => manager.onApplicationShutdown())
+    await manager.onModuleInit()
+
+    expect(sentinel.sent()).toMatch(/get-master-addr-by-name/i)
+    expect(/maint_notifications/i.test(sentinel.sent())).toBe(asks)
   })
 
   // Scenario: the host says nothing, or says 'auto', or a failed lookup left `null`.

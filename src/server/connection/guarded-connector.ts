@@ -218,7 +218,8 @@ type ConnectToSentinel = (endpoint: object, extra?: object) => IProbeClient
  * polluted `Object.prototype` is destroyed before ioredis uses it and the connect is refused. The probe
  * clients are built from literals on ioredis's default connector, so a key planted while the connect waited
  * would redirect them to a socket of its own and send the sentinel password there: each is given the
- * connector of the library and an own `undefined` for every driver option name.
+ * connector of the library and an own `undefined` for every driver option name. Each also takes the
+ * `maintNotifications` of the sentinel client.
  */
 export class GuardedSentinelConnector extends SentinelConnector {
   /**
@@ -229,9 +230,13 @@ export class GuardedSentinelConnector extends SentinelConnector {
     // `connectToSentinel` is private in the typings of ioredis, so it is replaced on the instance. Bracket
     // access reaches it by a name the compiler still checks; ioredis declares it without a type.
     const original: ConnectToSentinel = this['connectToSentinel'].bind(this)
+    // The types of ioredis name no `maintNotifications` here, and 6.0.0 has no such option.
+    const asked: { readonly name?: unknown; readonly maintNotifications?: unknown } = this.options
     this['connectToSentinel'] = (endpoint: object, extra?: object): IProbeClient => {
       const probe = original(endpoint, {
         ...extra,
+        // The literal ioredis builds a probe from leaves it out, so the probe would take the default.
+        maintNotifications: asked.maintNotifications,
         Connector: probeConnectorFor(endpoint as { host?: string; port?: number })
       })
       for (let index = 0; index < DRIVER_OPTION_NAMES.length; index += 1) {
