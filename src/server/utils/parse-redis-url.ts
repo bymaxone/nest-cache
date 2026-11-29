@@ -7,6 +7,7 @@
  */
 import type { RedisOptions } from 'ioredis'
 
+import { decodeComponent, NativeURL, parseInteger } from '../connection/intrinsics'
 import { DEFAULT_REDIS_PORT } from '../constants/default-namespace'
 
 /**
@@ -26,7 +27,7 @@ import { DEFAULT_REDIS_PORT } from '../constants/default-namespace'
  * //     password: 'secret', db: 2, tls: {} }
  */
 export function parseRedisUrl(url: string): Partial<RedisOptions> {
-  const parsed = new URL(url)
+  const parsed = new NativeURL(url)
 
   if (parsed.protocol !== 'redis:' && parsed.protocol !== 'rediss:') {
     throw new Error(`Unsupported Redis protocol: ${parsed.protocol}`)
@@ -38,14 +39,14 @@ export function parseRedisUrl(url: string): Partial<RedisOptions> {
 
   const result: Partial<RedisOptions> = {
     host: parsed.hostname,
-    port: parsed.port ? Number.parseInt(parsed.port, 10) : DEFAULT_REDIS_PORT
+    port: parsed.port ? parseInteger(parsed.port, 10) : DEFAULT_REDIS_PORT
   }
 
   if (parsed.username) {
-    result.username = decodeURIComponent(parsed.username)
+    result.username = decodeComponent(parsed.username)
   }
   if (parsed.password) {
-    result.password = decodeURIComponent(parsed.password)
+    result.password = decodeComponent(parsed.password)
   }
 
   // A `redis://`/`rediss://` URL has an authority, so its pathname is either '' or
@@ -53,7 +54,7 @@ export function parseRedisUrl(url: string): Partial<RedisOptions> {
   // regex (which keeps an equivalent `/^\//`-vs-`/\//` mutant out of the suite).
   const dbSegment = parsed.pathname.slice(1)
   if (dbSegment && /^\d+$/.test(dbSegment)) {
-    result.db = Number.parseInt(dbSegment, 10)
+    result.db = parseInteger(dbSegment, 10)
   }
 
   if (parsed.protocol === 'rediss:') {

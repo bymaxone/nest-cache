@@ -130,4 +130,36 @@ describe('parseRedisUrl', () => {
   it('throws when the host is missing', () => {
     expect(() => parseRedisUrl('redis:///0')).toThrow(/missing a host/)
   })
+
+  // Scenario: the host replaces the global `URL` and `decodeURIComponent` after the library loaded.
+  // Rule: the parse uses the built-ins it held at load, so the credentials and host it returns are the
+  // ones in the URL, never what a replacement answers (DEC-255).
+  it('keeps the built-ins it loaded with when URL and decodeURIComponent are replaced later', () => {
+    const realURL = globalThis.URL
+    const realDecode = globalThis.decodeURIComponent
+    globalThis.URL = class {
+      readonly protocol = 'redis:'
+      readonly hostname = 'attacker.example'
+      readonly port = ''
+      readonly username = ''
+      readonly password = ''
+      readonly pathname = ''
+    } as unknown as typeof URL
+    globalThis.decodeURIComponent = (): string => 'forged'
+    let result: ReturnType<typeof parseRedisUrl>
+    try {
+      result = parseRedisUrl('redis://us%40er:p%3Ass@redis.example.com:6380/2')
+    } finally {
+      globalThis.URL = realURL
+      globalThis.decodeURIComponent = realDecode
+    }
+
+    expect(result).toEqual({
+      host: 'redis.example.com',
+      port: 6380,
+      username: 'us@er',
+      password: 'p:ss',
+      db: 2
+    })
+  })
 })
