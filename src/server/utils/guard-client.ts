@@ -1,8 +1,10 @@
 /**
  * Command-timeout mapping for the client a service uses.
  *
- * Layer: server. ioredis rejects a command with a plain `Error` in two cases a host must tell apart from
- * its own failures: `Command timed out` when it exceeds `commandTimeout`, and `Stream isn't writeable
+ * Layer: server. ioredis rejects a command with an `Error` in two cases a host must tell apart from
+ * its own failures: `Command timed out` when it exceeds `commandTimeout` (or, during a server
+ * maintenance window, `Command timed out during server maintenance (relaxed timeout: <n>ms)` when it
+ * exceeds the relaxed timeout), and `Stream isn't writeable
  * and enableOfflineQueue options is false` when the connection is down and the offline queue is off (the
  * default here, so a stopped Redis rejects every call at once). A host that catches `CacheException` and
  * keys on its code would see both as unclassified, so they are reported as `COMMAND_TIMEOUT` and
@@ -24,6 +26,10 @@ import {
 /** The exact message ioredis rejects a timed-out command with. */
 const COMMAND_TIMED_OUT = 'Command timed out'
 
+/** The message ioredis rejects a command with when it exceeds the maintenance-relaxed timeout, any `<n>`. */
+const COMMAND_TIMED_OUT_DURING_MAINTENANCE =
+  /^Command timed out during server maintenance \(relaxed timeout: \d+ms\)$/
+
 /** The exact message ioredis rejects a command with when the connection is down and the queue is off. */
 const OFFLINE = "Stream isn't writeable and enableOfflineQueue options is false"
 
@@ -32,14 +38,17 @@ const OFFLINE = "Stream isn't writeable and enableOfflineQueue options is false"
  * error alone.
  *
  * @param error - What a command rejected with.
- * @returns `COMMAND_TIMEOUT` for ioredis's timeout, `CONNECTION_LOST` (`reason: 'offline'`) for its
- *   offline rejection, otherwise `error` itself.
+ * @returns `COMMAND_TIMEOUT` for either of ioredis's timeouts, `CONNECTION_LOST` (`reason: 'offline'`)
+ *   for its offline rejection, otherwise `error` itself.
  */
 export function mapCommandFailure(error: unknown): unknown {
   if (!(error instanceof Error)) {
     return error
   }
-  if (error.message === COMMAND_TIMED_OUT) {
+  if (
+    error.message === COMMAND_TIMED_OUT ||
+    COMMAND_TIMED_OUT_DURING_MAINTENANCE.test(error.message)
+  ) {
     return new CacheException(CACHE_ERROR_CODES.COMMAND_TIMEOUT, undefined, undefined, error)
   }
   return error.message === OFFLINE

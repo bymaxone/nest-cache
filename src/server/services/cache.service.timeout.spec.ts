@@ -107,6 +107,40 @@ describe('CacheService command timeout', () => {
     expect((error as CacheException).cause).toBe(original)
   })
 
+  // During a server maintenance window ioredis relaxes `commandTimeout` and rejects a command that
+  // exceeds the relaxed timeout with its own error class; that is still a timeout, so it gets the
+  // same code. The driver's real class is used, so its message is the one the driver builds.
+  it.each([10000, 1])(
+    'reports a command timed out during maintenance (relaxed timeout %pms) as COMMAND_TIMEOUT',
+    async (relaxedMs) => {
+      const { CommandTimeoutDuringMaintenanceError } =
+        jest.requireActual<typeof import('ioredis')>('ioredis')
+      const original = new CommandTimeoutDuringMaintenanceError(relaxedMs)
+      failWith('get', original)
+
+      const error = await rejectionOf(() => cache.get('user', '1'))
+
+      expect(error).toBeInstanceOf(CacheException)
+      expect((error as CacheException).code).toBe(CACHE_ERROR_CODES.COMMAND_TIMEOUT)
+      expect((error as CacheException).cause).toBe(original)
+    }
+  )
+
+  // The maintenance message is part of the contract too: a rewording must fail here.
+  it('matches the message ioredis rejects a command timed out during maintenance with', () => {
+    const source = readFileSync(
+      join(
+        __dirname,
+        '../../../node_modules/ioredis/built/errors/CommandTimeoutDuringMaintenanceError.js'
+      ),
+      'utf8'
+    )
+
+    expect(source).toContain(
+      'super(`Command timed out during server maintenance (relaxed timeout: ${timeoutMs}ms)`)'
+    )
+  })
+
   // A rejection that is not an Error (a library can reject with anything) reaches the caller as it is.
   it('passes a rejection that is not an Error through unchanged', async () => {
     jest.spyOn(connection.getClient(), 'get').mockRejectedValue('Command timed out')
@@ -127,6 +161,11 @@ describe('CacheService command timeout', () => {
     'boom',
     'Command timed out after 5000ms',
     'command timed out',
+    'Command timed out during server maintenance',
+    'Command timed out during server maintenance (relaxed timeout: ms)',
+    'Command timed out during server maintenance (relaxed timeout: 10000ms) ',
+    'x Command timed out during server maintenance (relaxed timeout: 10000ms)',
+    "Socket timeout during server maintenance. Expecting data, but didn't receive any in 10000ms.",
     "Stream isn't writeable"
   ])('passes the error %p through unchanged', async (message) => {
     const original = new Error(message)
