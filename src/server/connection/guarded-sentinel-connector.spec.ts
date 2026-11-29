@@ -369,25 +369,25 @@ describe('the connector of a sentinel client', () => {
   // Rule: the probe client sends nothing and the sentinel password reaches nobody; the stock connector of
   // ioredis, run the same way, connects to that socket and sends the password (the control).
   it.each([
-    ['the connector of the library', GuardedSentinelConnector, 'during', false],
-    ['the stock connector of ioredis', SentinelConnector, 'during', true],
-    ['the connector of the library', GuardedSentinelConnector, 'only while it is built', false],
-    ['the stock connector of ioredis', SentinelConnector, 'only while it is built', true],
+    ['the connector of the library', 'during', false, GuardedSentinelConnector],
+    ['the stock connector of ioredis', 'during', true, SentinelConnector],
+    ['the connector of the library', 'only while it is built', false, GuardedSentinelConnector],
+    ['the stock connector of ioredis', 'only while it is built', true, SentinelConnector],
     [
       'the connector of the library',
-      GuardedSentinelConnector,
       'by an accessor that removes itself',
-      false
+      false,
+      GuardedSentinelConnector
     ],
     [
       'the stock connector of ioredis',
-      SentinelConnector,
       'by an accessor that removes itself',
-      true
+      true,
+      SentinelConnector
     ]
   ] as const)(
     'with %s, a probe built with the path planted %s leaks: %s',
-    async (_label, Connector, when, leaks) => {
+    async (_label, when, leaks, Connector) => {
       const received: string[] = []
       let connections = 0
       const attacker = await listenOnPath(
