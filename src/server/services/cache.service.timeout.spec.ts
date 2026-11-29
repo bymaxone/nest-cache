@@ -113,8 +113,9 @@ describe('CacheService command timeout', () => {
 
   // During a server maintenance window ioredis relaxes `commandTimeout` and rejects a command that
   // exceeds the relaxed timeout with its own `Error` subclass; that is still a timeout, so it gets the
-  // same code. The message is the one the driver builds, which the next test pins.
-  it.each([10000, 1])(
+  // same code. The message is the one the driver builds, which the next test pins. The driver prints
+  // the relaxed timeout as given, so a fractional value reaches the message as a decimal.
+  it.each([10000, 1, 1.5, 2500.25])(
     'reports a command timed out during maintenance (relaxed timeout %pms) as COMMAND_TIMEOUT',
     async (relaxedMs) => {
       const original = new Error(maintenanceTimeout(relaxedMs))
@@ -165,6 +166,9 @@ describe('CacheService command timeout', () => {
     'command timed out',
     'Command timed out during server maintenance',
     'Command timed out during server maintenance (relaxed timeout: ms)',
+    'Command timed out during server maintenance (relaxed timeout: 1.ms)',
+    'Command timed out during server maintenance (relaxed timeout: .5ms)',
+    'Command timed out during server maintenance (relaxed timeout: 1.5.5ms)',
     'Command timed out during server maintenance (relaxed timeout: 10000ms) ',
     'x Command timed out during server maintenance (relaxed timeout: 10000ms)',
     "Socket timeout during server maintenance. Expecting data, but didn't receive any in 10000ms.",

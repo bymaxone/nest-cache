@@ -12,6 +12,7 @@
  * command may still have been applied by the server.
  */
 import { assertDriverUnshadowed } from '../connection/driver-option-names'
+import { NativeProxy } from '../connection/intrinsics'
 import { CACHE_ERROR_CODES } from '../errors/cache-error-codes'
 import { CacheException } from '../errors/cache.exception'
 import { redactDriverError } from './redact-driver-error'
@@ -26,9 +27,12 @@ import {
 /** The exact message ioredis rejects a timed-out command with. */
 const COMMAND_TIMED_OUT = 'Command timed out'
 
-/** The message ioredis rejects a command with when it exceeds the maintenance-relaxed timeout, any `<n>`. */
+/**
+ * The message ioredis rejects a command with when it exceeds the maintenance-relaxed timeout. The driver prints
+ * the timeout as it was configured, so `<n>` is a whole or a decimal number.
+ */
 const COMMAND_TIMED_OUT_DURING_MAINTENANCE =
-  /^Command timed out during server maintenance \(relaxed timeout: \d+ms\)$/
+  /^Command timed out during server maintenance \(relaxed timeout: \d+(?:\.\d+)?ms\)$/
 
 /** The exact message ioredis rejects a command with when the connection is down and the queue is off. */
 const OFFLINE = "Stream isn't writeable and enableOfflineQueue options is false"
@@ -95,7 +99,7 @@ export function guardClient<C extends object>(client: C): C {
   if (known !== undefined) {
     return known as C
   }
-  const guarded = new Proxy(client, {
+  const guarded = new NativeProxy(client, {
     get(target, property): unknown {
       const value: unknown = Reflect.get(target, property, target)
       if (typeof value !== 'function') {

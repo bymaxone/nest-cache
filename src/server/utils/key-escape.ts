@@ -10,6 +10,7 @@
  * other. An unpaired surrogate is always rewritten: it has no UTF-8 encoding, so ioredis would send
  * U+FFFD for it, and two different parts would become one key at the server whatever the string says.
  */
+import { parseInteger } from '../connection/intrinsics'
 
 /** The character every rewritten code unit starts with, and itself always rewritten. */
 export const ESCAPE_CHAR = '%'
@@ -120,7 +121,7 @@ export function unescapeKeyPart(part: string): string | null {
       }
       out += piece
     } else {
-      const code = parseInt(piece.slice(piece.charAt(1) === 'u' ? 2 : 1), 16)
+      const code = parseInteger(piece.slice(piece.charAt(1) === 'u' ? 2 : 1), 16)
       if (code >= 0x80 && piece.charAt(1) !== 'u') {
         return null
       }
