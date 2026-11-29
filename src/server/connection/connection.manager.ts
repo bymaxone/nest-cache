@@ -35,7 +35,7 @@ import { CACHE_ERROR_CODES } from '../errors/cache-error-codes'
 import { CacheException } from '../errors/cache.exception'
 import type { ICacheEvents } from '../interfaces/cache-events.interface'
 import { fireEvent } from '../utils/call-hook'
-import { closeClient, cutShort } from '../utils/close-client'
+import { closeClient, raisedByClose } from '../utils/close-client'
 import { parseRedisUrl } from '../utils/parse-redis-url'
 import { redactDriverError } from '../utils/redact-driver-error'
 import { releaseClient } from '../utils/release-client'
@@ -458,6 +458,7 @@ export class ConnectionManager implements OnModuleInit, OnApplicationShutdown {
       ...(!isUnset(c.db) && { db: c.db }),
       ...(!isUnset(c.username) && { username: c.username }),
       ...(!isUnset(c.tls) && { tls: c.tls }),
+      ...(!isUnset(c.maintNotifications) && { maintNotifications: c.maintNotifications }),
       ...fromUrl,
       // After the URL, which names no timer, so the type says what is true: a number, always.
       connectTimeout: c.connectTimeout ?? DEFAULT_CONNECT_TIMEOUT_MS
@@ -477,7 +478,7 @@ export class ConnectionManager implements OnModuleInit, OnApplicationShutdown {
     client.on('error', (err: Error) => {
       redactDriverError(err)
       // Raised by the close itself: not an error to report.
-      if (cutShort.has(client)) return
+      if (raisedByClose(client, err)) return
       this.emit('error', { role, error: err.message, err })
     })
     client.on('close', () => this.emit('close', { role }))
@@ -523,7 +524,7 @@ export class ConnectionManager implements OnModuleInit, OnApplicationShutdown {
         const onReady = (): void => settle(resolve)
         const onEnd = (): void => refuse('connection ended before ready')
         const onError = (err: Error): void =>
-          cutShort.has(client) ? onEnd() : refuse('connection error before ready', err)
+          raisedByClose(client, err) ? onEnd() : refuse('connection error before ready', err)
         const timer = setTimeout(() => refuse('not ready within connectTimeout'), deadline)
         client.once('ready', onReady)
         client.once('error', onError)

@@ -30,6 +30,21 @@ const DOWN_STATUSES: ReadonlySet<string> = new Set(['reconnecting', 'close', 'wa
  */
 export const cutShort = new WeakSet<object>()
 
+/** The refusals a close made, kept by identity: ioredis can hand one back as an `error` of the client. */
+const closeRefusals = new WeakSet()
+
+/**
+ * Whether an `error` of a client is the close at work and no driver failure: any error of a client cut
+ * short in its handshake, or a refusal a close made, whatever the status of its client was.
+ *
+ * @param client - The client that emitted the error.
+ * @param error - What it emitted.
+ * @returns `true` when the error is neither to be reported nor to be a boot's cause.
+ */
+export function raisedByClose(client: object, error: Error): boolean {
+  return cutShort.has(client) || closeRefusals.has(error)
+}
+
 /**
  * Calls the flush of one client, when it has one. ioredis has no public call for it, only `flushQueue`
  * on both client classes, declared private; it is called when it is there and skipped when it is not or
@@ -73,7 +88,9 @@ function flushNodes(client: ClosableClient, error: CacheException): void {
 
 /** The library's own refusal for a command the shutdown will never send, with fixed text only. */
 function shutdownRefusal(): CacheException {
-  return new CacheException(CACHE_ERROR_CODES.CONNECTION_LOST, { reason: 'shutdown' })
+  const refusal = new CacheException(CACHE_ERROR_CODES.CONNECTION_LOST, { reason: 'shutdown' })
+  closeRefusals.add(refusal)
+  return refusal
 }
 
 /**

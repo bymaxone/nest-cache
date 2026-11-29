@@ -385,6 +385,8 @@ export interface BymaxCacheStandaloneConnection {
   keepAlive?: number // Default: 30000
   noDelay?: boolean // Default: true
   family?: 4 | 6 // Default: 4
+  /** Default: the driver's ('auto' from ioredis 6.1.0; 6.0.0 has no such feature) */
+  maintNotifications?: 'auto' | 'disabled'
 }
 
 /** Required when mode === 'sentinel'. */
@@ -491,6 +493,7 @@ export interface BymaxCacheModuleAsyncOptions {
 | `connection.keepAlive`            | `number`                                  | No       | `30000`                  |
 | `connection.noDelay`              | `boolean`                                 | No       | `true`                   |
 | `connection.family`               | `4 \| 6`                                  | No       | `4`                      |
+| `connection.maintNotifications`   | `'auto' \| 'disabled'`                    | No       | — (ioredis's)            |
 | `sentinel.sentinels`              | `SentinelAddress[]`                       | \*\*     | —                        |
 | `sentinel.name`                   | `string`                                  | \*\*     | —                        |
 | `sentinel.sentinelPassword`       | `string`                                  | No       | —                        |

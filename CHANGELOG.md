@@ -7,6 +7,14 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 ## [Unreleased]
 
+### Added
+
+- `connection.maintNotifications` (`'auto' | 'disabled'`): `'disabled'` stops standalone and sentinel clients from asking the server for maintenance notifications, which `ioredis` does from 6.1.0. Unset keeps the driver's default.
+
+### Fixed
+
+- With `ioredis` 6.0.0, a shutdown after a connection dropped mid-handshake no longer reports the library's own shutdown refusal as an `error` event, and a boot cut short this way rejects as `connection ended before ready`.
+
 ### Changed
 
 - The optional peer `@bymax-one/nest-core` now requires `^1.6.24` (the first release with `./idempotency`).
