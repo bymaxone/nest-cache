@@ -16,6 +16,10 @@ import * as guardClientModule from '../utils/guard-client'
 import { KeyBuilder } from '../utils/key-builder'
 import { CacheService } from './cache.service'
 
+/** The message ioredis rejects a command with when it exceeds the maintenance-relaxed timeout. */
+const maintenanceTimeout = (relaxedMs: number): string =>
+  `Command timed out during server maintenance (relaxed timeout: ${relaxedMs}ms)`
+
 // Swap the real ioredis for the in-memory mock so no socket is opened.
 jest.mock('ioredis', () => {
   const Mock = require('ioredis-mock')
@@ -108,14 +112,12 @@ describe('CacheService command timeout', () => {
   })
 
   // During a server maintenance window ioredis relaxes `commandTimeout` and rejects a command that
-  // exceeds the relaxed timeout with its own error class; that is still a timeout, so it gets the
-  // same code. The driver's real class is used, so its message is the one the driver builds.
+  // exceeds the relaxed timeout with its own `Error` subclass; that is still a timeout, so it gets the
+  // same code. The message is the one the driver builds, which the next test pins.
   it.each([10000, 1])(
     'reports a command timed out during maintenance (relaxed timeout %pms) as COMMAND_TIMEOUT',
     async (relaxedMs) => {
-      const { CommandTimeoutDuringMaintenanceError } =
-        jest.requireActual<typeof import('ioredis')>('ioredis')
-      const original = new CommandTimeoutDuringMaintenanceError(relaxedMs)
+      const original = new Error(maintenanceTimeout(relaxedMs))
       failWith('get', original)
 
       const error = await rejectionOf(() => cache.get('user', '1'))
@@ -126,19 +128,19 @@ describe('CacheService command timeout', () => {
     }
   )
 
-  // The maintenance message is part of the contract too: a rewording must fail here.
-  it('matches the message ioredis rejects a command timed out during maintenance with', () => {
-    const source = readFileSync(
-      join(
-        __dirname,
-        '../../../node_modules/ioredis/built/errors/CommandTimeoutDuringMaintenanceError.js'
-      ),
-      'utf8'
-    )
+  // The maintenance error is part of the contract too: the installed driver's own class must build an
+  // `Error` with that message, so a rewording fails here. ioredis 6.0.x, the floor of the peer range,
+  // has no such class, so the installed version decides which of the two is expected.
+  it('matches the error ioredis raises for a command timed out during maintenance', () => {
+    const { version } = require('ioredis/package.json') as { version: string }
+    const Driver = jest.requireActual<Record<string, unknown>>('ioredis')[
+      'CommandTimeoutDuringMaintenanceError'
+    ] as (new (relaxedMs: number) => Error) | undefined
+    const raised = Driver === undefined ? undefined : new Driver(10000)
+    const expected = version.startsWith('6.0.') ? undefined : maintenanceTimeout(10000)
 
-    expect(source).toContain(
-      'super(`Command timed out during server maintenance (relaxed timeout: ${timeoutMs}ms)`)'
-    )
+    expect(raised?.message).toBe(expected)
+    expect(raised === undefined || raised instanceof Error).toBe(true)
   })
 
   // A rejection that is not an Error (a library can reject with anything) reaches the caller as it is.
