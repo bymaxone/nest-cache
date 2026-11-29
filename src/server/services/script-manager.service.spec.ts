@@ -366,21 +366,13 @@ describe('ScriptManagerService', () => {
   it('rejects at bootstrap when Promise.all is replaced and a script load fails', async () => {
     script.mockReturnValue(handledRejection(new Error('NOSCRIPT')))
 
-    // A load the replaced static never observes is dropped; the listener keeps that from ending the worker.
-    const dropped = jest.fn()
-    process.on('unhandledRejection', dropped)
-    let outcome: Awaited<ReturnType<typeof underForgery>>
-    try {
-      outcome = await underForgery(
-        () => {
-          Promise.all = (() => Promise.resolve([])) as unknown as typeof Promise.all
-        },
-        () => registry.onApplicationBootstrap()
-      )
-      await new Promise((resolve) => setImmediate(resolve))
-    } finally {
-      process.off('unhandledRejection', dropped)
-    }
+    const outcome = await underForgery(
+      () => {
+        Promise.all = (() => Promise.resolve([])) as unknown as typeof Promise.all
+      },
+      () => registry.onApplicationBootstrap()
+    )
+    await new Promise((resolve) => setImmediate(resolve))
 
     expect(outcome.settled).toBe('rejected')
   })

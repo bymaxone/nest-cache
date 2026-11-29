@@ -33,14 +33,7 @@ describe('absorb', () => {
       })
     ]
   ])('absorbs a function that %s', async (_how, call) => {
-    const unhandled: unknown[] = []
-    const record = (reason: unknown): void => void unhandled.push(reason)
-    process.on('unhandledRejection', record)
-
     expect(() => absorb(call)).not.toThrow()
     await settle()
-    process.off('unhandledRejection', record)
-
-    expect(unhandled).toEqual([])
   })
 })

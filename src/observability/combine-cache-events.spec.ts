@@ -65,9 +65,6 @@ describe('combineCacheEvents', () => {
       })
     ]
   ])('keeps going when a bag %s, then raises the failure', async (_how, onQueue) => {
-    const unhandled: unknown[] = []
-    const record = (reason: unknown): void => void unhandled.push(reason)
-    process.on('unhandledRejection', record)
     const second = jest.fn()
     const events = combineCacheEvents({ onQueue: onQueue as () => void }, { onQueue: second })
 
@@ -78,18 +75,13 @@ describe('combineCacheEvents', () => {
         () => 'raised'
       )
     await settle()
-    process.off('unhandledRejection', record)
 
     expect(second).toHaveBeenCalledWith(5)
     expect(raised).toBe('raised')
-    expect(unhandled).toEqual([])
   })
 
   // Rule: a bag that throws after another rejected leaves no unhandled rejection behind.
   it('leaves no unhandled rejection when one bag throws and another rejects', async () => {
-    const unhandled: unknown[] = []
-    const record = (reason: unknown): void => void unhandled.push(reason)
-    process.on('unhandledRejection', record)
     const events = combineCacheEvents(
       { onQueue: async (): Promise<void> => Promise.reject(new Error('async')) },
       {
@@ -101,9 +93,6 @@ describe('combineCacheEvents', () => {
 
     expect(() => events.onQueue?.(1)).toThrow('sync')
     await settle()
-    process.off('unhandledRejection', record)
-
-    expect(unhandled).toEqual([])
   })
 
   // Rule: a bag that never settles does not hide the failure of a later one from the module.

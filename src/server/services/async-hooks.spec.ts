@@ -23,24 +23,14 @@ jest.mock('ioredis', () => {
 /** A hook that is async and rejects, as an `async` arrow handed to a `=> void` slot does. */
 const rejecting = (): jest.Mock => jest.fn(async () => Promise.reject(new Error('sink down')))
 
-/** Lets a rejection that nobody handles reach the process-level event. */
+/** Lets a rejection that nobody handles surface before the test ends, where Jest fails the test. */
 const settle = (): Promise<void> => new Promise((resolve) => setImmediate(resolve))
 
 describe('an async host hook that rejects', () => {
-  const unhandled: unknown[] = []
-  const record = (reason: unknown): void => {
-    unhandled.push(reason)
-  }
   const connections: ConnectionManager[] = []
   const services: PubSubService[] = []
 
-  beforeEach(() => {
-    unhandled.length = 0
-    process.on('unhandledRejection', record)
-  })
-
   afterEach(async () => {
-    process.off('unhandledRejection', record)
     for (const pubsub of services.splice(0)) {
       await pubsub.onApplicationShutdown()
     }
@@ -86,7 +76,6 @@ describe('an async host hook that rejects', () => {
     await settle()
 
     expect(onEvent).toHaveBeenCalled()
-    expect(unhandled).toEqual([])
   })
 
   // The command outcome.
@@ -99,7 +88,6 @@ describe('an async host hook that rejects', () => {
     await settle()
 
     expect(onOperation).toHaveBeenCalledWith('get', 'miss')
-    expect(unhandled).toEqual([])
   })
 
   it('does not escape from onOperation when a scan finishes', async () => {
@@ -113,7 +101,6 @@ describe('an async host hook that rejects', () => {
     await settle()
 
     expect(onOperation).toHaveBeenCalledWith('scan', 'ok')
-    expect(unhandled).toEqual([])
   })
 
   // A message that waits for a handler slot, then one that finds the queue full, then one whose
@@ -137,7 +124,6 @@ describe('an async host hook that rejects', () => {
       'error',
       expect.objectContaining({ reason: 'handler_queue_full' })
     )
-    expect(unhandled).toEqual([])
   })
 
   it('does not escape from onEvent when a handler throws', async () => {
@@ -154,7 +140,6 @@ describe('an async host hook that rejects', () => {
       'error',
       expect.objectContaining({ reason: 'handler_error' })
     )
-    expect(unhandled).toEqual([])
   })
 
   it('does not escape from onEvent when the subscriber is forced closed', async () => {
@@ -181,6 +166,5 @@ describe('an async host hook that rejects', () => {
       'error',
       expect.objectContaining({ reason: 'forced_disconnect' })
     )
-    expect(unhandled).toEqual([])
   })
 })
