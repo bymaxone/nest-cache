@@ -133,7 +133,7 @@ describe('parseRedisUrl', () => {
 
   // Scenario: the host replaces the global `URL` and `decodeURIComponent` after the library loaded.
   // Rule: the parse uses the built-ins it held at load, so the credentials and host it returns are the
-  // ones in the URL, never what a replacement answers (DEC-255).
+  // ones in the URL, never what a replacement answers.
   it('keeps the built-ins it loaded with when URL and decodeURIComponent are replaced later', () => {
     const realURL = globalThis.URL
     const realDecode = globalThis.decodeURIComponent

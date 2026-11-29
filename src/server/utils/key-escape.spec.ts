@@ -256,8 +256,7 @@ describe('holdsLiteralUnit', () => {
 
 describe('unescapeKeyPart under a replaced parseInt', () => {
   // Scenario: the host replaces the global `parseInt` after the library loaded.
-  // Rule: the decoder uses the function it held at load, so a token still decodes to the unit it
-  // names (DEC-255).
+  // Rule: the decoder uses the function it held at load, so a token still decodes to the unit it names.
   it('decodes with the parseInt it loaded with', () => {
     const realParseInt = globalThis.parseInt
     globalThis.parseInt = (): number => 0x41
