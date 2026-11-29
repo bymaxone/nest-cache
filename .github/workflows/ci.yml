@@ -31,12 +31,25 @@ jobs:
       # so a range that admits a release the library cannot build against fails here.
       peer-floor: '@bymax-one/nest-core ioredis prom-client'
       run-mutation: true
+      mutation-inventory: enforce
+      mutation-dispatch: true
       mutation-source-globs: '^(src/)'
       # The per-push run is incremental, so its length follows how many files changed and whether
       # the baseline cache is warm: 21 to 37 minutes when measured on main. The ceiling leaves more
-      # than twice the longest of those. A job that reaches it is CANCELLED rather than failed,
-      # which reads as an infrastructure blip instead of a budget.
+      # than twice the longest of those.
+      # On the default branch a run that would be cold is not made here: full-mutation starts
+      # mutation-full instead. Only a manual dispatch of another branch makes a cold run in this job.
+      # A job that reaches the ceiling is CANCELLED rather than failed, which reads as an
+      # infrastructure blip instead of a budget.
       mutation-timeout-minutes: 90
+
+  # On the default branch a run that would be cold is left to mutation-full, which this job starts.
+  full-mutation:
+    needs: ci
+    if: ${{ !cancelled() && needs.ci.outputs.mutation-full-needed == 'true' }}
+    permissions:
+      actions: write
+    uses: bymaxone/.github/.github/workflows/mutation-dispatch.yml@v1
 
   # Library-specific verification: type-level API tests, full build, output
   # integrity across every subpath, and the brotli bundle-size budget.
