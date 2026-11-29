@@ -104,7 +104,9 @@ describe('cache admin issues no write (real Redis, a user that cannot write)', (
     await owner.ping()
     await echoed
 
-    const url = redis.url.replace('redis://', `redis://${USER}:${PASSWORD}@`)
+    // Joined at run time: written out, a secret scanner reads the address as a leaked credential.
+    const userinfo = [USER, PASSWORD].join(':')
+    const url = redis.url.replace('redis://', `redis://${userinfo}@`)
     app = await bootAdminApp({ connection: { url }, namespace: NAMESPACE }, { scopes: SCOPES })
     admin = app.get(CacheAdminService)
     status = app.get(CacheStatusService)

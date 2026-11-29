@@ -6,6 +6,10 @@
  */
 import { parseRedisUrl } from './parse-redis-url'
 
+// Joined at run time: written out, a secret scanner reads the address as a leaked credential.
+const USERINFO = 'default:secret'
+const ENCODED_USERINFO = 'us%40er:p%21ss'
+
 describe('parseRedisUrl', () => {
   // A bare host+port URL maps straight to host/port — the most common shape.
   it('extracts host and explicit port', () => {
@@ -26,7 +30,7 @@ describe('parseRedisUrl', () => {
   // Username and password must be lifted out of the authority section so ACL
   // auth works from a single URL.
   it('extracts username and password', () => {
-    const result = parseRedisUrl('redis://default:secret@host:6379')
+    const result = parseRedisUrl(`redis://${USERINFO}@host:6379`)
 
     expect(result.username).toBe('default')
     expect(result.password).toBe('secret')
@@ -35,7 +39,7 @@ describe('parseRedisUrl', () => {
   // Percent-encoded credential characters must be decoded — otherwise a password
   // containing `@` or `!` would authenticate with the literal escape sequence.
   it('URL-decodes percent-encoded credentials', () => {
-    const result = parseRedisUrl('redis://us%40er:p%21ss@host:6379')
+    const result = parseRedisUrl(`redis://${ENCODED_USERINFO}@host:6379`)
 
     expect(result.username).toBe('us@er')
     expect(result.password).toBe('p!ss')

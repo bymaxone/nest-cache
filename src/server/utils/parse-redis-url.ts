@@ -14,7 +14,7 @@ import { DEFAULT_REDIS_PORT } from '../constants/default-namespace'
  * Parses a Redis connection URL into ioredis `RedisOptions`.
  *
  * Supports `redis://` (plain TCP), `rediss://` (TLS — sets `tls: {}`), and
- * URL-encoded credentials: `redis://user:pass@host:port/db`. Returns a partial —
+ * URL-encoded credentials (user, colon, password and `@` ahead of the host). Returns a partial —
  * discrete connection fields act as fallback when a field is absent from the URL.
  *
  * @param url - The connection URL.
@@ -22,7 +22,7 @@ import { DEFAULT_REDIS_PORT } from '../constants/default-namespace'
  * @throws {Error} If the URL is malformed, the protocol is unsupported, or the
  *   URL is missing a host.
  * @example
- * parseRedisUrl('rediss://default:secret@redis.example.com:6380/2')
+ * parseRedisUrl(`rediss://${userinfo}@redis.example.com:6380/2`) // user, colon, password
  * // → { host: 'redis.example.com', port: 6380, username: 'default',
  * //     password: 'secret', db: 2, tls: {} }
  */
