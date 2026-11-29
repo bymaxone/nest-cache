@@ -51,18 +51,23 @@ function flushOne(holder: unknown, error: CacheException): void {
 }
 
 /**
- * The node clients of a cluster, where its in-flight and waiting commands live; none for a standalone
- * client, or when the call fails or answers something else.
+ * Flushes the node clients of a cluster, where its in-flight and waiting commands live. Does nothing for
+ * a standalone client, or when the call fails or answers something else.
  *
  * @param client - The client being closed.
+ * @param error - What each queued command is rejected with.
  */
-function nodesOf(client: ClosableClient): readonly unknown[] {
+function flushNodes(client: ClosableClient, error: CacheException): void {
   try {
     const nodes: unknown = Reflect.get(client, 'nodes')
-    const found: unknown = typeof nodes === 'function' ? Reflect.apply(nodes, client, []) : []
-    return Array.isArray(found) ? found : []
+    if (typeof nodes === 'function') {
+      const found: unknown = Reflect.apply(nodes, client, [])
+      if (Array.isArray(found)) {
+        for (const node of found) flushOne(node, error)
+      }
+    }
   } catch {
-    return []
+    // A `nodes` that fails must not fail the application's shutdown.
   }
 }
 
@@ -98,9 +103,7 @@ function rejectQueued(client: ClosableClient): void {
   if (client.status === 'connect') cutShort.add(client)
   const error = shutdownRefusal()
   flushOne(client, error)
-  for (const node of nodesOf(client)) {
-    flushOne(node, error)
-  }
+  flushNodes(client, error)
 }
 
 /**
