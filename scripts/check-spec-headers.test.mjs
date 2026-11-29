@@ -9,11 +9,11 @@
 
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, describe, it } from 'node:test'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'check-spec-headers.mjs')
 const roots = []
@@ -45,6 +45,34 @@ describe('x', () => {})
 
 describe('check-spec-headers', () => {
   after(() => roots.forEach((root) => rmSync(root, { recursive: true, force: true })))
+
+  // A skipped run exits 0, so a spelling that does not start the gate passes every spec.
+  it('runs when its path goes through a symlink', () => {
+    const root = mkdtempSync(join(tmpdir(), 'spec-headers-'))
+    roots.push(root)
+    mkdirSync(join(root, 'src'))
+    writeFileSync(join(root, 'src', 'bare.spec.ts'), "describe('x', () => {})\n")
+    symlinkSync(dirname(SCRIPT), join(root, 'linked'), 'dir')
+
+    const script = join(root, 'linked', 'check-spec-headers.mjs')
+    const result = spawnSync(process.execPath, [script, root], { encoding: 'utf8' })
+
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /bare\.spec\.ts/)
+  })
+
+  // Importing the script must not run the gate, also when the next argument names no file.
+  it('does not run when it is only imported', () => {
+    const code = `await import(${JSON.stringify(pathToFileURL(SCRIPT).href)})`
+
+    const result = spawnSync(
+      process.execPath,
+      ['--input-type=module', '-e', code, 'no-such-file'],
+      { cwd: tmpdir(), encoding: 'utf8' }
+    )
+
+    assert.deepEqual([result.status, result.stdout, result.stderr], [0, '', ''])
+  })
 
   it('passes a spec with a purpose and a layer', () => {
     const { status } = run({ 'src/server/a.spec.ts': GOOD })

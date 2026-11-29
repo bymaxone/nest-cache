@@ -8,9 +8,10 @@
  * the exit code and the printed diff are what the cases assert.
  */
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 const SCRIPT = resolve(__dirname, '..', 'scripts', 'check-api-surface.mjs')
 
@@ -65,6 +66,30 @@ afterAll(() => {
 })
 
 describe('check-api-surface', () => {
+  // A skipped run exits 0, so a spelling that does not start the gate passes the release.
+  it('runs when its path goes through a symlink', () => {
+    const previous = layout('1.4.4', BASE)
+    const current = layout('1.4.5', BASE.replace('    readonly name: string;\n', ''))
+    symlinkSync(dirname(SCRIPT), join(current, 'linked'), 'dir')
+    const script = join(current, 'linked', 'check-api-surface.mjs')
+
+    const run = spawnSync('node', [script, '--against', previous], { cwd: current })
+
+    expect(run.status).toBe(1)
+  })
+
+  // Importing the script must not run the gate, also when the next argument names no file.
+  it('does not run when it is only imported', () => {
+    const code = `await import(${JSON.stringify(pathToFileURL(SCRIPT).href)})`
+
+    const run = spawnSync('node', ['--input-type=module', '-e', code, 'no-such-file'], {
+      cwd: tmpdir(),
+      encoding: 'utf8'
+    })
+
+    expect([run.status, run.stdout, run.stderr]).toEqual([0, '', ''])
+  })
+
   describe('a change to the public declarations with no CHANGELOG note fails', () => {
     it.each([
       [
