@@ -64,6 +64,26 @@ const makeManager = (
 }
 
 describe('ConnectionManager boot wait', () => {
+  // Scenario: the client reports 'ready' some time after the boot started.
+  // Rule: the boot is pending before the event and fulfilled right after it. The boot is never
+  // awaited here, so a wait that does not settle fails by assertion instead of running out of time.
+  it('settles when the client reports ready and not before', async () => {
+    const manager = makeManager({})
+    const fulfilled = jest.fn()
+    const rejected = jest.fn()
+    const turn = (): Promise<unknown> => new Promise((resolve) => setImmediate(resolve))
+
+    void manager.onModuleInit().then(fulfilled, rejected)
+    await turn()
+    expect(fulfilled).not.toHaveBeenCalled()
+
+    redisInstances[0]?.emit('ready')
+    await turn()
+
+    expect(fulfilled).toHaveBeenCalledTimes(1)
+    expect(rejected).not.toHaveBeenCalled()
+  })
+
   // Scenario: the host's connectTimeout sits behind a getter that counts its reads.
   // Rule: the option is read once, when the manager is built, and the boot wait uses that value.
   it('reads connectTimeout once for the client options and the boot deadline', async () => {
