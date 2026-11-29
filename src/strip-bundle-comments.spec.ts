@@ -7,9 +7,9 @@
  * its exit code are what the cases assert.
  */
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const SCRIPT = resolve(__dirname, '..', 'scripts', 'strip-bundle-comments.mjs')
@@ -48,6 +48,29 @@ afterAll(() => {
 })
 
 describe('strip-bundle-comments', () => {
+  // A skipped run exits 0, so a spelling that does not start the step ships the comments.
+  it('runs when its path goes through a symlink', () => {
+    const dist = layout({ 'index.mjs': 'export const a = 1 // trailing\n' })
+    symlinkSync(dirname(SCRIPT), join(dist, 'linked'), 'dir')
+
+    spawnSync(process.execPath, [join(dist, 'linked', 'strip-bundle-comments.mjs'), dist])
+
+    expect(read(dist, 'index.mjs')).toBe('export const a = 1\n')
+  })
+
+  // Importing the script must not run the step, also when the next argument names no file.
+  it('does not run when it is only imported', () => {
+    const code = `await import(${JSON.stringify(pathToFileURL(SCRIPT).href)})`
+
+    const result = spawnSync(
+      process.execPath,
+      ['--input-type=module', '-e', code, 'no-such-file'],
+      { cwd: tmpdir(), encoding: 'utf8' }
+    )
+
+    expect([result.status, result.stdout, result.stderr]).toEqual([0, '', ''])
+  })
+
   // The point of the step: prose that no runtime reads leaves the bundle, the code does not change.
   it('removes block comments, line comments and trailing comments', () => {
     const dist = layout({
