@@ -51,9 +51,11 @@ describe('strip-bundle-comments', () => {
   // A skipped run exits 0, so a spelling that does not start the step ships the comments.
   it('runs when its path goes through a symlink', () => {
     const dist = layout({ 'index.mjs': 'export const a = 1 // trailing\n' })
-    symlinkSync(dirname(SCRIPT), join(dist, 'linked'), 'dir')
+    // Beside `dist`, not in it: the step follows links and would walk the repository's scripts.
+    const linked = join(dirname(dist), 'linked')
+    symlinkSync(dirname(SCRIPT), linked, 'dir')
 
-    spawnSync(process.execPath, [join(dist, 'linked', 'strip-bundle-comments.mjs'), dist])
+    spawnSync(process.execPath, [join(linked, 'strip-bundle-comments.mjs'), dist])
 
     expect(read(dist, 'index.mjs')).toBe('export const a = 1\n')
   })
