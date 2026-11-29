@@ -32,6 +32,20 @@ const sentinelOf =
     return `*2\r\n$9\r\n127.0.0.1\r\n$${String(port).length}\r\n${port}\r\n`
   }
 
+/** The answer of a data node that announces `MOVING` to `port` ahead of its first `PING` reply. */
+const movingTo = (port: number) => {
+  const endpoint = `127.0.0.1:${port}`
+  let announced = false
+  return (name: string): string => {
+    if (name !== 'PING') return dataNode(name)
+    const push = announced
+      ? ''
+      : `>4\r\n$6\r\nMOVING\r\n:1\r\n:5\r\n$${endpoint.length}\r\n${endpoint}\r\n`
+    announced = true
+    return `${push}+PONG\r\n`
+  }
+}
+
 /** A RESP3 server that answers each command and records what the client sent. */
 async function recordingServer(
   answer: (name: string, argument: string) => string = dataNode
@@ -133,6 +147,41 @@ describe('connection.maintNotifications', () => {
 
     expect(sentinel.sent()).toMatch(/get-master-addr-by-name/i)
     expect(/maint_notifications/i.test(sentinel.sent())).toBe(asks)
+  })
+
+  // Scenario: the server of a standalone client announces that it is moving to another endpoint.
+  // Rule: the library's own `Connector` rules out the handoff of the driver. A command sent while the
+  // driver is giving the attempt up is refused; after that the client keeps answering on its
+  // connection, and no error event is reported.
+  it('a MOVING notice leaves the client usable on its connection, with no error', async () => {
+    const target = await recordingServer()
+    const server = await recordingServer(movingTo(target.port))
+    const onEvent = jest.fn()
+    const manager = new ConnectionManager(
+      applyDefaults({ connection: { ...CONNECTION, port: server.port } }),
+      { onEvent }
+    )
+    cleanups.push(target.close, server.close, () => manager.onApplicationShutdown())
+    await manager.onModuleInit()
+    const client = manager.getClient() as Redis
+    const errors = jest.fn()
+    client.on('error', errors)
+
+    // The first reply arrives together with the notice. 6.0.0 asks for no notification and ignores it.
+    const driverAsks =
+      given(new (jest.requireActual('ioredis').Redis)({ lazyConnect: true })) === 'auto'
+    const second = client.ping().then(() => client.ping())
+    await expect(second.catch((error: Error) => error.message)).resolves.toMatch(
+      driverAsks ? /during a connection handoff/ : /^PONG$/
+    )
+    await new Promise((resolve) => setImmediate(resolve))
+    await expect(client.ping()).resolves.toBe('PONG')
+
+    expect(/maint_notifications/i.test(server.sent())).toBe(driverAsks)
+    expect(target.sent()).toBe('')
+    expect(errors).not.toHaveBeenCalled()
+    expect(onEvent).toHaveBeenCalledWith('ready', expect.anything())
+    expect(onEvent).not.toHaveBeenCalledWith('error', expect.anything())
   })
 
   // Scenario: the host says nothing, or says 'auto', or a failed lookup left `null`.

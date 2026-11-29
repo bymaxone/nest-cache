@@ -19,6 +19,10 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 - The optional peer `@bymax-one/nest-core` now requires `^1.6.24` (the first release with `./idempotency`).
 
+### Documented
+
+- With `ioredis` 6.1.0 a standalone client does not perform the maintenance handoff a `MOVING` notice asks for; the README says what happens instead.
+
 **Apply to a consumer:** consumers on an older 1.x `nest-core` upgrade within 1.x.
 
 ## [1.2.43] - 2026-11-28
