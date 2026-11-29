@@ -207,8 +207,16 @@ describe('connection.maintNotifications', () => {
     expect(given(manager.getClient())).toBe(expected)
   })
 
+  // Scenario: the host writes one of the two values the library documents.
+  // Rule: the boot accepts it and keeps it as written.
+  it.each(['auto', 'disabled'] as const)('accepts %p', (value) => {
+    const resolved = resolveOptions({ connection: { ...CONNECTION, maintNotifications: value } })
+
+    expect(resolved.connection?.maintNotifications).toBe(value)
+  })
+
   // Scenario: a value outside the two the library documents, 'enabled' of the driver included.
-  // Rule: the boot refuses it, naming the option.
+  // Rule: the boot refuses it, naming the option and the values it takes.
   it.each(['enabled', 'off', '', false, 0])('refuses %p', (value) => {
     const options = {
       connection: { ...CONNECTION, maintNotifications: value }
@@ -218,7 +226,10 @@ describe('connection.maintNotifications', () => {
     expect(() => resolveOptions(options)).toThrow(
       expect.objectContaining({
         code: CACHE_ERROR_CODES.INVALID_OPTIONS,
-        details: expect.objectContaining({ option: 'connection.maintNotifications' })
+        details: expect.objectContaining({
+          option: 'connection.maintNotifications',
+          reason: "connection.maintNotifications must be 'auto' or 'disabled'"
+        })
       })
     )
   })
