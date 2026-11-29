@@ -14,6 +14,7 @@
 import { guardRefusal } from '../connection/guard-refusal'
 import {
   createObject,
+  setPrototypeOf,
   defineProperty,
   freeze,
   getOwnPropertyDescriptor,
@@ -203,11 +204,10 @@ function box<T>(
   value?: T | undefined,
   error?: unknown
 ): Settlement<T> {
-  const result = createObject(null)
-  result['kind'] = kind
-  result['value'] = value
-  result['error'] = error
-  return result as unknown as Settlement<T>
+  // An object literal defines its own properties, so no setter planted on a prototype runs while it is built.
+  const result: Settlement<T> = { kind, value, error }
+  setPrototypeOf(result, null)
+  return result
 }
 
 /** The promise itself when it is native, else a native promise that follows it through an `await`. */

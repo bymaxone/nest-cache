@@ -22,37 +22,36 @@ import type { IScriptDefinition } from '../interfaces/script-definition.interfac
 import { readKey } from './read-key'
 import { refuseOption } from './refuse-option'
 
-// Stryker disable BooleanLiteral: only the keys of the records below are read, so flipping a `true` value changes nothing
 /** Every key of the standalone block, as a complete record: a key added to the interface fails here. */
-export const STANDALONE_KEYS: Readonly<Record<keyof BymaxCacheStandaloneConnection, true>> = {
-  url: true,
-  host: true,
-  port: true,
-  password: true,
-  db: true,
-  username: true,
-  tls: true,
-  lazyConnect: true,
-  connectTimeout: true,
-  commandTimeout: true,
-  maxRetriesPerRequest: true,
-  enableReadyCheck: true,
-  enableOfflineQueue: true,
-  retryStrategy: true,
-  reconnectOnError: true,
-  keepAlive: true,
-  noDelay: true,
-  family: true
+export const STANDALONE_KEYS: Readonly<Record<keyof BymaxCacheStandaloneConnection, 0>> = {
+  url: 0,
+  host: 0,
+  port: 0,
+  password: 0,
+  db: 0,
+  username: 0,
+  tls: 0,
+  lazyConnect: 0,
+  connectTimeout: 0,
+  commandTimeout: 0,
+  maxRetriesPerRequest: 0,
+  enableReadyCheck: 0,
+  enableOfflineQueue: 0,
+  retryStrategy: 0,
+  reconnectOnError: 0,
+  keepAlive: 0,
+  noDelay: 0,
+  family: 0
 }
 
 /** Every key of the sentinel block, as a complete record. */
-export const SENTINEL_KEYS: Readonly<Record<keyof BymaxCacheSentinelConnection, true>> = {
-  sentinels: true,
-  name: true,
-  sentinelPassword: true,
-  password: true,
-  role: true,
-  natMap: true
+export const SENTINEL_KEYS: Readonly<Record<keyof BymaxCacheSentinelConnection, 0>> = {
+  sentinels: 0,
+  name: 0,
+  sentinelPassword: 0,
+  password: 0,
+  role: 0,
+  natMap: 0
 }
 
 /**
@@ -61,72 +60,71 @@ export const SENTINEL_KEYS: Readonly<Record<keyof BymaxCacheSentinelConnection, 
  * read by name, so a class instance, a get-only proxy or a non-enumerable field loses none of them;
  * the own enumerable keys beyond these are copied as well.
  */
-export const TLS_KEYS: Readonly<Record<keyof TlsConnectionOptions | 'profile', true>> = {
-  ALPNCallback: true,
-  ALPNProtocols: true,
-  SNICallback: true,
-  allowPartialTrustChain: true,
-  ca: true,
-  cert: true,
-  certificateCompression: true,
-  checkServerIdentity: true,
-  ciphers: true,
-  clientCertEngine: true,
-  crl: true,
-  dhparam: true,
-  ecdhCurve: true,
-  enableTrace: true,
-  honorCipherOrder: true,
-  host: true,
-  key: true,
-  lookup: true,
-  maxVersion: true,
-  minDHSize: true,
-  minVersion: true,
-  passphrase: true,
-  path: true,
-  pfx: true,
-  port: true,
-  privateKeyEngine: true,
-  privateKeyIdentifier: true,
-  profile: true,
-  pskCallback: true,
-  rejectUnauthorized: true,
-  requestCert: true,
-  requestOCSP: true,
-  secureContext: true,
-  secureOptions: true,
-  secureProtocol: true,
-  servername: true,
-  session: true,
-  sessionIdContext: true,
-  sessionTimeout: true,
-  sigalgs: true,
-  socket: true,
-  ticketKeys: true,
-  timeout: true
+export const TLS_KEYS: Readonly<Record<keyof TlsConnectionOptions | 'profile', 0>> = {
+  ALPNCallback: 0,
+  ALPNProtocols: 0,
+  SNICallback: 0,
+  allowPartialTrustChain: 0,
+  ca: 0,
+  cert: 0,
+  certificateCompression: 0,
+  checkServerIdentity: 0,
+  ciphers: 0,
+  clientCertEngine: 0,
+  crl: 0,
+  dhparam: 0,
+  ecdhCurve: 0,
+  enableTrace: 0,
+  honorCipherOrder: 0,
+  host: 0,
+  key: 0,
+  lookup: 0,
+  maxVersion: 0,
+  minDHSize: 0,
+  minVersion: 0,
+  passphrase: 0,
+  path: 0,
+  pfx: 0,
+  port: 0,
+  privateKeyEngine: 0,
+  privateKeyIdentifier: 0,
+  profile: 0,
+  pskCallback: 0,
+  rejectUnauthorized: 0,
+  requestCert: 0,
+  requestOCSP: 0,
+  secureContext: 0,
+  secureOptions: 0,
+  secureProtocol: 0,
+  servername: 0,
+  session: 0,
+  sessionIdContext: 0,
+  sessionTimeout: 0,
+  sigalgs: 0,
+  socket: 0,
+  ticketKeys: 0,
+  timeout: 0
 }
 
 /** The most entries a list the driver walks, or the `scripts` list, may hold. */
 const MAX_LIST_ENTRIES = 1000
 
 /** Every key of a script definition, as a complete record. */
-export const SCRIPT_KEYS: Readonly<Record<keyof IScriptDefinition, true>> = {
-  name: true,
-  lua: true
+export const SCRIPT_KEYS: Readonly<Record<keyof IScriptDefinition, 0>> = {
+  name: 0,
+  lua: 0
 }
 
 /** What an entry of `sentinels`, `cluster.nodes` or a `natMap` names, read by name. */
-export const ENTRY_KEYS = { host: true, port: true, family: true } satisfies Partial<
-  Record<keyof SentinelAddress, true>
+export const ENTRY_KEYS = { host: 0, port: 0, family: 0 } satisfies Partial<
+  Record<keyof SentinelAddress, 0>
 >
 
 /** Every key of the cluster block, as a complete record. */
-export const CLUSTER_KEYS: Readonly<Record<keyof BymaxCacheClusterConnection, true>> = {
-  nodes: true,
-  options: true
+export const CLUSTER_KEYS: Readonly<Record<keyof BymaxCacheClusterConnection, 0>> = {
+  nodes: 0,
+  options: 0
 }
-// Stryker restore BooleanLiteral
 
 /** Whether a value can be read property by property. */
 function isObject(value: unknown): value is object {
@@ -143,7 +141,7 @@ function isObject(value: unknown): value is object {
  * @param keys - The keys to read by name.
  * @returns A plain copy, or the value itself when it is not an object or is an array.
  */
-function readPlain(value: unknown, keys: Readonly<Record<string, true>>): unknown {
+function readPlain(value: unknown, keys: Readonly<Record<string, 0>>): unknown {
   return isObject(value) && !Array.isArray(value)
     ? Object.assign(
         Object.create(null) as Record<string, unknown>,
@@ -189,10 +187,10 @@ function copyBytes(value: unknown): unknown {
 }
 
 /** The keys of an ioredis script definition, as a complete record. */
-const SCRIPT_DEFINITION_KEYS: Readonly<Record<'lua' | 'numberOfKeys' | 'readOnly', true>> = {
-  lua: true,
-  numberOfKeys: true,
-  readOnly: true
+const SCRIPT_DEFINITION_KEYS: Readonly<Record<'lua' | 'numberOfKeys' | 'readOnly', 0>> = {
+  lua: 0,
+  numberOfKeys: 0,
+  readOnly: 0
 }
 
 /** The tls options whose entries may be objects, with the field that holds their bytes. */

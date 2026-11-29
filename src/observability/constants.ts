@@ -27,51 +27,49 @@ export const CACHE_OBSERVABILITY = Symbol('CACHE_OBSERVABILITY')
 
 /**
  * Every command name an operation counter may carry, as a complete record: a name added to
- * `CacheOperationName` fails the type check here until it is listed. Only the keys are read.
+ * `CacheOperationName` fails the type check here until it is listed. Only the keys are read; each value is a placeholder.
  */
-// Stryker disable BooleanLiteral: only the keys of the two records below are read, so flipping a `true` value changes nothing
-export const CACHE_OPERATION_NAMES: Readonly<Record<CacheOperationName, true>> = {
-  get: true,
-  getRaw: true,
-  set: true,
-  setRaw: true,
-  setNx: true,
-  del: true,
-  delMany: true,
-  exists: true,
-  incr: true,
-  decr: true,
-  expire: true,
-  ttl: true,
-  persist: true,
-  mget: true,
-  mset: true,
-  hget: true,
-  hset: true,
-  hgetall: true,
-  hdel: true,
-  sadd: true,
-  srem: true,
-  smembers: true,
-  sismember: true,
-  scard: true,
-  keys: true,
-  scan: true,
-  flushNamespace: true,
-  eval: true,
-  isHealthy: true,
-  ping: true,
-  info: true
+export const CACHE_OPERATION_NAMES: Readonly<Record<CacheOperationName, 0>> = {
+  get: 0,
+  getRaw: 0,
+  set: 0,
+  setRaw: 0,
+  setNx: 0,
+  del: 0,
+  delMany: 0,
+  exists: 0,
+  incr: 0,
+  decr: 0,
+  expire: 0,
+  ttl: 0,
+  persist: 0,
+  mget: 0,
+  mset: 0,
+  hget: 0,
+  hset: 0,
+  hgetall: 0,
+  hdel: 0,
+  sadd: 0,
+  srem: 0,
+  smembers: 0,
+  sismember: 0,
+  scard: 0,
+  keys: 0,
+  scan: 0,
+  flushNamespace: 0,
+  eval: 0,
+  isHealthy: 0,
+  ping: 0,
+  info: 0
 }
 
 /** Every outcome an operation counter may carry, as a complete record. */
-export const CACHE_OPERATION_OUTCOMES: Readonly<Record<CacheOperationOutcome, true>> = {
-  hit: true,
-  miss: true,
-  ok: true,
-  error: true
+export const CACHE_OPERATION_OUTCOMES: Readonly<Record<CacheOperationOutcome, 0>> = {
+  hit: 0,
+  miss: 0,
+  ok: 0,
+  error: 0
 }
-// Stryker restore BooleanLiteral
 
 /**
  * The code of every log event the library writes, as the `event` field of an object message.

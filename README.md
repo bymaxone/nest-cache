@@ -138,6 +138,11 @@ yarn add @bymax-one/nest-cache ioredis
 > `@nestjs/common`, `@nestjs/core`, and `reflect-metadata` are peer dependencies (already present in
 > any NestJS app). `ioredis` is the single functional peer — the Redis client itself.
 
+> [!NOTE]
+> **Known limit.** The type declarations of `ioredis` 6.1.0 import `redis-errors`, which ships no types, so a project that
+> compiles them with [`skipLibCheck`](https://www.typescriptlang.org/tsconfig/#skipLibCheck) off and `noImplicitAny` on
+> reports `TS7016` inside `ioredis`. Add the types with `npm i -D @types/redis-errors`, or set `skipLibCheck` to `true`.
+
 ### 2. Register the Module
 
 Pick the topology that matches your deployment. All forms share the same options shape.
@@ -960,7 +965,7 @@ What the library bounds by default, what it leaves to you, and what you see when
 
 **Shutdown**
 
-`onApplicationShutdown` closes the connections. A live client is asked to `quit()` and is forced closed after `shutdownTimeoutMs`; a client that is down is released without waiting, and the commands still queued on it reject with `cache.connection_lost` (`details.reason: 'shutdown'`). A call made after shutdown began rejects with the same code.
+`onApplicationShutdown` closes the connections. A live client is asked to `quit()` and is forced closed after `shutdownTimeoutMs`; a client that is down is released without waiting. A command the library finds still waiting on the client, or on a cluster's nodes, when it closes rejects with `cache.connection_lost` (`details.reason: 'shutdown'`). A call made after shutdown began rejects with the same code.
 
 **What the library keeps in Redis**
 

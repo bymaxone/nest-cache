@@ -129,8 +129,8 @@ describe('the connector, run by hand', () => {
   })
 
   // Scenario: the options hold a host, a port and a family, or hold null or nothing for some of them.
-  // Rule: Node is handed exactly the names the options hold, no more: a name held as null or undefined is
-  // not handed over at all.
+  // Rule: Node is handed exactly the names the options hold, no more, in an object without a prototype: a
+  // name held as null or undefined is not handed over at all, and none can be inherited.
   it.each([
     [
       'all three',
@@ -143,10 +143,12 @@ describe('the connector, run by hand', () => {
   ])('hands Node %s: its options', async (_label, held, handed) => {
     const netModule = require('node:net') as typeof import('node:net')
     let seen: unknown
+    let prototype: unknown
     const spy = jest.spyOn(netModule, 'createConnection').mockImplementation(((
       options: unknown
     ) => {
       seen = { ...(options as object) }
+      prototype = Reflect.getPrototypeOf(options as object)
       return new netModule.Socket()
     }) as never)
     try {
@@ -158,6 +160,7 @@ describe('the connector, run by hand', () => {
     }
 
     expect(seen).toEqual(handed)
+    expect(prototype).toBeNull()
   })
 
   it('connects over TLS with the options of the host', async () => {

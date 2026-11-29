@@ -18,6 +18,20 @@ function thenable<T>(
 }
 
 describe('settleWithin on a thenable', () => {
+  // Scenario: work that resolves, work that rejects and work that never settles.
+  // Rule: the settlement has no prototype, so a name it lacks is never read off `Object.prototype`.
+  it.each([
+    ['resolves', thenable<string>((resolve) => resolve('ok'))],
+    ['rejects', thenable<string>((_resolve, reject) => reject(new Error('boom')))],
+    ['never settles', thenable<string>(() => undefined)]
+  ])('reports work that %s in an object without a prototype', async (_label, work) => {
+    // Act
+    const settlement = await settleWithin(work, 10)
+
+    // Assert
+    expect(Reflect.getPrototypeOf(settlement)).toBeNull()
+  })
+
   it('reports the value of a thenable that resolves', async () => {
     // Arrange
     const work = thenable<string>((resolve) => resolve('ok'))

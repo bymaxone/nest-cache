@@ -108,6 +108,12 @@ const NOT_CLIENT_OPTIONS = new Set([
 ])
 
 describe('the driver option names', () => {
+  // Scenario: ioredis 6.1.0, inside the peer range, reads `maintNotifications`; the source of 6.0.0
+  // does not name it, so a scan of that release cannot ask for it. Rule: the list holds it.
+  it('hold maintNotifications, which ioredis 6.1.0 reads', () => {
+    expect(DRIVER_OPTION_NAMES).toContain('maintNotifications')
+  })
+
   // Scenario: the pinned ioredis reads a name off its options that the list does not hold (a version
   // that adds an option). Rule: this fails, naming it, until the name is listed.
   it('hold every name the pinned ioredis reads off its options', () => {

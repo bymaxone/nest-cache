@@ -13,93 +13,102 @@ import { readKey } from '../config/read-key'
 
 type ClusterRedisOptions = NonNullable<ClusterOptions['redisOptions']>
 
-// Stryker disable BooleanLiteral: only the keys of the two records below are read, so flipping a `true` value changes nothing
+/**
+ * Options ioredis declares from 6.1.0 on, named here so the records below are complete against the
+ * newest declarations and still type-check against 6.0.x, which has none of them.
+ */
+type NewerClusterKey = 'shardedSubscriberHealthCheckInterval' | 'subscriberNodeRole'
+type NewerNodeKey = 'maintEndpointType' | 'maintRelaxedCommandTimeout' | 'maintRelaxedSocketTimeout'
+
 /**
  * Every key of ioredis `ClusterOptions`. Typed as a complete record, so a key the driver adds fails
  * the type check here instead of being dropped.
  */
-export const CLUSTER_OPTION_KEYS: Record<keyof ClusterOptions, true> = {
-  autoPipeliningIgnoredCommands: true,
-  clusterNodeRetryStrategy: true,
-  clusterRetryStrategy: true,
-  dnsLookup: true,
-  enableAutoPipelining: true,
-  enableOfflineQueue: true,
-  enableReadyCheck: true,
-  himportFieldsets: true,
-  keyPrefix: true,
-  lazyConnect: true,
-  maxRedirections: true,
-  natMap: true,
-  redisOptions: true,
-  resolveSrv: true,
-  retryDelayOnClusterDown: true,
-  retryDelayOnFailover: true,
-  retryDelayOnMoved: true,
-  retryDelayOnTryAgain: true,
-  scaleReads: true,
-  scripts: true,
-  shardedSubscribers: true,
-  showFriendlyErrorStack: true,
-  slotsRefreshInterval: true,
-  slotsRefreshTimeout: true,
-  useSRVRecords: true
+export const CLUSTER_OPTION_KEYS: Record<keyof ClusterOptions | NewerClusterKey, 0> = {
+  autoPipeliningIgnoredCommands: 0,
+  clusterNodeRetryStrategy: 0,
+  clusterRetryStrategy: 0,
+  dnsLookup: 0,
+  enableAutoPipelining: 0,
+  enableOfflineQueue: 0,
+  enableReadyCheck: 0,
+  himportFieldsets: 0,
+  keyPrefix: 0,
+  lazyConnect: 0,
+  maxRedirections: 0,
+  natMap: 0,
+  redisOptions: 0,
+  resolveSrv: 0,
+  retryDelayOnClusterDown: 0,
+  retryDelayOnFailover: 0,
+  retryDelayOnMoved: 0,
+  retryDelayOnTryAgain: 0,
+  scaleReads: 0,
+  scripts: 0,
+  shardedSubscriberHealthCheckInterval: 0,
+  shardedSubscribers: 0,
+  showFriendlyErrorStack: 0,
+  slotsRefreshInterval: 0,
+  slotsRefreshTimeout: 0,
+  subscriberNodeRole: 0,
+  useSRVRecords: 0
 }
 
 /** Every key of the options a cluster hands to each node, as ioredis declares them. */
-export const REDIS_OPTION_KEYS: Record<keyof ClusterRedisOptions, true> = {
-  Connector: true,
-  autoPipeliningIgnoredCommands: true,
-  autoResendUnfulfilledCommands: true,
-  autoResubscribe: true,
-  blockingTimeout: true,
-  blockingTimeoutGrace: true,
-  clientInfoTag: true,
-  commandQueue: true,
-  commandTimeout: true,
-  connectTimeout: true,
-  connectionName: true,
-  db: true,
-  disableClientInfo: true,
-  disconnectTimeout: true,
-  enableAutoPipelining: true,
-  enableReadyCheck: true,
-  enableTLSForSentinelMode: true,
-  failoverDetector: true,
-  family: true,
-  keepAlive: true,
-  keyPrefix: true,
-  lazyConnect: true,
-  maxLoadingRetryTime: true,
-  maxRetriesPerRequest: true,
-  monitor: true,
-  name: true,
-  natMap: true,
-  noDelay: true,
-  offlineQueue: true,
-  password: true,
-  preferredSlaves: true,
-  protocol: true,
-  reconnectOnError: true,
-  replyMapping: true,
-  role: true,
-  scripts: true,
-  sentinelCommandTimeout: true,
-  sentinelMaxConnections: true,
-  sentinelPassword: true,
-  sentinelReconnectStrategy: true,
-  sentinelRetryStrategy: true,
-  sentinelTLS: true,
-  sentinelUsername: true,
-  showFriendlyErrorStack: true,
-  socketTimeout: true,
-  stringNumbers: true,
-  tls: true,
-  updateSentinels: true,
-  username: true
+export const REDIS_OPTION_KEYS: Record<keyof ClusterRedisOptions | NewerNodeKey, 0> = {
+  Connector: 0,
+  autoPipeliningIgnoredCommands: 0,
+  autoResendUnfulfilledCommands: 0,
+  autoResubscribe: 0,
+  blockingTimeout: 0,
+  blockingTimeoutGrace: 0,
+  clientInfoTag: 0,
+  commandQueue: 0,
+  commandTimeout: 0,
+  connectTimeout: 0,
+  connectionName: 0,
+  db: 0,
+  disableClientInfo: 0,
+  disconnectTimeout: 0,
+  enableAutoPipelining: 0,
+  enableReadyCheck: 0,
+  enableTLSForSentinelMode: 0,
+  failoverDetector: 0,
+  family: 0,
+  keepAlive: 0,
+  keyPrefix: 0,
+  lazyConnect: 0,
+  maintEndpointType: 0,
+  maintRelaxedCommandTimeout: 0,
+  maintRelaxedSocketTimeout: 0,
+  maxLoadingRetryTime: 0,
+  maxRetriesPerRequest: 0,
+  monitor: 0,
+  name: 0,
+  natMap: 0,
+  noDelay: 0,
+  offlineQueue: 0,
+  password: 0,
+  preferredSlaves: 0,
+  protocol: 0,
+  reconnectOnError: 0,
+  replyMapping: 0,
+  role: 0,
+  scripts: 0,
+  sentinelCommandTimeout: 0,
+  sentinelMaxConnections: 0,
+  sentinelPassword: 0,
+  sentinelReconnectStrategy: 0,
+  sentinelRetryStrategy: 0,
+  sentinelTLS: 0,
+  sentinelUsername: 0,
+  showFriendlyErrorStack: 0,
+  socketTimeout: 0,
+  stringNumbers: 0,
+  tls: 0,
+  updateSentinels: 0,
+  username: 0
 }
-
-// Stryker restore BooleanLiteral
 
 /**
  * Sets `key` on `target` as an own, enumerable, writable, configurable property. `defineProperty`, not
@@ -126,7 +135,7 @@ function put(target: object, key: string, value: unknown): void {
  */
 function copySet<T extends object>(
   source: T | null | undefined,
-  keys: Readonly<Record<keyof T, true>>
+  keys: Readonly<Record<keyof T, 0>>
 ): Partial<T> {
   const copy: Partial<T> = Object.create(null) as Partial<T>
   if (source === undefined || source === null) {
@@ -161,7 +170,7 @@ function copySet<T extends object>(
  */
 export function readSet<T extends object>(
   source: T,
-  keys: Readonly<Partial<Record<keyof T, true>>>
+  keys: Readonly<Partial<Record<keyof T, 0>>>
 ): Partial<T> {
   const copy: Partial<T> = Object.create(null) as Partial<T>
   for (const key of Object.keys(keys)) {

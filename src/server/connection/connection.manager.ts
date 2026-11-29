@@ -9,6 +9,8 @@
  *
  * @see `docs/technical_specification.md` §11 — Connection Strategy
  */
+import type { ConnectionOptions as TlsConnectionOptions } from 'node:tls'
+
 import { HttpStatus, Inject, Injectable, Optional } from '@nestjs/common'
 import type { OnApplicationShutdown, OnModuleInit } from '@nestjs/common'
 import { Cluster, Redis } from 'ioredis'
@@ -33,7 +35,7 @@ import { CACHE_ERROR_CODES } from '../errors/cache-error-codes'
 import { CacheException } from '../errors/cache.exception'
 import type { ICacheEvents } from '../interfaces/cache-events.interface'
 import { fireEvent } from '../utils/call-hook'
-import { closeClient } from '../utils/close-client'
+import { closeClient, cutShort } from '../utils/close-client'
 import { parseRedisUrl } from '../utils/parse-redis-url'
 import { redactDriverError } from '../utils/redact-driver-error'
 import { releaseClient } from '../utils/release-client'
@@ -76,6 +78,24 @@ type OwnedRedisOptions = Omit<RedisOptions, 'replyMapping'> & {
  */
 type OwnedClusterOptions = Omit<ClusterOptions, 'redisOptions'> & {
   redisOptions?: OwnedRedisOptions
+}
+
+/**
+ * The data nodes' `tls` as `sentinelTLS` takes it. `tls` also accepts a profile name where `sentinelTLS`
+ * takes an object only, so a name travels as `{ profile }`, which the driver resolves the same way.
+ *
+ * @param tls - The resolved `tls` of the data nodes.
+ * @returns An object for a profile name, otherwise the value as given.
+ */
+function sentinelTlsOf(
+  tls: NonNullable<RedisOptions['tls']>
+): NonNullable<RedisOptions['sentinelTLS']> {
+  if (typeof tls !== 'string') {
+    return tls
+  }
+  // The annotation keeps this checking under 6.0.x, whose `tls` has no string form.
+  const named: TlsConnectionOptions & { profile: string } = { profile: tls }
+  return named
 }
 
 /**
@@ -408,7 +428,7 @@ export class ConnectionManager implements OnModuleInit, OnApplicationShutdown {
       // discovery included.
       ...(this.#redisOptionsResolved.tls !== undefined && {
         enableTLSForSentinelMode: true,
-        sentinelTLS: this.#redisOptionsResolved.tls
+        sentinelTLS: sentinelTlsOf(this.#redisOptionsResolved.tls)
       })
     }
     // The cast sits on the result, not on the literal above: the instrumenter skips what is under `as`.
@@ -456,6 +476,8 @@ export class ConnectionManager implements OnModuleInit, OnApplicationShutdown {
     // Registered before every other listener, so no hook, logger or `cause` sees the arguments.
     client.on('error', (err: Error) => {
       redactDriverError(err)
+      // Raised by the close itself: not an error to report.
+      if (cutShort.has(client)) return
       this.emit('error', { role, error: err.message, err })
     })
     client.on('close', () => this.emit('close', { role }))
@@ -468,13 +490,13 @@ export class ConnectionManager implements OnModuleInit, OnApplicationShutdown {
    *
    * Rejects with `CONNECTION_FAILED` on a connection error, when the client ends (no more
    * reconnection), or when it is not ready within `connectTimeout`, and disconnects the client so a
-   * failed boot leaves nothing reconnecting.
+   * failed boot leaves nothing reconnecting. An error the close itself raises, in a shutdown during
+   * boot, counts as the connection ending.
    */
   private async waitUntilReady(client: AnyRedis): Promise<void> {
     if (client.status === 'ready') {
       return
     }
-    // A cluster takes its timers from `cluster.options.redisOptions`, every other mode from `connection`.
     const deadline = this.#connectDeadline
     try {
       const ready = new IntrinsicPromise<void>((resolve, reject) => {
@@ -499,8 +521,9 @@ export class ConnectionManager implements OnModuleInit, OnApplicationShutdown {
             )
           )
         const onReady = (): void => settle(resolve)
-        const onError = (err: Error): void => refuse('connection error before ready', err)
         const onEnd = (): void => refuse('connection ended before ready')
+        const onError = (err: Error): void =>
+          cutShort.has(client) ? onEnd() : refuse('connection error before ready', err)
         const timer = setTimeout(() => refuse('not ready within connectTimeout'), deadline)
         client.once('ready', onReady)
         client.once('error', onError)

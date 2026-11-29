@@ -31,10 +31,19 @@ import {
 
 /**
  * The names a standalone or sentinel client reads and the typed key records leave out (`ClusterRedisOptions`
- * omits `port`, `host`, `path`, `sentinels`, `retryStrategy` and `readOnly`), and `timeout`, which ioredis
- * reads and does not type.
+ * omits `port`, `host`, `path`, `sentinels`, `retryStrategy`, `readOnly` and, from 6.1.0,
+ * `maintNotifications`), and `timeout`, which ioredis reads and does not type.
  */
-const UNTYPED = ['host', 'path', 'port', 'readOnly', 'retryStrategy', 'sentinels', 'timeout']
+const UNTYPED = [
+  'host',
+  'maintNotifications',
+  'path',
+  'port',
+  'readOnly',
+  'retryStrategy',
+  'sentinels',
+  'timeout'
+]
 
 /** Every option name of a Redis client, a cluster and the options a cluster gives each node. */
 export const DRIVER_OPTION_NAMES: readonly string[] = [
@@ -79,31 +88,24 @@ interface IDescriptorFields {
   readonly configurable: unknown
 }
 
-/** The names of the fields of a descriptor. */
-const FIELD_NAMES: readonly string[] = [
-  'value',
-  'get',
-  'set',
-  'writable',
-  'enumerable',
-  'configurable'
-]
-
 /**
- * Copies the fields a descriptor holds of its own into an object without a prototype. A descriptor is an
- * ordinary object, so reading `get`, `set` or `value` off a data descriptor would find, and run, an
+ * Copies the fields a descriptor holds of its own into an object that has all six as own properties, so no
+ * read of the copy reaches a prototype. A descriptor is an ordinary object, so reading `get`, `set` or `value` off a data descriptor would find, and run, an
  * accessor planted on `Object.prototype` under that name.
  */
 function fieldsOf(descriptor: PropertyDescriptor | undefined): IDescriptorFields | undefined {
   if (descriptor === undefined) return undefined
-  const fields = createObject(null)
-  for (let index = 0; index !== FIELD_NAMES.length; index += 1) {
-    const field = FIELD_NAMES[index] as string
-    fields[field] = hasOwn(descriptor, field)
-      ? (descriptor as unknown as Record<string, unknown>)[field]
-      : undefined
+  const own = <K extends keyof PropertyDescriptor>(name: K): PropertyDescriptor[K] =>
+    hasOwn(descriptor, name) ? descriptor[name] : undefined
+  const fields: IDescriptorFields = {
+    value: own('value'),
+    get: own('get'),
+    set: own('set'),
+    writable: own('writable'),
+    enumerable: own('enumerable'),
+    configurable: own('configurable')
   }
-  return fields as unknown as IDescriptorFields
+  return fields
 }
 
 /** The property descriptors of the standard keys as they were when this module loaded, by name. */

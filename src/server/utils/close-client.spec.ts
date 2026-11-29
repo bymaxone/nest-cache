@@ -171,11 +171,11 @@ describe('closeClient', () => {
     expect(onForced).toHaveBeenCalledTimes(1)
   })
 
-  // A client with no live socket keeps what was queued on it, and ioredis flushes that queue only on a
-  // stream `close` that a client in its retry delay never gets. The flush happens after the disconnect
-  // that stops the retries, once, with the library's own refusal carrying fixed text.
+  // A client with no live socket keeps what was queued on it. The flush comes before the disconnect:
+  // a driver release whose disconnect flushes the queue itself would otherwise reject each command
+  // with its own plain error first. Once, with the library's own refusal carrying fixed text.
   it.each(['reconnecting', 'close', 'wait'])(
-    'rejects what is queued on a client in status %s once it is disconnected',
+    'rejects what is queued on a client in status %s before disconnecting it',
     async (status) => {
       const order: string[] = []
       const stub = Object.assign(
@@ -187,8 +187,8 @@ describe('closeClient', () => {
       await closeClient(stub, 1_000, jest.fn())
 
       expect(order).toEqual([
-        'disconnect',
-        `flush:${new CacheException(CACHE_ERROR_CODES.CONNECTION_LOST).message}`
+        `flush:${new CacheException(CACHE_ERROR_CODES.CONNECTION_LOST).message}`,
+        'disconnect'
       ])
       const error = stub.flushQueue.mock.calls[0]?.[0]
       expect(error).toBeInstanceOf(CacheException)
@@ -196,6 +196,26 @@ describe('closeClient', () => {
       expect((error as CacheException).details).toEqual({ reason: 'shutdown' })
     }
   )
+
+  // A forced close ends the same way for what is still queued: the teardown is signalled, then each
+  // command gets the library's own refusal, then the client is disconnected.
+  it.each([
+    ['rejects', (): Promise<unknown> => Promise.reject(new Error('refused'))],
+    ['never settles', (): Promise<unknown> => new Promise(() => undefined)]
+  ])('rejects what is queued before forcing a client whose quit %s', async (_, quit) => {
+    jest.useFakeTimers()
+    const order: string[] = []
+    const stub = Object.assign(client(quit, 'connecting'), {
+      flushQueue: jest.fn(() => order.push('flush'))
+    })
+    stub.disconnect.mockImplementation(() => order.push('disconnect'))
+
+    const closing = closeClient(stub, 1_000, () => order.push('signal'))
+    await jest.advanceTimersByTimeAsync(1_000)
+    await closing
+
+    expect(order).toEqual(['signal', 'flush', 'disconnect'])
+  })
 
   // The flush is not part of ioredis's public surface. A client without it is closed as before: the
   // call completes and the queued commands are left to their own timeouts.
@@ -207,24 +227,105 @@ describe('closeClient', () => {
     expect(stub.disconnect).toHaveBeenCalledTimes(1)
   })
 
-  // A live client is quit, not flushed: its queue drains to the server or fails with the connection.
-  it.each(['ready', 'connecting', 'connect', 'end'])(
-    'does not flush a client in status %s',
+  // A quit can succeed and leave a command behind (a cluster with no node yet answers it without
+  // sending anything), so what is still queued is rejected once the quit has settled, with no forced
+  // teardown and no disconnect.
+  it.each(['ready', 'connecting', 'connect'])(
+    'rejects what a clean quit left queued on a client in status %s',
     async (status) => {
+      const order: string[] = []
       const stub = Object.assign(
-        client(() => Promise.resolve('OK'), status),
-        { flushQueue: jest.fn() }
+        client(async () => order.push('quit'), status),
+        { flushQueue: jest.fn(() => order.push('flush')) }
       )
 
-      await closeClient(stub, 1_000, jest.fn())
+      await closeClient(stub, 1_000, () => order.push('signal'))
 
-      expect(stub.flushQueue).not.toHaveBeenCalled()
+      expect(order).toEqual(['quit', 'flush'])
+      expect(stub.disconnect).not.toHaveBeenCalled()
     }
   )
 
+  // A cluster that is quitting can never send what waits in its own queue, so that is rejected as soon
+  // as the quit is called, before the driver can reject it itself. A standalone client delivers its
+  // queue ahead of the QUIT, so nothing of it is touched until the quit has settled.
+  it.each([
+    ['a cluster', { nodes: (): unknown => [] }, 1],
+    ['a standalone client', {}, 0]
+  ])('flushes %s that many times while its quit is in flight', async (_, extra, flushes) => {
+    jest.useFakeTimers()
+    const stub = Object.assign(
+      client(() => new Promise(() => undefined), 'connecting'),
+      { flushQueue: jest.fn() },
+      extra
+    )
+
+    const closing = closeClient(stub, 1_000, jest.fn())
+
+    expect(stub.flushQueue).toHaveBeenCalledTimes(flushes)
+    await jest.advanceTimersByTimeAsync(1_000)
+    await closing
+  })
+
+  // An ended client has nothing queued that anything could still answer: it is left alone.
+  it('does not flush a client that has ended', async () => {
+    const stub = Object.assign(
+      client(() => Promise.resolve('OK'), 'end'),
+      { flushQueue: jest.fn() }
+    )
+
+    await closeClient(stub, 1_000, jest.fn())
+
+    expect(stub.flushQueue).not.toHaveBeenCalled()
+  })
+
+  // A cluster keeps in-flight and waiting commands on its node clients, which its own flush does not
+  // reach: each node is flushed too, and one that throws does not stop the others.
+  it('flushes every node of a cluster, past one that throws', async () => {
+    const own = jest.fn()
+    const failing = {
+      flushQueue: jest.fn(() => {
+        throw new Error('flushQueue changed')
+      })
+    }
+    const node = { flushQueue: jest.fn() }
+    const stub = Object.assign(
+      client(() => Promise.resolve('OK'), 'reconnecting'),
+      { flushQueue: own, nodes: () => [failing, node] }
+    )
+
+    await closeClient(stub, 1_000, jest.fn())
+
+    expect([own.mock.calls.length, failing.flushQueue.mock.calls.length]).toEqual([1, 1])
+    expect(node.flushQueue.mock.calls[0]?.[0]).toBe(own.mock.calls[0]?.[0])
+    expect(stub.disconnect).toHaveBeenCalledTimes(1)
+  })
+
+  // The node list is as private as the flush: a `nodes` that throws or answers something else leaves
+  // the client's own flush in place and does not fail the close.
+  it.each([
+    [
+      'throws',
+      (): unknown => {
+        throw new Error('nodes changed')
+      }
+    ],
+    ['answers no list', (): unknown => undefined]
+  ])('flushes the client itself when its nodes call %s', async (_, nodes) => {
+    const stub = Object.assign(
+      client(() => Promise.resolve('OK'), 'reconnecting'),
+      { flushQueue: jest.fn(), nodes }
+    )
+
+    await expect(closeClient(stub, 1_000, jest.fn())).resolves.toBeUndefined()
+
+    expect(stub.flushQueue).toHaveBeenCalledTimes(1)
+    expect(stub.disconnect).toHaveBeenCalledTimes(1)
+  })
+
   // flushQueue is a private API of ioredis. One that throws, or that a later release changes, must not
-  // fail the application's shutdown: the client is already disconnected and the queued commands are
-  // left to their own timeouts, as when the method is missing.
+  // fail the application's shutdown: the client is still disconnected and the queued commands are
+  // left to the driver and to their own timeouts, as when the method is missing.
   it('completes when flushQueue throws, with the client disconnected once', async () => {
     const stub = Object.assign(
       client(() => Promise.resolve('OK'), 'reconnecting'),
