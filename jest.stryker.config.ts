@@ -22,14 +22,11 @@ const config: Config = {
   // `check-api-surface.spec.ts` and `strip-bundle-comments.spec.ts` run a repository script on
   // fixture directories and touch no code in `src`, so they kill no mutant. `promise-statics.scan.spec.ts`
   // reads the text of `src`, which the sandbox copies instrument, so it fails the dry run.
-  // `unhandled-rejection-report.spec.ts` imports nothing from `src` and spends its time in child
-  // Jest runs; it checks this configuration from the outside, under `pnpm test`.
   testPathIgnorePatterns: [
     ...(base.testPathIgnorePatterns ?? ['/node_modules/']),
     '/check-api-surface\\.spec\\.ts$',
     '/strip-bundle-comments\\.spec\\.ts$',
-    '/promise-statics\\.scan\\.spec\\.ts$',
-    '/unhandled-rejection-report\\.spec\\.ts$'
+    '/promise-statics\\.scan\\.spec\\.ts$'
   ]
 }
 
