@@ -201,6 +201,29 @@ describe('guardClient error mapping under a replaced global Promise (A3)', () =>
   })
 })
 
+describe('guardClient under a Proxy replaced after the import', () => {
+  const RealProxy = globalThis.Proxy
+
+  afterEach(() => {
+    globalThis.Proxy = RealProxy
+  })
+
+  // A replaced global Proxy that hands back its target unwrapped would give the caller the raw client,
+  // so a command's timeout would reach it as the driver's own error.
+  it('still maps a failed command to COMMAND_TIMEOUT', async () => {
+    globalThis.Proxy = function ForgedProxy(target: object) {
+      return target
+    } as unknown as ProxyConstructor
+    const client = { ping: () => handledRejection(new Error('Command timed out')) }
+
+    const guarded = guardClient(client)
+    globalThis.Proxy = RealProxy
+
+    expect(guarded).not.toBe(client)
+    await expect(guarded.ping()).rejects.toMatchObject({ code: 'cache.command_timeout' })
+  })
+})
+
 describe('HandlerGate under a forged then (A2)', () => {
   const settleTicks = (): Promise<void> => new Promise<void>((resolve) => setImmediate(resolve))
 
