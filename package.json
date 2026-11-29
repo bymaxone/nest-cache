@@ -116,7 +116,7 @@
     "check:admin-types": "node scripts/check-admin-types.mjs",
     "check:published": "node scripts/check-published-surface.mjs",
     "clean": "rm -rf dist coverage",
-    "lint": "eslint --max-warnings 0 src scripts test *.config.ts *.config.mjs commitlint.config.cjs && node scripts/check-spec-headers.mjs && node --test scripts/check-spec-headers.test.mjs scripts/check-admin-readonly.test.mjs scripts/check-admin-types.test.mjs scripts/check-dist-fresh.test.mjs scripts/check-mutation-directives.test.mjs",
+    "lint": "eslint --max-warnings 0 src scripts test *.config.ts *.config.mjs commitlint.config.cjs && node scripts/check-spec-headers.mjs && node --test scripts/check-spec-headers.test.mjs scripts/check-admin-readonly.test.mjs scripts/check-admin-types.test.mjs scripts/check-dist-fresh.test.mjs scripts/check-mutation-directives.test.mjs scripts/git-env-isolation.test.mjs",
     "check:spec-headers": "node scripts/check-spec-headers.mjs",
     "lint:fix": "eslint src scripts test *.config.ts *.config.mjs commitlint.config.cjs --fix",
     "format:check": "prettier --check .",
