@@ -609,7 +609,7 @@ The readiness probe says whether the cache answers _now_. It cannot see a connec
 recovers between two probes, which is the failure worth seeing. `/metrics` counts the lifecycle
 events of each connection and reports whether each is ready, on the `prom-client` registry that
 [`@bymax-one/nest-core`](https://www.npmjs.com/package/@bymax-one/nest-core) already serves, with
-nothing to wire beyond two providers. It needs `@bymax-one/nest-core` `^1.1.0` and `prom-client`
+nothing to wire beyond two providers. It needs `@bymax-one/nest-core` `^1.6.24` and `prom-client`
 `^15`, both optional peers.
 
 ```typescript
@@ -655,7 +655,7 @@ export class ObservabilityModule {}
 
 `/observability` records what the cache does (every command and how it ended, the Pub/Sub backlog and
 its drops), answers the readiness endpoint, and writes the library's operational log events as
-objects through the Nest logger. It needs `@bymax-one/nest-core` `^1.1.0` and `prom-client` `^15`, both
+objects through the Nest logger. It needs `@bymax-one/nest-core` `^1.6.24` and `prom-client` `^15`, both
 optional peers; nothing in it runs until you wire it.
 
 ```typescript
@@ -895,7 +895,7 @@ Every scan-based operation throws `UNSUPPORTED_IN_CLUSTER`, inherited from `Cach
 
 ## 🔁 Idempotency store (`/idempotency`)
 
-`RedisIdempotencyStore` implements `IIdempotencyStore` from `@bymax-one/nest-core`, so an application can keep the claims and answers of HTTP idempotency keys in the Redis it already uses for the cache. The subpath needs `@bymax-one/nest-core` >= 1.6.24 for the types; the runtime needs no core import, so the bundle holds no runtime reference to it. The package manager does not enforce that floor: the optional peer range stays `^1.1.0`, which `./metrics` and `./observability` ask for, so check the installed version of `@bymax-one/nest-core` yourself. You bind the store to core's token yourself:
+`RedisIdempotencyStore` implements `IIdempotencyStore` from `@bymax-one/nest-core`, so an application can keep the claims and answers of HTTP idempotency keys in the Redis it already uses for the cache. The subpath needs `@bymax-one/nest-core` >= 1.6.24, the first release that exports `./idempotency`, for the types; the runtime needs no core import, so the bundle holds no runtime reference to it. The optional peer range is `^1.6.24` for that reason, and one range covers every subpath, so `./metrics` and `./observability` ask for it too. You bind the store to core's token yourself:
 
 ```ts
 import { BYMAX_IDEMPOTENCY_STORE } from '@bymax-one/nest-core/idempotency'

@@ -146,7 +146,7 @@
     ]
   },
   "peerDependencies": {
-    "@bymax-one/nest-core": "^1.1.0",
+    "@bymax-one/nest-core": "^1.6.24",
     "@nestjs/common": "^11.0.16",
     "@nestjs/core": "^11.1.18",
     "ioredis": "^6.0.0",

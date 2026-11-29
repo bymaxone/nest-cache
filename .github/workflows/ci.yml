@@ -27,6 +27,9 @@ jobs:
       run-format-check: true
       run-build: false # build + integrity + size verified in the `verify` job below
       unit-command: pnpm test:cov:all
+      # Typecheck and unit tests again with each of these peers at the lowest version its range allows,
+      # so a range that admits a release the library cannot build against fails here.
+      peer-floor: '@bymax-one/nest-core ioredis prom-client'
       run-mutation: true
       mutation-source-globs: '^(src/)'
       # The per-push run is incremental, so its length follows how many files changed and whether
