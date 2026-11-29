@@ -7,6 +7,12 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 ## [Unreleased]
 
+### Fixed
+
+- A command that exceeds the timeout ioredis 6.1 relaxes `commandTimeout` to during a server maintenance window now rejects with `cache.command_timeout` (503), with the driver's `CommandTimeoutDuringMaintenanceError` on `cause`. It used to reach the caller as that driver error, with no library code.
+
+**Apply to a consumer:** a host that matched the driver's maintenance-timeout message now sees `cache.command_timeout`, as for any other timeout.
+
 ### Changed
 
 - The optional peer `@bymax-one/nest-core` now requires `^1.6.24` (the first release with `./idempotency`).
