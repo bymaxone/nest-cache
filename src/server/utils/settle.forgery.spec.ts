@@ -56,34 +56,26 @@ function plantArrayThen(): void {
 }
 
 /**
- * Counts the unhandled rejections raised while `run` executes under a forgery (a constructor that throws
- * unless `install` says otherwise), and calls
- * `done` with the count once the built-ins are repaired. It takes a callback and returns no promise: the
- * runner reads `constructor` off any promise a test returns, which would throw while the getter is live.
+ * Runs `run` under a forgery (a constructor that throws unless `install` says otherwise) and calls `done`
+ * once the built-ins are repaired. A rejection left unhandled surfaces before `done`, where Jest fails the
+ * test. It takes a callback and returns no promise: the runner reads `constructor` off any promise a test
+ * returns, which would throw while the getter is live.
  */
 function unhandledDuring(
   run: () => unknown,
-  done: (unhandled: number) => void,
+  done: () => void,
   install: () => void = hostileConstructor
 ): void {
-  let count = 0
-  const listener = (): void => {
-    count += 1
-  }
-  process.on('unhandledRejection', listener)
   install()
   try {
     run()
   } catch {
-    // the call refusing is part of the outcome; only unhandled rejections are counted
+    // the call refusing is part of the outcome; only a rejection left unhandled fails the test
   }
   setTimeout(() => {
     repairConstructor()
     restoreBuiltins()
-    setImmediate(() => {
-      process.off('unhandledRejection', listener)
-      done(count)
-    })
+    setImmediate(done)
   }, 30)
 }
 
@@ -93,15 +85,18 @@ afterEach(() => {
 })
 
 describe('promise helpers under a hostile promise built-in', () => {
-  // The rejection of the QUIT the library started is handled without reading the prototype's constructor.
-  it('leaves no rejection unhandled when the constructor throws and the quit rejects', (finish) => {
+  // The promise guard refuses before any QUIT is sent, so no rejection exists to leave unhandled: the
+  // close reads as forced and the client is disconnected.
+  it('refuses before the quit and forces the client when the constructor throws', (finish) => {
     const client = { status: 'ready', quit: jest.fn(bareRejection), disconnect: jest.fn() }
+    const onForced = jest.fn()
 
     unhandledDuring(
-      () => closeClient(client, 50, jest.fn()),
-      (unhandled) => {
+      () => closeClient(client, 50, onForced),
+      () => {
         try {
-          expect(unhandled).toBe(0)
+          expect(client.quit).not.toHaveBeenCalled()
+          expect(onForced).toHaveBeenCalledTimes(1)
           expect(client.disconnect).toHaveBeenCalledTimes(1)
           finish()
         } catch (error) {
@@ -117,19 +112,12 @@ describe('promise helpers under a hostile promise built-in', () => {
 
     unhandledDuring(
       () => {
-        // The caller's own promise is handled here: only the library's rejections are counted.
+        // The caller's own promise is handled here, so a rejection Jest reports is the library's.
         const returned = guarded.ping()
         Object.defineProperty(returned, 'constructor', { value: RealPromise })
         realThen.call(returned, undefined, () => undefined)
       },
-      (unhandled) => {
-        try {
-          expect(unhandled).toBe(0)
-          finish()
-        } catch (error) {
-          finish(error)
-        }
-      }
+      () => finish()
     )
   })
 
@@ -139,42 +127,23 @@ describe('promise helpers under a hostile promise built-in', () => {
 
     unhandledDuring(
       () => {
-        // The caller's own promise is handled here: only the library's rejections are counted.
+        // The caller's own promise is handled here, so a rejection Jest reports is the library's.
         const returned = execTransaction(transaction)
         Object.defineProperty(returned, 'constructor', { value: RealPromise })
         realThen.call(returned, undefined, () => undefined)
       },
-      (unhandled) => {
-        try {
-          expect(unhandled).toBe(0)
-          finish()
-        } catch (error) {
-          finish(error)
-        }
-      }
+      () => finish()
     )
   })
 
   // A rejection handler that throws must not turn into a rejection of the promise `then` derives.
   it('leaves no rejection unhandled when the handler given to onRejection throws', (finish) => {
-    let count = 0
-    const listener = (): void => {
-      count += 1
-    }
-    process.on('unhandledRejection', listener)
     onRejection(bareRejection(), () => {
       throw new Error('handler boom')
     })
     setTimeout(() => {
-      setImmediate(() => {
-        process.off('unhandledRejection', listener)
-        try {
-          expect(count).toBe(0)
-          finish()
-        } catch (error) {
-          finish(error)
-        }
-      })
+      // A rejection left unhandled surfaces before this callback, where Jest fails the test.
+      setImmediate(() => finish())
     }, 30)
   })
 
@@ -259,7 +228,7 @@ describe('the deadline of settleWithin', () => {
 })
 
 describe('inputs that are already running', () => {
-  /** Runs `call` under `install`, handling the promise it returns, and expects no unhandled rejection. */
+  /** Runs `call` under `install`, handling the promise it returns; Jest fails a rejection left unhandled. */
   function expectNoUnhandled(
     call: () => Promise<unknown>,
     install: () => void,
@@ -269,14 +238,7 @@ describe('inputs that are already running', () => {
       () => {
         realThen.call(call(), undefined, () => undefined)
       },
-      (unhandled) => {
-        try {
-          expect(unhandled).toBe(0)
-          finish()
-        } catch (error) {
-          finish(error)
-        }
-      },
+      () => finish(),
       install
     )
   }

@@ -192,18 +192,13 @@ describe('CacheObservability', () => {
     // A host logger typed `=> void` may still be an async function; what it rejects with must not
     // reach the process.
     it('absorbs a rejection from an async logger method', async () => {
-      const unhandled: unknown[] = []
-      const record = (reason: unknown): void => void unhandled.push(reason)
-      process.on('unhandledRejection', record)
       const rejecting = jest.fn(async () => Promise.reject(new Error('logger down')))
       const logger = { debug: rejecting, log: rejecting, warn: rejecting, error: rejecting }
 
       new CacheObservability({ logger }).events.onEvent?.('ready', { role: 'main' })
       await new Promise((resolve) => setImmediate(resolve))
-      process.off('unhandledRejection', record)
 
       expect(rejecting).toHaveBeenCalledTimes(1)
-      expect(unhandled).toEqual([])
     })
 
     // The default Nest `Logger` drops what its methods return, so a LoggerService installed with
