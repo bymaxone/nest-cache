@@ -387,6 +387,10 @@ export interface BymaxCacheStandaloneConnection {
   family?: 4 | 6 // Default: 4
   /** Default: the driver's ('auto' from ioredis 6.1.0; 6.0.0 has no such feature) */
   maintNotifications?: 'auto' | 'disabled'
+  /** Default: the driver's (10000 from ioredis 6.1.0). NaN, an infinity or > 2^31-1 is refused. */
+  maintRelaxedCommandTimeout?: number
+  /** Default: the driver's (10000 from ioredis 6.1.0). NaN, an infinity or > 2^31-1 is refused. */
+  maintRelaxedSocketTimeout?: number
 }
 
 /** Required when mode === 'sentinel'. */
@@ -472,47 +476,49 @@ export interface BymaxCacheModuleAsyncOptions {
 
 ### 4.3 Options table with defaults
 
-| Option                            | Type                                      | Required | Default                  |
-| --------------------------------- | ----------------------------------------- | -------- | ------------------------ |
-| `mode`                            | `'standalone' \| 'sentinel' \| 'cluster'` | No       | `'standalone'`           |
-| `connection.url`                  | `string`                                  | \*       | —                        |
-| `connection.host`                 | `string`                                  | \*       | —                        |
-| `connection.port`                 | `number`                                  | No       | — (ioredis: `6379`)      |
-| `connection.password`             | `string`                                  | No       | —                        |
-| `connection.db`                   | `number`                                  | No       | — (ioredis: `0`)         |
-| `connection.username`             | `string`                                  | No       | —                        |
-| `connection.tls`                  | `ConnectionOptions`                       | No       | —                        |
-| `connection.lazyConnect`          | `boolean`                                 | No       | `false`                  |
-| `connection.connectTimeout`       | `number`                                  | No       | `10000`                  |
-| `connection.commandTimeout`       | `number`                                  | No       | `5000`                   |
-| `connection.maxRetriesPerRequest` | `number`                                  | No       | `3`                      |
-| `connection.enableReadyCheck`     | `boolean`                                 | No       | `true`                   |
-| `connection.enableOfflineQueue`   | `boolean`                                 | No       | `false`                  |
-| `connection.retryStrategy`        | `function`                                | No       | exp. backoff             |
-| `connection.reconnectOnError`     | `function`                                | No       | reconnects on `READONLY` |
-| `connection.keepAlive`            | `number`                                  | No       | `30000`                  |
-| `connection.noDelay`              | `boolean`                                 | No       | `true`                   |
-| `connection.family`               | `4 \| 6`                                  | No       | `4`                      |
-| `connection.maintNotifications`   | `'auto' \| 'disabled'`                    | No       | — (ioredis's)            |
-| `sentinel.sentinels`              | `SentinelAddress[]`                       | \*\*     | —                        |
-| `sentinel.name`                   | `string`                                  | \*\*     | —                        |
-| `sentinel.sentinelPassword`       | `string`                                  | No       | —                        |
-| `sentinel.password`               | `string`                                  | No       | —                        |
-| `sentinel.role`                   | `'master' \| 'replica' \| 'slave'`        | No       | ioredis default (master) |
-| `sentinel.natMap`                 | `NatMap`                                  | No       | —                        |
-| `cluster.nodes`                   | `ClusterNode[]`                           | \*\*\*   | —                        |
-| `cluster.options`                 | `ClusterOptions`                          | No       | —                        |
-| `namespace`                       | `string`                                  | No       | `'app'`                  |
-| `keySeparator`                    | `string`                                  | No       | `':'`                    |
-| `keyEscaping`                     | `'legacy' \| 'strict'`                    | No       | `'legacy'`               |
-| `serializer`                      | `ISerializer`                             | No       | JSON                     |
-| `events.onEvent`                  | `function`                                | No       | —                        |
-| `shutdownTimeoutMs`               | `number`                                  | No       | `5000`                   |
-| `pubsubMaxConcurrentHandlers`     | `number`                                  | No       | unset                    |
-| `pubsubMaxQueuedMessages`         | `number`                                  | No       | unset                    |
-| `allowFlushInProduction`          | `boolean`                                 | No       | `false`                  |
-| `isGlobal`                        | `boolean`                                 | No       | `true`                   |
-| `scripts`                         | `readonly IScriptDefinition[]`            | No       | none                     |
+| Option                                  | Type                                      | Required | Default                  |
+| --------------------------------------- | ----------------------------------------- | -------- | ------------------------ |
+| `mode`                                  | `'standalone' \| 'sentinel' \| 'cluster'` | No       | `'standalone'`           |
+| `connection.url`                        | `string`                                  | \*       | —                        |
+| `connection.host`                       | `string`                                  | \*       | —                        |
+| `connection.port`                       | `number`                                  | No       | — (ioredis: `6379`)      |
+| `connection.password`                   | `string`                                  | No       | —                        |
+| `connection.db`                         | `number`                                  | No       | — (ioredis: `0`)         |
+| `connection.username`                   | `string`                                  | No       | —                        |
+| `connection.tls`                        | `ConnectionOptions`                       | No       | —                        |
+| `connection.lazyConnect`                | `boolean`                                 | No       | `false`                  |
+| `connection.connectTimeout`             | `number`                                  | No       | `10000`                  |
+| `connection.commandTimeout`             | `number`                                  | No       | `5000`                   |
+| `connection.maxRetriesPerRequest`       | `number`                                  | No       | `3`                      |
+| `connection.enableReadyCheck`           | `boolean`                                 | No       | `true`                   |
+| `connection.enableOfflineQueue`         | `boolean`                                 | No       | `false`                  |
+| `connection.retryStrategy`              | `function`                                | No       | exp. backoff             |
+| `connection.reconnectOnError`           | `function`                                | No       | reconnects on `READONLY` |
+| `connection.keepAlive`                  | `number`                                  | No       | `30000`                  |
+| `connection.noDelay`                    | `boolean`                                 | No       | `true`                   |
+| `connection.family`                     | `4 \| 6`                                  | No       | `4`                      |
+| `connection.maintNotifications`         | `'auto' \| 'disabled'`                    | No       | — (ioredis's)            |
+| `connection.maintRelaxedCommandTimeout` | `number`                                  | No       | — (ioredis's)            |
+| `connection.maintRelaxedSocketTimeout`  | `number`                                  | No       | — (ioredis's)            |
+| `sentinel.sentinels`                    | `SentinelAddress[]`                       | \*\*     | —                        |
+| `sentinel.name`                         | `string`                                  | \*\*     | —                        |
+| `sentinel.sentinelPassword`             | `string`                                  | No       | —                        |
+| `sentinel.password`                     | `string`                                  | No       | —                        |
+| `sentinel.role`                         | `'master' \| 'replica' \| 'slave'`        | No       | ioredis default (master) |
+| `sentinel.natMap`                       | `NatMap`                                  | No       | —                        |
+| `cluster.nodes`                         | `ClusterNode[]`                           | \*\*\*   | —                        |
+| `cluster.options`                       | `ClusterOptions`                          | No       | —                        |
+| `namespace`                             | `string`                                  | No       | `'app'`                  |
+| `keySeparator`                          | `string`                                  | No       | `':'`                    |
+| `keyEscaping`                           | `'legacy' \| 'strict'`                    | No       | `'legacy'`               |
+| `serializer`                            | `ISerializer`                             | No       | JSON                     |
+| `events.onEvent`                        | `function`                                | No       | —                        |
+| `shutdownTimeoutMs`                     | `number`                                  | No       | `5000`                   |
+| `pubsubMaxConcurrentHandlers`           | `number`                                  | No       | unset                    |
+| `pubsubMaxQueuedMessages`               | `number`                                  | No       | unset                    |
+| `allowFlushInProduction`                | `boolean`                                 | No       | `false`                  |
+| `isGlobal`                              | `boolean`                                 | No       | `true`                   |
+| `scripts`                               | `readonly IScriptDefinition[]`            | No       | none                     |
 
 \* `connection.url` OR `connection.host` when `mode === 'standalone'`.
 \*\* When `mode === 'sentinel'`.

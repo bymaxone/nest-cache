@@ -114,8 +114,9 @@ describe('CacheService command timeout', () => {
   // During a server maintenance window ioredis relaxes `commandTimeout` and rejects a command that
   // exceeds the relaxed timeout with its own `Error` subclass; that is still a timeout, so it gets the
   // same code. The message is the one the driver builds, which the next test pins. The driver prints
-  // the relaxed timeout as given, so a fractional value reaches the message as a decimal.
-  it.each([10000, 1, 1.5, 2500.25])(
+  // the relaxed timeout as given, so a fractional value reaches the message as a decimal; 2^31-1, the
+  // largest the boot accepts, still prints without an exponent.
+  it.each([10000, 1, 1.5, 2500.25, 2 ** 31 - 1])(
     'reports a command timed out during maintenance (relaxed timeout %pms) as COMMAND_TIMEOUT',
     async (relaxedMs) => {
       const original = new Error(maintenanceTimeout(relaxedMs))

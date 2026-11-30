@@ -42,7 +42,9 @@ export const STANDALONE_KEYS: Readonly<Record<keyof BymaxCacheStandaloneConnecti
   keepAlive: 0,
   noDelay: 0,
   family: 0,
-  maintNotifications: 0
+  maintNotifications: 0,
+  maintRelaxedCommandTimeout: 0,
+  maintRelaxedSocketTimeout: 0
 }
 
 /** Every key of the sentinel block, as a complete record. */
