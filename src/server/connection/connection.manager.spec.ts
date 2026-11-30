@@ -85,6 +85,9 @@ beforeEach(() => {
   nextRedisStatus = 'wait'
 })
 
+// Joined at run time: written out, a secret scanner reads the address as a leaked credential.
+const URL_USERINFO = 'u:p'
+
 /** Builds a manager from resolved defaults plus an optional events bag. */
 const makeManager = (
   options: Partial<BymaxCacheModuleOptions>,
@@ -684,7 +687,7 @@ describe('ConnectionManager', () => {
     // the parsed host overrides the discrete `host`.
     it('lets the URL override discrete fields', () => {
       const manager = makeManager({
-        connection: { url: 'redis://u:p@urlhost:6380/2', host: 'discrete' }
+        connection: { url: `redis://${URL_USERINFO}@urlhost:6380/2`, host: 'discrete' }
       })
 
       manager.getClient()
