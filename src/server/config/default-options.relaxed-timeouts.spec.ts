@@ -6,7 +6,7 @@
  * Layer: server. ioredis hands `Math.max(<timeout>, <relaxed>)` to `setTimeout` during a maintenance
  * window. `NaN`, an infinity or a delay above 2^31-1 ms makes that timer fire after 1 ms, so the
  * option meant to lengthen the timeout shortens it; those are refused. A negative value, which
- * `Math.max` discards, and a fraction, which the timer keeps, are accepted as they boot today.
+ * `Math.max` discards, and a fraction are accepted as they boot today.
  */
 import { CACHE_ERROR_CODES } from '../errors/cache-error-codes'
 import { CacheException } from '../errors/cache.exception'
@@ -72,7 +72,7 @@ describe.each(['standalone', 'sentinel', 'cluster'] as const)(
         })
       })
 
-      // Scenario: a value the timer keeps as it is, or one Math.max discards in favour of the
+      // Scenario: a finite number up to 2^31-1, or one Math.max discards in favour of the
       // ordinary timeout. Rule: it is accepted, so a configuration that boots today still boots.
       it.each([MAX, 10_000, 1.5, 1e-7, 0, -5])('accepts %p', (value) => {
         expect(refusal(withOption(spelling, option, value))).toBeUndefined()

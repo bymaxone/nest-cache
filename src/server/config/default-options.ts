@@ -371,8 +371,7 @@ function requireTimers(group: string, source: TimerOptions | null | undefined): 
  * ioredis arms a timer with the larger of this value and the ordinary timeout, and `setTimeout` stores
  * `NaN`, an infinity or a delay above 2^31-1 ms as 1 ms: the option meant to lengthen the timeout
  * would make every command and the socket time out at once. A value that is not a number is refused
- * as well. A negative value, which the larger of the two discards, and a fraction, which the timer
- * keeps, are accepted.
+ * as well. A negative value, which the larger of the two discards, and a fraction are accepted.
  *
  * @param option - The option's full name, group prefix included, echoed in the error details.
  * @param value - The configured delay in milliseconds; `undefined` or `null` means the option is unset.

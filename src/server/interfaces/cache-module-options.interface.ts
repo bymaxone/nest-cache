@@ -81,9 +81,10 @@ export interface BymaxCacheStandaloneConnection {
   /**
    * The command timeout in ms while the server announces a maintenance window: ioredis uses the larger
    * of this and `commandTimeout`. Unset keeps the default of ioredis, which is 10 000 from 6.1.0; 6.0.0
-   * has no such feature and ignores the option. `NaN`, an infinity, a value above 2^31-1 and a value
-   * that is not a number are refused, because the timer would fire after 1 ms. Standalone and sentinel
-   * modes only: a cluster takes it from `cluster.options.redisOptions`, which is checked the same way.
+   * has no such feature and ignores the option. `NaN`, an infinity and a value above 2^31-1 are
+   * refused, because the timer would fire after 1 ms; a value that is not a number is refused for its
+   * type. Standalone and sentinel modes only: a cluster takes it from `cluster.options.redisOptions`,
+   * which is checked the same way.
    */
   maintRelaxedCommandTimeout?: number
   /**
