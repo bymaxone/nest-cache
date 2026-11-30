@@ -62,6 +62,14 @@ export const bindFunction = uncurryThis(Function.prototype.bind)
 export const nextTick = process.nextTick
 /** `Error.captureStackTrace`, as it was when the library loaded. */
 export const captureStackTrace = Error.captureStackTrace
+/** `parseInt`, as it was when the library loaded. */
+export const parseInteger = parseInt
+/** `URL`, as it was when the library loaded. */
+export const NativeURL = URL
+/** `decodeURIComponent`, as it was when the library loaded. */
+export const decodeComponent = decodeURIComponent
+/** `Proxy`, as it was when the library loaded. */
+export const NativeProxy = Proxy
 /** Why the library refuses to load when the constructor of the promise prototype is not the constructor of that prototype. */
 const PROMISE_BASELINE_REASON =
   'The constructor of the promise prototype is not the Promise of the language'

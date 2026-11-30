@@ -253,3 +253,20 @@ describe('holdsLiteralUnit', () => {
     expect(holdsLiteralUnit('a\u{1F600}', new Set(['\uD83D']))).toBe(true)
   })
 })
+
+describe('unescapeKeyPart under a replaced parseInt', () => {
+  // Scenario: the host replaces the global `parseInt` after the library loaded.
+  // Rule: the decoder uses the function it held at load, so a token still decodes to the unit it names.
+  it('decodes with the parseInt it loaded with', () => {
+    const realParseInt = globalThis.parseInt
+    globalThis.parseInt = (): number => 0x41
+    let decoded: string | null
+    try {
+      decoded = unescapeKeyPart('a%3Ab')
+    } finally {
+      globalThis.parseInt = realParseInt
+    }
+
+    expect(decoded).toBe('a:b')
+  })
+})

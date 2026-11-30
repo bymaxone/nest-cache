@@ -42,5 +42,9 @@
   {
     "file": "src/strip-bundle-comments.spec.ts",
     "reason": "Runs scripts/strip-bundle-comments.mjs as a child process on fixture directories and imports nothing from src/, so it judges no mutant."
+  },
+  {
+    "file": "src/test-helpers/unhandled-rejection-report.spec.ts",
+    "reason": "Runs Jest as a child process under every Jest configuration on planted tests and imports nothing from src/, so it judges no mutant."
   }
 ]

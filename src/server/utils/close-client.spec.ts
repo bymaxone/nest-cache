@@ -56,51 +56,39 @@ describe('closeClient', () => {
   // A quit that is refused is forced closed at once and the call resolves: the rejection is handled,
   // not left unhandled, even when the quit settles again after the deadline.
   it('forces a client whose quit rejects, without an unhandled rejection', async () => {
-    const unhandled = jest.fn()
-    process.on('unhandledRejection', unhandled)
-    try {
-      const stub = client(() => Promise.reject(new Error('quit refused')))
-      const onForced = jest.fn()
+    const stub = client(() => Promise.reject(new Error('quit refused')))
+    const onForced = jest.fn()
 
-      await expect(closeClient(stub, 500, onForced)).resolves.toBeUndefined()
-      await new Promise<void>((resolve) => setImmediate(resolve))
+    await expect(closeClient(stub, 500, onForced)).resolves.toBeUndefined()
+    // A rejection left unhandled surfaces within this wait, where Jest fails the test.
+    await new Promise<void>((resolve) => setImmediate(resolve))
 
-      expect(onForced).toHaveBeenCalledTimes(1)
-      expect(stub.disconnect).toHaveBeenCalledTimes(1)
-      expect(unhandled).not.toHaveBeenCalled()
-    } finally {
-      process.off('unhandledRejection', unhandled)
-    }
+    expect(onForced).toHaveBeenCalledTimes(1)
+    expect(stub.disconnect).toHaveBeenCalledTimes(1)
   })
 
   // A quit that rejects only after the deadline lost the race: it must not be reported twice or
   // surface as an unhandled rejection.
   it('handles a quit that rejects after the deadline already forced the client', async () => {
     jest.useFakeTimers()
-    const unhandled = jest.fn()
-    process.on('unhandledRejection', unhandled)
-    try {
-      let rejectQuit: (error: Error) => void = () => undefined
-      const stub = client(
-        () =>
-          new Promise<never>((_resolve, reject) => {
-            rejectQuit = reject
-          })
-      )
-      const onForced = jest.fn()
+    let rejectQuit: (error: Error) => void = () => undefined
+    const stub = client(
+      () =>
+        new Promise<never>((_resolve, reject) => {
+          rejectQuit = reject
+        })
+    )
+    const onForced = jest.fn()
 
-      const closing = closeClient(stub, 100, onForced)
-      await jest.advanceTimersByTimeAsync(100)
-      await closing
-      rejectQuit(new Error('late'))
-      await jest.advanceTimersByTimeAsync(10)
+    const closing = closeClient(stub, 100, onForced)
+    await jest.advanceTimersByTimeAsync(100)
+    await closing
+    rejectQuit(new Error('late'))
+    // A rejection left unhandled surfaces within this wait, where Jest fails the test.
+    await jest.advanceTimersByTimeAsync(10)
 
-      expect(onForced).toHaveBeenCalledTimes(1)
-      expect(stub.disconnect).toHaveBeenCalledTimes(1)
-      expect(unhandled).not.toHaveBeenCalled()
-    } finally {
-      process.off('unhandledRejection', unhandled)
-    }
+    expect(onForced).toHaveBeenCalledTimes(1)
+    expect(stub.disconnect).toHaveBeenCalledTimes(1)
   })
 
   // A client that has ended has no stream to quit or close: nothing is sent and nothing is signalled.

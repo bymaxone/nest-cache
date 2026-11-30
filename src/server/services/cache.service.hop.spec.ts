@@ -139,11 +139,6 @@ describe('public methods and the hops they return through', () => {
   it('leaves no rejection unhandled and fails with a coded error when species throws', (finish) => {
     build()
       .then(() => {
-        let unhandled = 0
-        const listener = (): void => {
-          unhandled += 1
-        }
-        process.on('unhandledRejection', listener)
         const species = Object.getOwnPropertyDescriptor(IntrinsicPromise, Symbol.species)
         jest.spyOn(connection.getClient(), 'get').mockImplementation((() => {
           const failing = failsLater('Command timed out')
@@ -167,9 +162,7 @@ describe('public methods and the hops they return through', () => {
           }
           setTimeout(() => {
             Object.defineProperty(IntrinsicPromise, Symbol.species, species as PropertyDescriptor)
-            process.off('unhandledRejection', listener)
             try {
-              expect(unhandled).toBe(0)
               expect(failure).toBeInstanceOf(CacheException)
               finish()
             } catch (assertion) {

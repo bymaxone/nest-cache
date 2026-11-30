@@ -30,18 +30,13 @@ describe('awaitAll first rejection', () => {
 
   // Scenario: two inputs reject; the aggregate carries one of them and the other is handled.
   it('leaves no unhandled rejection once the aggregate has settled', async () => {
-    const unhandled: unknown[] = []
-    const record = (reason: unknown): void => void unhandled.push(reason)
-    process.on('unhandledRejection', record)
     const late = new Promise<void>((_resolve, reject) =>
       setTimeout(() => reject(new Error('b')), 5)
     )
 
     await expect(awaitAll<unknown>([Promise.reject(new Error('a')), late])).rejects.toThrow()
+    // The second rejection lands within this wait; were it unhandled, Jest would fail the test.
     await new Promise((resolve) => setTimeout(resolve, 20))
-    process.off('unhandledRejection', record)
-
-    expect(unhandled).toEqual([])
   })
 
   // Scenario: success keeps the order of the inputs, whichever settles first.

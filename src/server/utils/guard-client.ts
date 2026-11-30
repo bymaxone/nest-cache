@@ -1,8 +1,10 @@
 /**
  * Command-timeout mapping for the client a service uses.
  *
- * Layer: server. ioredis rejects a command with a plain `Error` in two cases a host must tell apart from
- * its own failures: `Command timed out` when it exceeds `commandTimeout`, and `Stream isn't writeable
+ * Layer: server. ioredis rejects a command with an `Error` in two cases a host must tell apart from
+ * its own failures: `Command timed out` when it exceeds `commandTimeout` (or, during a server
+ * maintenance window, `Command timed out during server maintenance (relaxed timeout: <n>ms)` when it
+ * exceeds the relaxed timeout), and `Stream isn't writeable
  * and enableOfflineQueue options is false` when the connection is down and the offline queue is off (the
  * default here, so a stopped Redis rejects every call at once). A host that catches `CacheException` and
  * keys on its code would see both as unclassified, so they are reported as `COMMAND_TIMEOUT` and
@@ -10,6 +12,7 @@
  * command may still have been applied by the server.
  */
 import { assertDriverUnshadowed } from '../connection/driver-option-names'
+import { NativeProxy } from '../connection/intrinsics'
 import { CACHE_ERROR_CODES } from '../errors/cache-error-codes'
 import { CacheException } from '../errors/cache.exception'
 import { redactDriverError } from './redact-driver-error'
@@ -24,6 +27,13 @@ import {
 /** The exact message ioredis rejects a timed-out command with. */
 const COMMAND_TIMED_OUT = 'Command timed out'
 
+/**
+ * The message ioredis rejects a command with when it exceeds the maintenance-relaxed timeout. The driver prints
+ * the timeout as it was configured, so `<n>` is a whole or a decimal number.
+ */
+const COMMAND_TIMED_OUT_DURING_MAINTENANCE =
+  /^Command timed out during server maintenance \(relaxed timeout: \d+(?:\.\d+)?ms\)$/
+
 /** The exact message ioredis rejects a command with when the connection is down and the queue is off. */
 const OFFLINE = "Stream isn't writeable and enableOfflineQueue options is false"
 
@@ -32,14 +42,17 @@ const OFFLINE = "Stream isn't writeable and enableOfflineQueue options is false"
  * error alone.
  *
  * @param error - What a command rejected with.
- * @returns `COMMAND_TIMEOUT` for ioredis's timeout, `CONNECTION_LOST` (`reason: 'offline'`) for its
- *   offline rejection, otherwise `error` itself.
+ * @returns `COMMAND_TIMEOUT` for either of ioredis's timeouts, `CONNECTION_LOST` (`reason: 'offline'`)
+ *   for its offline rejection, otherwise `error` itself.
  */
 export function mapCommandFailure(error: unknown): unknown {
   if (!(error instanceof Error)) {
     return error
   }
-  if (error.message === COMMAND_TIMED_OUT) {
+  if (
+    error.message === COMMAND_TIMED_OUT ||
+    COMMAND_TIMED_OUT_DURING_MAINTENANCE.test(error.message)
+  ) {
     return new CacheException(CACHE_ERROR_CODES.COMMAND_TIMEOUT, undefined, undefined, error)
   }
   return error.message === OFFLINE
@@ -86,7 +99,7 @@ export function guardClient<C extends object>(client: C): C {
   if (known !== undefined) {
     return known as C
   }
-  const guarded = new Proxy(client, {
+  const guarded = new NativeProxy(client, {
     get(target, property): unknown {
       const value: unknown = Reflect.get(target, property, target)
       if (typeof value !== 'function') {
