@@ -217,7 +217,7 @@ function validateNamespace(namespace: string, separator: string, keyEscaping: st
  */
 function validateNoNullSecrets(options: BymaxCacheModuleOptions): void {
   const redisOptions = options.cluster?.options?.redisOptions
-  const fields = [
+  const fields: ReadonlyArray<readonly [string, unknown]> = [
     ['connection.password', options.connection?.password],
     ['connection.username', options.connection?.username],
     ['connection.tls', options.connection?.tls],
@@ -227,9 +227,9 @@ function validateNoNullSecrets(options: BymaxCacheModuleOptions): void {
     ['cluster.options.redisOptions.username', redisOptions?.username],
     ['cluster.options.redisOptions.tls', redisOptions?.tls],
     ['cluster.options.redisOptions.sentinelTLS', redisOptions?.sentinelTLS]
-  ] as const
+  ]
   for (const [option, value] of fields) {
-    if ((value as unknown) === null) {
+    if (value === null) {
       refuseOption(option, 'must not be null', value)
     }
   }
@@ -384,12 +384,12 @@ function validateClusterOptions(options: BymaxCacheModuleOptions): void {
   const connection = options.connection
   // Each option a cluster ignores, with the place a cluster takes it from: the cluster client is
   // built from `cluster`, so one set here would leave a password or TLS silently unconfigured.
-  const ignored = [
+  const ignored: ReadonlyArray<readonly [string, unknown, string]> = [
     ['password', connection?.password, 'cluster.options.redisOptions.password'],
     ['username', connection?.username, 'cluster.options.redisOptions.username'],
     ['tls', connection?.tls, 'cluster.options.redisOptions.tls'],
     ['lazyConnect', connection?.lazyConnect, 'cluster.options.lazyConnect']
-  ] as const
+  ]
   for (const [option, value, target] of ignored) {
     if (!isUnset(value)) {
       refuseOption(`connection.${option}`, `is ignored in cluster mode; set ${target}`, value)
