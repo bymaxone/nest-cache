@@ -459,6 +459,12 @@ export class ConnectionManager implements OnModuleInit, OnApplicationShutdown {
       ...(!isUnset(c.username) && { username: c.username }),
       ...(!isUnset(c.tls) && { tls: c.tls }),
       ...(!isUnset(c.maintNotifications) && { maintNotifications: c.maintNotifications }),
+      ...(!isUnset(c.maintRelaxedCommandTimeout) && {
+        maintRelaxedCommandTimeout: c.maintRelaxedCommandTimeout
+      }),
+      ...(!isUnset(c.maintRelaxedSocketTimeout) && {
+        maintRelaxedSocketTimeout: c.maintRelaxedSocketTimeout
+      }),
       ...fromUrl,
       // After the URL, which names no timer, so the type says what is true: a number, always.
       connectTimeout: c.connectTimeout ?? DEFAULT_CONNECT_TIMEOUT_MS

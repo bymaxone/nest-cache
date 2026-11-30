@@ -29,7 +29,8 @@ const COMMAND_TIMED_OUT = 'Command timed out'
 
 /**
  * The message ioredis rejects a command with when it exceeds the maintenance-relaxed timeout. The driver prints
- * the timeout as it was configured, so `<n>` is a whole or a decimal number.
+ * the larger of `commandTimeout` and the relaxed timeout as configured, so `<n>` is a whole or a decimal number:
+ * the boot holds the first at 1 ms or more and refuses either above 2^31-1, so it never takes the exponent form.
  */
 const COMMAND_TIMED_OUT_DURING_MAINTENANCE =
   /^Command timed out during server maintenance \(relaxed timeout: \d+(?:\.\d+)?ms\)$/

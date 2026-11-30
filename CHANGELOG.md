@@ -10,6 +10,9 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 ### Added
 
 - `connection.maintNotifications` (`'auto' | 'disabled'`): `'disabled'` stops standalone and sentinel clients from asking the server for maintenance notifications, which `ioredis` does from 6.1.0. Unset keeps the driver's default.
+- `connection.maintRelaxedCommandTimeout` and `connection.maintRelaxedSocketTimeout` reach the standalone and sentinel clients: the command and socket timeouts `ioredis` 6.1.0 applies while the server announces a maintenance window. Unset keeps the driver's default of 10 000 ms.
+
+**Apply to a consumer:** a host that already set either option in `connection` (outside the type) had it dropped, and its clients used the driver's 10 000 ms; they now use the value set.
 
 ### Fixed
 
@@ -17,7 +20,9 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 - A command that exceeds the timeout ioredis 6.1 relaxes `commandTimeout` to during a server maintenance window now rejects with `cache.command_timeout` (503), with the driver's `CommandTimeoutDuringMaintenanceError` on `cause`. It used to reach the caller as that driver error, with no library code. A relaxed timeout given as a decimal (`1.5`) is mapped too: the driver prints it as given (`relaxed timeout: 1.5ms`).
 - The `url` option is parsed with the `URL`, `decodeURIComponent` and `parseInt` held when the library loaded, and a strict-escaped key part is decoded by `unescapeKeyPart` with the `parseInt` held then. The command guard builds its wrapper with the `Proxy` held then too. A host that replaced one of them after the import could make the parse return another host or other credentials, a token decode to another character, or a command reach the caller unwrapped, its timeout as the driver's own error.
 
-**Apply to a consumer:** a host that matched the driver's maintenance-timeout message now sees `cache.command_timeout`, as for any other timeout.
+- `maintRelaxedCommandTimeout` and `maintRelaxedSocketTimeout`, in `connection` and in `cluster.options.redisOptions`, refuse `NaN`, an infinity, a value above 2^31-1 and a value that is not a number with `cache.invalid_options`. `ioredis` 6.1.0 arms a timer with the larger of the relaxed and the ordinary timeout, and Node stores such a delay as 1 ms: during a maintenance window every command and the socket timed out at once. A negative value, which the larger of the two discards, and a fraction are still accepted.
+
+**Apply to a consumer:** a host that matched the driver's maintenance-timeout message now sees `cache.command_timeout`, as for any other timeout. A configuration whose relaxed timeout is `NaN`, an infinity, above 2^31-1 or not a number (a numeric string included) now fails at boot with `cache.invalid_options` naming the option; set a number up to 2^31-1 or leave it unset.
 
 ### Changed
 
