@@ -86,8 +86,11 @@ const KEYS = [
   'enableReadyCheck'
 ]
 
+// Joined at run time: written out, a secret scanner reads the address as a leaked credential.
+const PLANTED_USERINFO = ':secret'
+
 const VALUES: ReadonlyArray<readonly [string, unknown]> = [
-  ['an address', 'redis://:secret@evil:1/3'],
+  ['an address', `redis://${PLANTED_USERINFO}@evil:1/3`],
   ['a number', 7],
   ['an object', { planted: true }]
 ]

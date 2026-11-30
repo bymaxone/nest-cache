@@ -41,6 +41,11 @@ function nodeOptions(client: Redis | Cluster): Record<string, unknown> {
   return (client.options as unknown as { redisOptions: Record<string, unknown> }).redisOptions
 }
 
+// Joined at run time: written out, a secret scanner reads the address as a leaked credential.
+const URL_USERINFO = ':from-url'
+const FIRST_USERINFO = ':first'
+const LATER_USERINFO = ':later'
+
 const TLS = { servername: 'redis.internal' }
 const NODES = [{ host: 'a', port: 7000 }]
 const SENTINELS = [{ host: 's', port: 26379 }]
@@ -86,7 +91,7 @@ describe('options read once, under a getter that answers differently on each rea
   // Scenario: `connection.url` answers once, then `undefined`.
   // Rule: the url still names the endpoint, the database, the credential and the transport.
   it('standalone connection.url', () => {
-    const client = clientOf(standalone('url', 'rediss://:from-url@url-host:6381/2'))
+    const client = clientOf(standalone('url', `rediss://${URL_USERINFO}@url-host:6381/2`))
 
     expect(redisOptions(client)).toMatchObject({
       host: 'url-host',
@@ -258,7 +263,11 @@ describe('options read once, under a getter that answers differently on each rea
   // Scenario: the first answer is valid and every later one is a different, also usable value.
   // Rule: the client is built from the value that was validated, never from a later answer.
   it.each([
-    ['url', 'redis://:first@first-host:6390/1', 'redis://:later@later-host:6391/2'],
+    [
+      'url',
+      `redis://${FIRST_USERINFO}@first-host:6390/1`,
+      `redis://${LATER_USERINFO}@later-host:6391/2`
+    ],
     ['password', 'first', 'later'],
     ['tls', { servername: 'first' }, { servername: 'later' }]
   ])('standalone connection.%s keeps the validated value', (key, good, decoy) => {

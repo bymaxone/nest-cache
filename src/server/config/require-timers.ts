@@ -52,8 +52,9 @@ function requireRelaxedTimeout(option: string, value: unknown): void {
 }
 
 /**
- * Rejects a timeout that `setTimeout` would not honour or that is below its minimum: `NaN`, a
- * fraction, an infinity or a delay above 2^31-1 ms is stored as 1 ms, so the timer fires at once.
+ * Rejects a timeout that is not an integer, that `setTimeout` would not honour or that is below its
+ * minimum: `NaN`, an infinity, a delay above 2^31-1 ms or a delay below 1 ms is stored as 1 ms, so the
+ * timer fires at once.
  *
  * @param option - The option's full name, group prefix included, echoed in the error details.
  * @param value - The configured delay in milliseconds; `undefined` or `null` means the option is unset.
