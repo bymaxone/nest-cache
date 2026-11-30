@@ -71,6 +71,13 @@ export interface BymaxCacheStandaloneConnection {
   noDelay?: boolean
   /** IP stack family. */
   family?: 4 | 6
+  /**
+   * `'disabled'` stops the client from asking the server for maintenance notifications (Redis Smart
+   * Client Handoffs), which ioredis does from 6.1.0 on a RESP3 connection. Unset keeps the default of
+   * ioredis, which is `'auto'` from 6.1.0; 6.0.0 has no such feature and ignores the option.
+   * Standalone and sentinel modes only: ioredis disables it on every cluster node.
+   */
+  maintNotifications?: 'auto' | 'disabled'
 }
 
 /** Sentinel-mode connection settings. Required when `mode === 'sentinel'`. */

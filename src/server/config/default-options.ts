@@ -421,6 +421,19 @@ function validateClusterOptions(options: BymaxCacheModuleOptions): void {
 }
 
 /**
+ * Refuses a `connection.maintNotifications` outside the two values the library documents: ioredis reads
+ * any string but `'disabled'` as a request to register, and any but `'auto'` as one that must succeed.
+ *
+ * @param value - The option as received.
+ * @throws {CacheException} `INVALID_OPTIONS` naming the option.
+ */
+function validateMaintNotifications(value: unknown): void {
+  if (!isUnset(value) && value !== 'auto' && value !== 'disabled') {
+    refuseOption('connection.maintNotifications', "must be 'auto' or 'disabled'", value)
+  }
+}
+
+/**
  * Refuses the values the driver or the registry would take as they are and fail on later: a tls of an
  * unusable kind or with an unknown profile, an entry of a list that is not an address, a `natMap` entry
  * that is not an object, and a script definition that is not a name and a source.
@@ -429,6 +442,7 @@ function validateClusterOptions(options: BymaxCacheModuleOptions): void {
  * @throws {CacheException} `INVALID_OPTIONS` naming the option, the entry or the field.
  */
 function validateShapes(options: BymaxCacheModuleOptions): void {
+  validateMaintNotifications(options.connection?.maintNotifications)
   validateTlsProfile('connection.tls', options.connection?.tls)
   validateTlsProfile(
     'cluster.options.redisOptions.tls',

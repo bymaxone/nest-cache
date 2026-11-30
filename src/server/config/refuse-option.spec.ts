@@ -100,6 +100,7 @@ const NOT_CREDENTIALS = [
   'lazyConnect',
   'maxLoadingRetryTime',
   'maxRedirections',
+  'maintNotifications',
   'maxRetriesPerRequest',
   'monitor',
   'name',

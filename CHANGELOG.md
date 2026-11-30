@@ -7,8 +7,13 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 ## [Unreleased]
 
+### Added
+
+- `connection.maintNotifications` (`'auto' | 'disabled'`): `'disabled'` stops standalone and sentinel clients from asking the server for maintenance notifications, which `ioredis` does from 6.1.0. Unset keeps the driver's default.
+
 ### Fixed
 
+- With `ioredis` 6.0.0, a shutdown after a connection dropped mid-handshake no longer reports the library's own shutdown refusal as an `error` event, and a boot cut short this way rejects as `connection ended before ready`.
 - A command that exceeds the timeout ioredis 6.1 relaxes `commandTimeout` to during a server maintenance window now rejects with `cache.command_timeout` (503), with the driver's `CommandTimeoutDuringMaintenanceError` on `cause`. It used to reach the caller as that driver error, with no library code. A relaxed timeout given as a decimal (`1.5`) is mapped too: the driver prints it as given (`relaxed timeout: 1.5ms`).
 - The `url` option is parsed with the `URL`, `decodeURIComponent` and `parseInt` held when the library loaded, and a strict-escaped key part is decoded by `unescapeKeyPart` with the `parseInt` held then. The command guard builds its wrapper with the `Proxy` held then too. A host that replaced one of them after the import could make the parse return another host or other credentials, a token decode to another character, or a command reach the caller unwrapped, its timeout as the driver's own error.
 
@@ -17,6 +22,10 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 ### Changed
 
 - The optional peer `@bymax-one/nest-core` now requires `^1.6.24` (the first release with `./idempotency`).
+
+### Documented
+
+- With `ioredis` 6.1.0 a standalone client does not perform the maintenance handoff a `MOVING` notice asks for; the README says what happens instead.
 
 **Apply to a consumer:** consumers on an older 1.x `nest-core` upgrade within 1.x.
 
