@@ -18,8 +18,10 @@ import type { ScriptManagerService } from '../server/services/script-manager.ser
 
 /**
  * The marker a rendering must not carry. A rendering holds the error's stack, and the stack holds the
- * checkout path, so the marker is a string no path is likely to hold: a word such as 'SECRET' made the check
- * fail whenever the checkout path contained it.
+ * checkout path, so the marker is a string no path is likely to hold: a common word such as 'SECRET' fails
+ * the check whenever the checkout path contains it.
+ * It is in capitals: a case below feeds a message that opens with an argument built from it, and only a
+ * capitalised run followed by '-' reaches the reply-code lookahead that case guards.
  */
 const MARK = 'QZVKXMARK'
 

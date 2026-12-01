@@ -17,8 +17,8 @@ import type { BymaxCacheModuleOptions } from '../interfaces/cache-module-options
 
 /**
  * The marker a rendering must not carry. A rendering holds the error's stack, and the stack holds the
- * checkout path, so the marker is a string no path is likely to hold: a word such as 'HOSTSECRET' made the check
- * fail whenever the checkout path contained it.
+ * checkout path, so the marker is a string no path is likely to hold: a common word such as 'HOSTSECRET' fails
+ * the check whenever the checkout path contains it.
  */
 const MARK = 'QZVKXMARK'
 
