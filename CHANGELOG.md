@@ -7,6 +7,8 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-11-30
+
 ### Added
 
 - `connection.maintNotifications` (`'auto' | 'disabled'`): `'disabled'` stops standalone and sentinel clients from asking the server for maintenance notifications, which `ioredis` does from 6.1.0. Unset keeps the driver's default.
@@ -1309,7 +1311,8 @@ type or export moved.
 - Published with npm OIDC provenance — no long-lived tokens
 - Zero direct runtime dependencies (`dependencies: {}`) — `ioredis` and NestJS via peer deps
 
-[Unreleased]: https://github.com/bymaxone/nest-cache/compare/v1.2.43...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-cache/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/bymaxone/nest-cache/compare/v1.2.43...v1.3.0
 [1.2.43]: https://github.com/bymaxone/nest-cache/compare/v1.2.42...v1.2.43
 [1.2.42]: https://github.com/bymaxone/nest-cache/compare/v1.2.41...v1.2.42
 [1.2.41]: https://github.com/bymaxone/nest-cache/compare/v1.2.40...v1.2.41
