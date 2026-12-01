@@ -10,7 +10,7 @@ import { redactDriverError } from './redact-driver-error'
  * checkout path, so the marker is a string no path is likely to hold: a word such as 'secret' made the check
  * fail whenever the checkout path contained it.
  */
-const MARK = 'QzvKxMark'
+const MARK = 'QZVKXMARK'
 
 /** An error as the driver builds one for a server reply: its name and the command it answers. */
 function replyError(message: string): Error {

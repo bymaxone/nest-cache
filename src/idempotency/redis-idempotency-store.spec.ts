@@ -21,7 +21,7 @@ import type { ScriptManagerService } from '../server/services/script-manager.ser
  * checkout path, so the marker is a string no path is likely to hold: a word such as 'SECRET' made the check
  * fail whenever the checkout path contained it.
  */
-const MARK = 'QzvKxMark'
+const MARK = 'QZVKXMARK'
 
 /** A script manager that records its calls and answers what the test queued. */
 function fakeScripts(...replies: unknown[]): {

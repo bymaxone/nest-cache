@@ -19,7 +19,7 @@ import type { BymaxCacheAdminModuleOptions } from '../interfaces/admin-module-op
  * checkout path, so the marker is a string no path is likely to hold: a word such as 'SENTINEL' made the check
  * fail whenever the checkout path contained it.
  */
-const MARK = 'QzvKxMark'
+const MARK = 'QZVKXMARK'
 
 const SENTINEL = `${MARK}-secret-value`
 
