@@ -16,6 +16,13 @@ import { RedisIdempotencyStore } from './redis-idempotency-store'
 
 import type { ScriptManagerService } from '../server/services/script-manager.service'
 
+/**
+ * The marker a rendering must not carry. A rendering holds the error's stack, and the stack holds the
+ * checkout path, so the marker is a string no path is likely to hold: a word such as 'SECRET' made the check
+ * fail whenever the checkout path contained it.
+ */
+const MARK = 'QzvKxMark'
+
 /** A script manager that records its calls and answers what the test queued. */
 function fakeScripts(...replies: unknown[]): {
   scripts: ScriptManagerService
@@ -272,7 +279,7 @@ describe('RedisIdempotencyStore', () => {
       return Object.assign(new Error(message), {
         command: {
           name: 'evalsha',
-          args: ['sha', '1', 'app:idem:k', 'SECRET-TOKEN', 'SECRET-BODY']
+          args: ['sha', '1', 'app:idem:k', `${MARK}-TOKEN`, `${MARK}-BODY`]
         }
       })
     }
@@ -303,13 +310,13 @@ describe('RedisIdempotencyStore', () => {
       expect(thrown.details).toEqual({ name: 'script' })
       expect(thrown.getStatus()).toBe(502)
       expect(thrown.cause).toEqual(new Error('OOM'))
-      expect(inspect(thrown, { depth: 10, showHidden: true })).not.toContain('SECRET')
+      expect(inspect(thrown, { depth: 10, showHidden: true })).not.toContain(MARK)
     })
 
     it.each([
       ['a timeout', new Error('Command timed out')],
-      ['a message that opens with an argument', replyError('SECRET-BODY refused')],
-      ['a value that is not an Error', 'SECRET-BODY']
+      ['a message that opens with an argument', replyError(`${MARK}-BODY refused`)],
+      ['a value that is not an Error', `${MARK}-BODY`]
     ])('names no part of %s', async (_name, cause) => {
       // Arrange
       const { store, evaluate } = build()
@@ -336,7 +343,7 @@ describe('RedisIdempotencyStore', () => {
       expect(thrown).toBeInstanceOf(CacheException)
       expect((thrown as CacheException).code).toBe(CACHE_ERROR_CODES.SCRIPT_EXECUTION_FAILED)
       expect(thrown.cause).toEqual(new Error('READONLY'))
-      expect(inspect(thrown, { depth: 10, showHidden: true })).not.toContain('SECRET')
+      expect(inspect(thrown, { depth: 10, showHidden: true })).not.toContain(MARK)
     })
   })
 

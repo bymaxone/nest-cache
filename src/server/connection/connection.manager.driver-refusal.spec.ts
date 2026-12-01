@@ -15,7 +15,14 @@ import { ConnectionManager } from './connection.manager'
 
 import type { BymaxCacheModuleOptions } from '../interfaces/cache-module-options.interface'
 
-const SECRET = 'HOSTSECRET-value'
+/**
+ * The marker a rendering must not carry. A rendering holds the error's stack, and the stack holds the
+ * checkout path, so the marker is a string no path is likely to hold: a word such as 'HOSTSECRET' made the check
+ * fail whenever the checkout path contained it.
+ */
+const MARK = 'QzvKxMark'
+
+const SECRET = `${MARK}-value`
 
 /** The exception building the client for a cluster whose `cluster.options` are `options` throws. */
 function refusal(options: Record<string, unknown>): CacheException {
@@ -50,7 +57,7 @@ describe.each([
       String(error.message),
       inspect(error, { depth: 9 })
     ]) {
-      expect(rendered).not.toContain('HOSTSECRET')
+      expect(rendered).not.toContain(MARK)
     }
   })
 })
