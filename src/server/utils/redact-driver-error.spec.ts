@@ -5,6 +5,13 @@
  */
 import { redactDriverError } from './redact-driver-error'
 
+/**
+ * The marker a rendering must not carry. A rendering holds the error's stack, and the stack holds the
+ * checkout path, so the marker is a string no path is likely to hold: a common word such as 'secret' fails
+ * the check whenever the checkout path contains it.
+ */
+const MARK = 'QZVKXMARK'
+
 /** An error as the driver builds one for a server reply: its name and the command it answers. */
 function replyError(message: string): Error {
   return Object.assign(new Error(message), {
@@ -15,7 +22,7 @@ function replyError(message: string): Error {
 
 describe('redactDriverError', () => {
   it('keeps the reply code and drops the rest of a server error, on the same object', () => {
-    const error = replyError("OOM command not allowed, 'secret'")
+    const error = replyError(`OOM command not allowed, '${MARK}'`)
     void error.stack
 
     const result = redactDriverError(error)
@@ -23,7 +30,7 @@ describe('redactDriverError', () => {
     expect(result).toBe(error)
     expect(error.message).toBe('OOM (server error text withheld)')
     expect(error).not.toHaveProperty('command')
-    expect(error.stack).not.toContain('secret')
+    expect(error.stack).not.toContain(MARK)
   })
 
   it.each([
@@ -54,9 +61,9 @@ describe('redactDriverError', () => {
   })
 
   it.each([
-    'All sentinels are unreachable. Retrying from scratch after 10ms. Last error: ERR secret',
-    'Too many Cluster redirections. Last error: ReplyError: ERR\nsecret',
-    'Command queue state error. Please report it. Last reply: secret'
+    `All sentinels are unreachable. Retrying from scratch after 10ms. Last error: ERR ${MARK}`,
+    `Too many Cluster redirections. Last error: ReplyError: ERR\n${MARK}`,
+    `Command queue state error. Please report it. Last reply: ${MARK}`
   ])('cuts the quoted tail from %j and from its stack', (message) => {
     const error = new Error(message)
 
@@ -64,7 +71,7 @@ describe('redactDriverError', () => {
 
     expect(error.message).toBe(message.slice(0, message.indexOf(' Last ')))
     expect(error.stack).toContain(error.message)
-    expect(error.stack).not.toContain('secret')
+    expect(error.stack).not.toContain(MARK)
   })
 
   it('keeps the message of an error the driver wrote, and removes its command', () => {

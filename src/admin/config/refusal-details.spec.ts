@@ -14,7 +14,14 @@ import { validateScopes } from './validate-scopes'
 
 import type { BymaxCacheAdminModuleOptions } from '../interfaces/admin-module-options.interface'
 
-const SENTINEL = 'SENTINEL-secret-value'
+/**
+ * The marker a rendering must not carry. A rendering holds the error's stack, and the stack holds the
+ * checkout path, so the marker is a string no path is likely to hold: a common word such as 'SENTINEL' fails
+ * the check whenever the checkout path contains it.
+ */
+const MARK = 'QZVKXMARK'
+
+const SENTINEL = `${MARK}-secret-value`
 
 const SCOPE = {
   id: 'cache',
@@ -41,7 +48,7 @@ function expectNoSentinel(error: CacheException | undefined): void {
     String(error?.message),
     inspect(error, { depth: 9 })
   ]) {
-    expect(rendered).not.toContain('SENTINEL')
+    expect(rendered).not.toContain(MARK)
   }
 }
 

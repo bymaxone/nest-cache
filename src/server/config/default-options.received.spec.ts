@@ -15,7 +15,14 @@ import { validateOptions } from './default-options'
 
 import type { BymaxCacheModuleOptions } from '../interfaces/cache-module-options.interface'
 
-const SENTINEL = 'SENTINEL-secret-value'
+/**
+ * The marker a rendering must not carry. A rendering holds the error's stack, and the stack holds the
+ * checkout path, so the marker is a string no path is likely to hold: a common word such as 'SENTINEL' fails
+ * the check whenever the checkout path contains it.
+ */
+const MARK = 'QZVKXMARK'
+
+const SENTINEL = `${MARK}-secret-value`
 
 /** Each validated option, with the options that carry one value of it. */
 const SPELLINGS: ReadonlyArray<readonly [string, (value: unknown) => BymaxCacheModuleOptions]> = [
@@ -122,7 +129,7 @@ describe.each(SPELLINGS)('refusal details of %s', (name, build) => {
       String(error?.message),
       inspect(error, { depth: 9 })
     ]) {
-      expect(rendered).not.toContain('SENTINEL')
+      expect(rendered).not.toContain(MARK)
     }
   })
 
@@ -221,7 +228,7 @@ describe.each(NAMESPACE_SPELLINGS)(
         String(error?.message),
         inspect(error, { depth: 9 })
       ]) {
-        expect(rendered).not.toContain('SENTINEL')
+        expect(rendered).not.toContain(MARK)
       }
     })
 
@@ -244,7 +251,7 @@ describe.each(NAMESPACE_SPELLINGS)(
           String(error?.message),
           inspect(error, { depth: 9 })
         ]) {
-          expect(rendered).not.toContain('SENTINEL')
+          expect(rendered).not.toContain(MARK)
         }
       }
     )
