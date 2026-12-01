@@ -6,13 +6,15 @@
  * HTTP statuses.
  */
 
+import { literal } from './literal'
+
 /**
  * String error codes thrown by the cache library, namespaced under `cache.`.
  *
  * Append-only: new codes may be added, but existing values must never be
  * renamed or removed without a major version bump — consumers switch on them.
  */
-export const CACHE_ERROR_CODES = {
+export const CACHE_ERROR_CODES = literal({
   CONNECTION_FAILED: 'cache.connection_failed',
   COMMAND_TIMEOUT: 'cache.command_timeout',
   CONNECTION_LOST: 'cache.connection_lost',
@@ -35,7 +37,7 @@ export const CACHE_ERROR_CODES = {
   INVALID_TTL: 'cache.invalid_ttl',
   VALIDATION_FAILED: 'cache.validation_failed',
   INVALID_OPTIONS: 'cache.invalid_options'
-} as const satisfies Record<string, `cache.${string}`>
+}) satisfies Record<string, `cache.${string}`>
 
 /** Union of every cache error code string value. */
 export type CacheErrorCode = (typeof CACHE_ERROR_CODES)[keyof typeof CACHE_ERROR_CODES]

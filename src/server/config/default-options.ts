@@ -337,7 +337,7 @@ function validateScripts(scripts: unknown): void {
     if (typeof definition !== 'object' || definition === null || Array.isArray(definition)) {
       refuseOption(where, 'must be an object', definition)
     }
-    for (const field of ['name', 'lua'] as const) {
+    for (const field of ['name', 'lua']) {
       requireText(`${where}.${field}`, Reflect.get(definition, field))
     }
   })
@@ -507,10 +507,11 @@ function validateHandlerBounds(options: BymaxCacheModuleOptions): void {
       reason: 'pubsubMaxQueuedMessages needs pubsubMaxConcurrentHandlers'
     })
   }
-  for (const [option, value, min] of [
+  const bounds: ReadonlyArray<readonly [string, typeof slots, number]> = [
     ['pubsubMaxConcurrentHandlers', slots, 1],
     ['pubsubMaxQueuedMessages', queued, 0]
-  ] as const) {
+  ]
+  for (const [option, value, min] of bounds) {
     if (
       !isUnset(value) &&
       (!Number.isInteger(value) || value < min || value > MAX_TIMER_DELAY_MS)
@@ -636,7 +637,7 @@ export function applyDefaults(options: BymaxCacheModuleOptions): Readonly<Resolv
   // withholds them from `JSON.stringify`, object spread and `util.inspect` —
   // including `showHidden`, which still prints a hidden data property. Reads are
   // unchanged.
-  for (const key of ['connection', 'sentinel', 'cluster'] as const) {
+  for (const key of ['connection', 'sentinel', 'cluster']) {
     // Read through the descriptor rather than by bracket index: the value is the
     // same, and the property name never becomes a dynamic lookup key.
     const value: unknown = Object.getOwnPropertyDescriptor(resolved, key)?.value

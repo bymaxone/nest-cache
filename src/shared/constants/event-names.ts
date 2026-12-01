@@ -6,17 +6,18 @@
  * of repeating string literals. Values are the raw ioredis event names.
  */
 import type { CacheEventName } from '../types/cache-event.types'
+import { literal } from './literal'
 
 /**
  * Connection lifecycle event names, keyed by symbolic name. Each value is a
  * {@link CacheEventName}; the `satisfies` clause keeps the object and the union
  * in lock-step — adding an event to the union without a key here is a type error.
  */
-export const CACHE_EVENT_NAMES = {
+export const CACHE_EVENT_NAMES = literal({
   CONNECT: 'connect',
   READY: 'ready',
   ERROR: 'error',
   CLOSE: 'close',
   RECONNECTING: 'reconnecting',
   END: 'end'
-} as const satisfies Record<string, CacheEventName>
+}) satisfies Record<string, CacheEventName>

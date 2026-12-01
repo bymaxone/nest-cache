@@ -6,17 +6,19 @@
  * a single, greppable home.
  */
 
+import { literal } from '../../shared/constants/literal'
+
 /** Default global namespace when the consumer does not override it. */
-export const DEFAULT_NAMESPACE = 'app' as const
+export const DEFAULT_NAMESPACE = literal('app')
 
 /** Default separator between namespace/prefix/id segments. */
-export const DEFAULT_KEY_SEPARATOR = ':' as const
+export const DEFAULT_KEY_SEPARATOR = literal(':')
 
 /**
  * Default key composition: parts are joined as given, so a host that does nothing keeps every key
  * it wrote under an earlier release.
  */
-export const DEFAULT_KEY_ESCAPING = 'legacy' as const
+export const DEFAULT_KEY_ESCAPING = 'legacy'
 
 /**
  * The port Redis listens on when a connection URL does not name one.

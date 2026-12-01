@@ -36,7 +36,7 @@ import { refuseAdminOption } from './refuse-scope-option'
 const SCOPE_PATTERN_SHAPE = /^[^*?[\\]+\*?$/
 
 /** The scope fields that must carry text, checked in a stable order. */
-const REQUIRED_FIELDS = ['id', 'label', 'pattern', 'origin'] as const
+const REQUIRED_FIELDS = ['id', 'label', 'pattern', 'origin']
 
 /**
  * Splits a validated pattern into the literal prefix a key must carry and

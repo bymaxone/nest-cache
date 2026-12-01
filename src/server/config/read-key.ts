@@ -94,7 +94,7 @@ export function shallowBare<T extends object>(source: T): T {
 }
 
 /** The hooks of `ICacheEvents`, the only names the library calls. */
-const HOOKS = ['onEvent', 'onOperation', 'onQueue'] as const
+const HOOKS = ['onEvent', 'onOperation', 'onQueue']
 
 /**
  * Reads the hooks of the host's `events` once, at boot, into an object without a prototype: a hook
