@@ -72,12 +72,24 @@ export const CACHE_OPERATION_OUTCOMES: Readonly<Record<CacheOperationOutcome, 0>
 }
 
 /**
+ * Returns `value` unchanged, typed as an `as const` assertion would type it: an object with each
+ * value's literal type and every key read-only. Stryker does not mutate an expression under a type
+ * assertion, so the table below calls this instead, which leaves its values open to mutation.
+ *
+ * @param value - The constant.
+ * @returns The same value.
+ */
+function literal<const T>(value: T): T {
+  return value
+}
+
+/**
  * The code of every log event the library writes, as the `event` field of an object message.
  *
  * One code per connection or Pub/Sub event the library already reports, and one for the failure of a
  * host hook; the README lists the level, the moment and the fields of each.
  */
-export const CACHE_LOG_EVENTS = {
+export const CACHE_LOG_EVENTS = literal({
   connect: 'CACHE_CONNECT',
   ready: 'CACHE_READY',
   close: 'CACHE_CLOSE',
@@ -88,4 +100,4 @@ export const CACHE_LOG_EVENTS = {
   handlerError: 'CACHE_HANDLER_ERROR',
   pubsubDropped: 'CACHE_PUBSUB_DROPPED',
   hookFailed: 'CACHE_HOOK_FAILED'
-} as const
+})

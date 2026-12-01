@@ -211,8 +211,9 @@ export class CacheObservability {
     if (entry === undefined) {
       return
     }
+    const role = data['role']
     const fields: Record<string, unknown> = {
-      role: LIBRARY_ROLES.includes(data['role'] as string) ? data['role'] : UNKNOWN_ROLE
+      role: LIBRARY_ROLES.includes(role as string) ? role : UNKNOWN_ROLE
     }
     if (entry.event === CACHE_LOG_EVENTS.pubsubDropped) {
       const dropped = isQuantity(data['dropped']) ? data['dropped'] : 1

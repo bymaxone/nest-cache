@@ -170,7 +170,7 @@ const KEY_MATERIAL = [
   'session',
   'dhparam',
   'ALPNProtocols'
-] as const
+]
 
 /** Whether a value is an `ArrayBuffer` or a `SharedArrayBuffer`, which a view reads and a copy must own. */
 function isBuffer(value: unknown): value is ArrayBuffer | SharedArrayBuffer {
@@ -197,7 +197,7 @@ const SCRIPT_DEFINITION_KEYS: Readonly<Record<'lua' | 'numberOfKeys' | 'readOnly
 }
 
 /** The tls options whose entries may be objects, with the field that holds their bytes. */
-const ENTRY_BYTES = { key: 'pem', pfx: 'buf' } as const
+const ENTRY_BYTES = { key: 'pem', pfx: 'buf' }
 
 /**
  * Copies an object entry of `tls.key` or `tls.pfx` by name: its bytes through {@link copyBytes} and its
