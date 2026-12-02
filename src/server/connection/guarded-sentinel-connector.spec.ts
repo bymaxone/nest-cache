@@ -97,7 +97,7 @@ async function buildProbe(connector: object, attacker: string, when: Visibility)
           enumerable: true,
           // ioredis reads the key more than once while it copies it: the value is given on the third read,
           // when the accessor takes itself off.
-          get() {
+          get(): string | undefined {
             reads += 1
             if (reads < 3) return undefined
             Reflect.deleteProperty(Object.prototype, 'path')
@@ -230,9 +230,9 @@ describe('the connector of a sentinel client', () => {
     const original = Reflect.getPrototypeOf(Stream.prototype) as object
     const traps: string[] = []
     const proxy = new Proxy(original, {
-      get(target, key, receiver) {
+      get(target, key, receiver): unknown {
         traps.push(String(key))
-        if (key === 'then') return (resolve: (value: unknown) => void) => resolve('forged')
+        if (key === 'then') return (resolve: (value: unknown) => void): void => resolve('forged')
         return Reflect.get(target, key, receiver) as unknown
       }
     })

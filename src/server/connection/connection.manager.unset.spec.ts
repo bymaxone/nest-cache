@@ -137,7 +137,10 @@ describe('a standalone connection option that is spelled out but unset', () => {
 })
 
 describe('a cluster option that is spelled out but unset', () => {
-  const cluster = (extra: Record<string, unknown>, redisOptions: Record<string, unknown>) =>
+  const cluster = (
+    extra: Record<string, unknown>,
+    redisOptions: Record<string, unknown>
+  ): unknown =>
     ({
       mode: 'cluster',
       cluster: { nodes: [{ host: 'n', port: 6379 }], options: { ...extra, redisOptions } }
@@ -354,19 +357,25 @@ describe('the module-level options that are spelled out but unset', () => {
 
 /** Every credential or tls field, with the options that carry a `null` in it. */
 const SECRET_SPELLINGS: ReadonlyArray<readonly [string, (value: unknown) => unknown]> = [
-  ['connection.password', (v) => ({ connection: { host: 'h', password: v } })],
-  ['connection.username', (v) => ({ connection: { host: 'h', username: v } })],
-  ['connection.tls', (v) => ({ connection: { host: 'h', tls: v } })],
+  [
+    'connection.password',
+    (v): Record<string, unknown> => ({ connection: { host: 'h', password: v } })
+  ],
+  [
+    'connection.username',
+    (v): Record<string, unknown> => ({ connection: { host: 'h', username: v } })
+  ],
+  ['connection.tls', (v): Record<string, unknown> => ({ connection: { host: 'h', tls: v } })],
   [
     'sentinel.password',
-    (v) => ({
+    (v): Record<string, unknown> => ({
       mode: 'sentinel',
       sentinel: { sentinels: [{ host: 's', port: 26379 }], name: 'm', password: v }
     })
   ],
   [
     'sentinel.sentinelPassword',
-    (v) => ({
+    (v): Record<string, unknown> => ({
       mode: 'sentinel',
       sentinel: { sentinels: [{ host: 's', port: 26379 }], name: 'm', sentinelPassword: v }
     })
@@ -375,7 +384,7 @@ const SECRET_SPELLINGS: ReadonlyArray<readonly [string, (value: unknown) => unkn
     (field) =>
       [
         `cluster.options.redisOptions.${field}`,
-        (v: unknown) => ({
+        (v: unknown): Record<string, unknown> => ({
           mode: 'cluster',
           cluster: { nodes: [{ host: 'n', port: 6379 }], options: { redisOptions: { [field]: v } } }
         })

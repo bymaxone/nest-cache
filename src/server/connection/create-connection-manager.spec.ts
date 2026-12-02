@@ -146,7 +146,8 @@ describe('createConnectionManager', () => {
       providers: [
         {
           provide: token,
-          useFactory: () => createConnectionManager({ connection: { host: 'h' } })
+          useFactory: (): ConnectionManager =>
+            createConnectionManager({ connection: { host: 'h' } })
         }
       ]
     }).compile()

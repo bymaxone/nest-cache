@@ -110,7 +110,7 @@ describe('a cluster client whose delay queue is sealed', () => {
     const options =
       bucket === 'moved' || bucket === 'tryagain'
         ? { timeout: 1 }
-        : { timeout: 1, callback: (next: () => void) => next() }
+        : { timeout: 1, callback: (next: () => void): void => next() }
 
     await planted([...BUCKETS, 'callback', 'timeout'], async () => {
       queue.push(bucket, ran, options)

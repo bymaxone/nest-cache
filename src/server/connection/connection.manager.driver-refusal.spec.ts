@@ -128,7 +128,7 @@ describe('a value the driver reads while the client is built', () => {
     const trap = new Proxy(
       {},
       {
-        getPrototypeOf: () => {
+        getPrototypeOf: (): null => {
           trapRan = true
           return null
         }
