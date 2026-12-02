@@ -66,9 +66,6 @@ const config: Config = {
   // the real Redis Cluster destabilizes (CLUSTERDOWN) under parallel boots on CI
   // runners. The dedicated `test:e2e` run uses `--runInBand` for the same reason.
   maxWorkers: 1,
-  // The restart/cluster/sentinel E2E leave a native ioredis handle async_hooks
-  // can't track (verified via --detectOpenHandles); force a clean exit.
-  forceExit: true,
   clearMocks: true,
   restoreMocks: true
 }

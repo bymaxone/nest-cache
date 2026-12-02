@@ -71,6 +71,8 @@ describe('cache admin issues no write (real Redis, a user that cannot write)', (
   let redis: StartedRedis
   let owner: Redis
   let monitor: Redis
+  /** The connection `monitor()` opens for the feed; it is a client of its own and must be closed too. */
+  let feed: Redis
   let app: TestingModule
   let admin: CacheAdminService
   let status: CacheStatusService
@@ -94,7 +96,7 @@ describe('cache admin issues no write (real Redis, a user that cannot write)', (
     // with no command waiting. This connection therefore never connects and never sends a ready-check
     // INFO, and the feed it opens (which inherits the options) sends none either.
     monitor = new Redis(redis.url, { lazyConnect: true, enableReadyCheck: false })
-    const feed = await monitor.monitor()
+    feed = await monitor.monitor()
     // The first line MONITOR echoes proves the feed is in monitor mode: the app boots only after it, so a
     // line from its first command can never reach a connection that has not switched yet.
     const echoed = new Promise<void>((resolve) => feed.once('monitor', () => resolve()))
@@ -114,6 +116,7 @@ describe('cache admin issues no write (real Redis, a user that cannot write)', (
 
   afterAll(async () => {
     await app?.close()
+    feed?.disconnect()
     monitor?.disconnect()
     owner?.disconnect()
     await redis?.container.stop()
