@@ -75,21 +75,21 @@ describe('the size of a natMap', () => {
   const where: Array<[string, (natMap: unknown) => Record<string, unknown>]> = [
     [
       'sentinel.natMap',
-      (natMap) => ({
+      (natMap): Record<string, unknown> => ({
         mode: 'sentinel',
         sentinel: { sentinels: [{ host: 's', port: 1 }], name: 'm', natMap }
       })
     ],
     [
       'cluster.options.natMap',
-      (natMap) => ({
+      (natMap): Record<string, unknown> => ({
         mode: 'cluster',
         cluster: { nodes: [{ host: 'a', port: 7000 }], options: { natMap } }
       })
     ],
     [
       'cluster.options.redisOptions.natMap',
-      (natMap) => ({
+      (natMap): Record<string, unknown> => ({
         mode: 'cluster',
         cluster: { nodes: [{ host: 'a', port: 7000 }], options: { redisOptions: { natMap } } }
       })

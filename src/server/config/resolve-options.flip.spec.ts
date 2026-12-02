@@ -297,7 +297,7 @@ describe('options read once, under a getter that answers differently on each rea
   // Scenario: each block is a Proxy over an empty target that answers only `get`.
   // Rule: the block is read by name, so nothing is skipped for lacking own keys or a plain prototype.
   it('reads blocks by name when they are get-only proxies over empty targets', () => {
-    const get = (values: Record<string, unknown>) =>
+    const get = (values: Record<string, unknown>): {} =>
       new Proxy({}, { get: (_t, key) => values[String(key)] })
     const client = clientOf({
       mode: 'sentinel',
@@ -397,20 +397,21 @@ describe('options read once, under a getter that answers differently on each rea
   it.each([
     [
       'sentinel',
-      (natMap: unknown) => ({
+      (natMap: unknown): Record<string, unknown> => ({
         mode: 'sentinel',
         connection: { lazyConnect: true },
         sentinel: { sentinels: SENTINELS, name: 'master', natMap }
       }),
-      (client: Redis | Cluster) => redisOptions(client)['natMap']
+      (client: Redis | Cluster): unknown => redisOptions(client)['natMap']
     ],
     [
       'cluster',
-      (natMap: unknown) => ({
+      (natMap: unknown): Record<string, unknown> => ({
         mode: 'cluster',
         cluster: { nodes: NODES, options: { lazyConnect: true, natMap } }
       }),
-      (client: Redis | Cluster) => (client.options as unknown as { natMap: unknown }).natMap
+      (client: Redis | Cluster): unknown =>
+        (client.options as unknown as { natMap: unknown }).natMap
     ]
   ])('a stateful %s natMap entry is stable', (_mode, make, held) => {
     const entry = flipping({ port: 1 }, 'host', 'first', 'later')
@@ -483,7 +484,10 @@ describe('options read once, under a getter that answers differently on each rea
   })
 
   it('keeps the tls of a cluster node read by name', () => {
-    const tls = new Proxy({}, { get: (_t, key) => (key === 'ca' ? 'node-ca' : undefined) })
+    const tls = new Proxy(
+      {},
+      { get: (_t, key): 'node-ca' | undefined => (key === 'ca' ? 'node-ca' : undefined) }
+    )
     const client = clientOf({
       mode: 'cluster',
       cluster: { nodes: NODES, options: { lazyConnect: true, redisOptions: { tls } } }

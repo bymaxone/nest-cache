@@ -53,7 +53,7 @@ describe.each([
     const entry = new Proxy(
       {},
       {
-        get: (_t, name) => {
+        get: (_t, name): unknown => {
           reads.push(String(name))
           return ({ [bytes]: 'pem-text', passphrase: 'p' } as Record<string, unknown>)[String(name)]
         }
@@ -239,14 +239,14 @@ describe('a natMap of the wrong kind', () => {
     ['sentinel.natMap', map],
     [
       'cluster.options.natMap',
-      (natMap) => ({
+      (natMap): Record<string, unknown> => ({
         mode: 'cluster',
         cluster: { nodes: [{ host: 'a', port: 7000 }], options: { natMap } }
       })
     ],
     [
       'cluster.options.redisOptions.natMap',
-      (natMap) => ({
+      (natMap): Record<string, unknown> => ({
         mode: 'cluster',
         cluster: { nodes: [{ host: 'a', port: 7000 }], options: { redisOptions: { natMap } } }
       })
@@ -318,7 +318,7 @@ describe('cluster.options.scaleReads', () => {
     [null, 'null'],
     [{}, 'an object']
   ])('refuses %p, naming the option and reporting %p as received', (value, received) => {
-    const error = (() => {
+    const error = ((): { details: Record<string, unknown> } => {
       try {
         resolve(cluster({ scaleReads: value }))
       } catch (thrown) {
@@ -455,7 +455,7 @@ describe('cluster.options.scripts', () => {
   // Scenario: the map holds more than 1 000 scripts.
   // Rule: refused before any definition is read, naming the map and printing the count and the bound.
   it('refuses 1 001 scripts, naming the map and the bound', () => {
-    const details = (() => {
+    const details = ((): Record<string, unknown> => {
       try {
         resolve(cluster(definitions(1001)))
       } catch (thrown) {

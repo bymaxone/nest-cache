@@ -58,7 +58,10 @@ describe('tls options whatever the shape of the tls object', () => {
   // Scenario: the tls object is a get-only proxy over an empty target.
   // Rule: the same, so a proxy that serves the options is not read as an empty object.
   it.each(FIELDS)('keeps %s of a get-only proxy over an empty target', (key, value) => {
-    const tls = new Proxy({}, { get: (_t, name) => ({ ca: 'the-ca', [key]: value })[String(name)] })
+    const tls = new Proxy(
+      {},
+      { get: (_t, name): unknown => ({ ca: 'the-ca', [key]: value })[String(name)] }
+    )
 
     expect(tlsOf(tls)).toEqual({ ca: 'the-ca', [key]: value })
   })
@@ -190,10 +193,16 @@ describe('a list whose length is not a count is refused, never copied as empty',
   const lists: Array<[string, (list: unknown) => unknown]> = [
     [
       'sentinel.sentinels',
-      (list) => ({ mode: 'sentinel', sentinel: { sentinels: list, name: 'm' } })
+      (list): Record<string, unknown> => ({
+        mode: 'sentinel',
+        sentinel: { sentinels: list, name: 'm' }
+      })
     ],
-    ['cluster.nodes', (list) => ({ mode: 'cluster', cluster: { nodes: list } })],
-    ['scripts', (list) => ({ connection: { host: 'h' }, scripts: list })]
+    [
+      'cluster.nodes',
+      (list): Record<string, unknown> => ({ mode: 'cluster', cluster: { nodes: list } })
+    ],
+    ['scripts', (list): Record<string, unknown> => ({ connection: { host: 'h' }, scripts: list })]
   ]
 
   // Scenario: a list reports NaN, a negative, a fractional or an infinite length.

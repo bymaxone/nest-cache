@@ -24,7 +24,7 @@ describe('describeReceived', () => {
   it.each([
     ['secret', 'a string'],
     [Symbol('secret'), 'a symbol'],
-    [() => 'secret', 'a function'],
+    [(): 'secret' => 'secret', 'a function'],
     [true, 'a boolean'],
     [BigInt(7), 'a bigint'],
     [{ secret: 1 }, 'an object'],

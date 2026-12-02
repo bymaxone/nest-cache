@@ -26,32 +26,47 @@ const SENTINEL = `${MARK}-secret-value`
 
 /** Each validated option, with the options that carry one value of it. */
 const SPELLINGS: ReadonlyArray<readonly [string, (value: unknown) => BymaxCacheModuleOptions]> = [
-  ['connection.port', (v) => ({ connection: { host: 'h', port: v } }) as BymaxCacheModuleOptions],
-  ['connection.db', (v) => ({ connection: { host: 'h', db: v } }) as BymaxCacheModuleOptions],
+  [
+    'connection.port',
+    (v): BymaxCacheModuleOptions =>
+      ({ connection: { host: 'h', port: v } }) as BymaxCacheModuleOptions
+  ],
+  [
+    'connection.db',
+    (v): BymaxCacheModuleOptions =>
+      ({ connection: { host: 'h', db: v } }) as BymaxCacheModuleOptions
+  ],
   [
     'connection.keepAlive',
-    (v) => ({ connection: { host: 'h', keepAlive: v } }) as BymaxCacheModuleOptions
+    (v): BymaxCacheModuleOptions =>
+      ({ connection: { host: 'h', keepAlive: v } }) as BymaxCacheModuleOptions
   ],
   [
     'connection.maxRetriesPerRequest',
-    (v) => ({ connection: { host: 'h', maxRetriesPerRequest: v } }) as BymaxCacheModuleOptions
+    (v): BymaxCacheModuleOptions =>
+      ({ connection: { host: 'h', maxRetriesPerRequest: v } }) as BymaxCacheModuleOptions
   ],
   [
     'connection.connectTimeout',
-    (v) => ({ connection: { host: 'h', connectTimeout: v } }) as BymaxCacheModuleOptions
+    (v): BymaxCacheModuleOptions =>
+      ({ connection: { host: 'h', connectTimeout: v } }) as BymaxCacheModuleOptions
   ],
   [
     'connection.commandTimeout',
-    (v) => ({ connection: { host: 'h', commandTimeout: v } }) as BymaxCacheModuleOptions
+    (v): BymaxCacheModuleOptions =>
+      ({ connection: { host: 'h', commandTimeout: v } }) as BymaxCacheModuleOptions
   ],
-  ['shutdownTimeoutMs', (v) => ({ connection: { host: 'h' }, shutdownTimeoutMs: v }) as never],
+  [
+    'shutdownTimeoutMs',
+    (v): never => ({ connection: { host: 'h' }, shutdownTimeoutMs: v }) as never
+  ],
   [
     'pubsubMaxConcurrentHandlers',
-    (v) => ({ connection: { host: 'h' }, pubsubMaxConcurrentHandlers: v }) as never
+    (v): never => ({ connection: { host: 'h' }, pubsubMaxConcurrentHandlers: v }) as never
   ],
   [
     'pubsubMaxQueuedMessages',
-    (v) =>
+    (v): never =>
       ({
         connection: { host: 'h' },
         pubsubMaxConcurrentHandlers: 1,
@@ -62,7 +77,7 @@ const SPELLINGS: ReadonlyArray<readonly [string, (value: unknown) => BymaxCacheM
     (option) =>
       [
         `connection.${option} in cluster mode`,
-        (v: unknown) =>
+        (v: unknown): BymaxCacheModuleOptions =>
           ({
             mode: 'cluster',
             cluster: { nodes: [{ host: 'n', port: 6379 }] },
@@ -74,7 +89,7 @@ const SPELLINGS: ReadonlyArray<readonly [string, (value: unknown) => BymaxCacheM
     (option) =>
       [
         `cluster.options.redisOptions.${option}`,
-        (v: unknown) =>
+        (v: unknown): BymaxCacheModuleOptions =>
           ({
             mode: 'cluster',
             cluster: {
@@ -191,18 +206,18 @@ const NAMESPACE_SPELLINGS: ReadonlyArray<
 > = [
   [
     'namespace',
-    (v) => ({ connection: { host: 'h' }, namespace: v }) as never,
+    (v): never => ({ connection: { host: 'h' }, namespace: v }) as never,
     [`${SENTINEL}*`, `${SENTINEL}?`, `${SENTINEL}[`, `${SENTINEL}\\`, `${SENTINEL}:x`]
   ],
-  ['keySeparator', (v) => ({ connection: { host: 'h' }, keySeparator: v }) as never, ['']],
+  ['keySeparator', (v): never => ({ connection: { host: 'h' }, keySeparator: v }) as never, ['']],
   [
     'keySeparator under strict',
-    (v) => ({ connection: { host: 'h' }, keyEscaping: 'strict', keySeparator: v }) as never,
+    (v): never => ({ connection: { host: 'h' }, keyEscaping: 'strict', keySeparator: v }) as never,
     [`${SENTINEL}%`, `${SENTINEL}*`, `${SENTINEL}\ud800`, `${SENTINEL}\u{1F600}`]
   ],
   [
     'keyEscaping',
-    (v) => ({ connection: { host: 'h' }, keyEscaping: v }) as never,
+    (v): never => ({ connection: { host: 'h' }, keyEscaping: v }) as never,
     [`${SENTINEL}-mode`]
   ]
 ]
