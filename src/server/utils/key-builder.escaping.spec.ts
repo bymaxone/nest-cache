@@ -42,7 +42,7 @@ const ALPHABET: readonly string[] = [
 ]
 
 /** Every non-empty string of one or two alphabet members. */
-const PARTS: readonly string[] = (() => {
+const PARTS: readonly string[] = ((): string[] => {
   const parts = new Set<string>()
   for (const first of ALPHABET) {
     parts.add(first)
@@ -362,12 +362,12 @@ describe('KeyBuilder key escaping', () => {
 
     // The same non-empty guards hold on every composing method.
     it.each([
-      ['build', (b: KeyBuilder) => b.build('', 'i'), 'empty_prefix'],
-      ['build', (b: KeyBuilder) => b.build('p', ''), 'empty_id'],
-      ['buildLegacy', (b: KeyBuilder) => b.buildLegacy('', 'i'), 'empty_prefix'],
-      ['buildLegacy', (b: KeyBuilder) => b.buildLegacy('p', ''), 'empty_id'],
-      ['buildPattern', (b: KeyBuilder) => b.buildPattern('', '*'), 'empty_prefix'],
-      ['buildPattern', (b: KeyBuilder) => b.buildPattern('p', ''), 'empty_id']
+      ['build', (b: KeyBuilder): string => b.build('', 'i'), 'empty_prefix'],
+      ['build', (b: KeyBuilder): string => b.build('p', ''), 'empty_id'],
+      ['buildLegacy', (b: KeyBuilder): string => b.buildLegacy('', 'i'), 'empty_prefix'],
+      ['buildLegacy', (b: KeyBuilder): string => b.buildLegacy('p', ''), 'empty_id'],
+      ['buildPattern', (b: KeyBuilder): string => b.buildPattern('', '*'), 'empty_prefix'],
+      ['buildPattern', (b: KeyBuilder): string => b.buildPattern('p', ''), 'empty_id']
     ])('%s rejects an empty part (%#)', (_name, call, reason) => {
       const builder = makeStrict()
       let caught: unknown

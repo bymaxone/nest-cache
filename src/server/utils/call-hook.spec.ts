@@ -136,13 +136,13 @@ describe('callHook', () => {
     describe.each([
       [
         'logging disabled',
-        (nest: Nest) => nest.Logger.overrideLogger(false),
-        (nest: Nest) => nest.Logger.overrideLogger(new nest.ConsoleLogger())
+        (nest: Nest): void => nest.Logger.overrideLogger(false),
+        (nest: Nest): void => nest.Logger.overrideLogger(new nest.ConsoleLogger())
       ],
       [
         'warn left out of the levels',
-        (nest: Nest) => nest.Logger.overrideLogger(['error']),
-        (nest: Nest) => nest.Logger.overrideLogger(['warn', 'error'])
+        (nest: Nest): void => nest.Logger.overrideLogger(['error']),
+        (nest: Nest): void => nest.Logger.overrideLogger(['warn', 'error'])
       ]
     ])('with %s', (_name, disable, enable) => {
       it('writes nothing and keeps the budget', async () => {

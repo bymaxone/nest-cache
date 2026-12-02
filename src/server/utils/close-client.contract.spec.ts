@@ -52,7 +52,7 @@ async function silentServer(): Promise<{ port: number; close: () => void }> {
   const address = server.address()
   return {
     port: typeof address === 'object' && address !== null ? address.port : 0,
-    close: () => {
+    close: (): void => {
       sockets.forEach((socket) => socket.destroy())
       server.close()
     }
@@ -114,7 +114,7 @@ async function stalledCluster(): Promise<{ port: number; close: () => void }> {
   port = typeof address === 'object' && address !== null ? address.port : 0
   return {
     port,
-    close: () => {
+    close: (): void => {
       sockets.forEach((socket) => socket.destroy())
       server.close()
     }
@@ -139,7 +139,7 @@ describe('closeClient against the real ioredis classes', () => {
     const client = new Redis({
       host: '127.0.0.1',
       port: 1,
-      retryStrategy: () => 600_000,
+      retryStrategy: (): number => 600_000,
       commandTimeout: 30_000,
       enableOfflineQueue: true
     })
@@ -162,7 +162,7 @@ describe('closeClient against the real ioredis classes', () => {
   // Rule: the same refusal reaches the command queued on it.
   it('rejects a command queued on a reconnecting Cluster when it is closed', async () => {
     const cluster = new Cluster([{ host: '127.0.0.1', port: 1 }], {
-      clusterRetryStrategy: () => 600_000,
+      clusterRetryStrategy: (): number => 600_000,
       redisOptions: { commandTimeout: 30_000 },
       enableOfflineQueue: true
     })
@@ -240,8 +240,8 @@ describe('closeClient against the real ioredis classes', () => {
   // library hands out the client until the close ends.
   // Rule: it gets the same refusal, also when the quit completes without having sent it.
   it.each([
-    ['Redis client', (port: number) => new Redis({ host: '127.0.0.1', port })],
-    ['Cluster', (port: number) => new Cluster([{ host: '127.0.0.1', port }])]
+    ['Redis client', (port: number): Redis<'legacy'> => new Redis({ host: '127.0.0.1', port })],
+    ['Cluster', (port: number): Cluster<'legacy'> => new Cluster([{ host: '127.0.0.1', port }])]
   ])('rejects a command issued while the quit of a %s is in flight', async (_name, create) => {
     const server = await silentServer()
     const client = create(server.port)
