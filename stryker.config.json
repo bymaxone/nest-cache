@@ -12,7 +12,7 @@
   "checkers": ["typescript"],
   "tsconfigFile": "tsconfig.json",
   "typescriptChecker": {
-    "prioritizePerformanceOverAccuracy": true
+    "prioritizePerformanceOverAccuracy": false
   },
   "disableTypeChecks": "src/**/*.ts",
   "ignoreStatic": false,
