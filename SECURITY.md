@@ -51,7 +51,10 @@ prefer to remain anonymous.
 
 Code that runs in the same Node.js process as the library is trusted, as it is in Node itself.
 It can replace `Promise`, plant a `then` on a shared prototype, or edit this package's files, and
-no library running in that process can stop all of it. The guards against replaced Promise
+no library running in that process can stop all of it. Node's
+[security policy](https://github.com/nodejs/node/blob/main/SECURITY.md) supports that trust
+statement (see "Same-process self-harm"); the cases listed below are this library's own analysis,
+not something that policy names. The guards against replaced Promise
 built-ins (`assertPromiseIntrinsics`, `settleWithin`, `pinned`, and the socket check of the
 connectors) are best-effort hardening that catches accidents and common planting, not a security
 boundary. Known cases they do not cover: a `then` planted on `EventEmitter` or `Stream` during a
