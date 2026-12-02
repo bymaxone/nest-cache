@@ -503,8 +503,7 @@ describe('a real client that reconnects after a key was planted', () => {
     disconnect: (reconnect?: boolean) => void
     ping: () => Promise<string>
   }
-  const clientOf = (manager: ConnectionManager): DriverClient =>
-    manager.getClient() as unknown as DriverClient
+  const clientOf = (manager: ConnectionManager): DriverClient => manager.getClient()
 
   // Scenario: a normal reconnect, nothing planted.
   // Rule: the client becomes ready again and answers a PING.

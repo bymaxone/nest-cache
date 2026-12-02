@@ -32,7 +32,7 @@ jest.mock('./driver-option-names', () => ({
 }))
 
 jest.mock('ioredis', () => {
-  class Fake extends EventEmitter {
+  class Fake extends EventEmitter implements Captured {
     status = 'wait'
     options: Record<string, unknown>
     quit = jest.fn().mockResolvedValue('OK')
@@ -42,7 +42,7 @@ jest.mock('ioredis', () => {
     constructor(...args: unknown[]) {
       super()
       this.options = (args.length > 1 ? args[1] : args[0]) as Record<string, unknown>
-      created.push(this as unknown as Captured)
+      created.push(this)
     }
   }
   return require('../../test-helpers/ioredis-module').ioredisModule(Fake, Fake)
