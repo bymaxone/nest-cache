@@ -127,9 +127,9 @@ export const NativeSpeciesGetter: unknown = ((): unknown => {
 })()
 
 // The iterators are built outside the assertions: Stryker mutates nothing under an `as`.
-const arrayInstance = [][Symbol.iterator]()
+const arrayInstance = getOwnPropertyNames(createObject(null))[Symbol.iterator]()
 const setInstance = new Set()[Symbol.iterator]()
-const stringInstance = ''[Symbol.iterator]()
+const stringInstance = (0).toString()[Symbol.iterator]()
 const arrayIterator = getPrototypeOf(arrayInstance) as object
 const setIterator = getPrototypeOf(setInstance) as object
 const stringIterator = getPrototypeOf(stringInstance) as object
