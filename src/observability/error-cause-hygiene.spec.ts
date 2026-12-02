@@ -185,19 +185,19 @@ describe('a refused command', () => {
       names.includes(command) ? OOM : '+OK\r\n'
 
   it.each<[string, (module: TestingModule) => Promise<unknown>]>([
-    ['set', (m) => m.get(CacheService).set('p', 'id', MARKER)],
-    ['get', (m) => m.get(CacheService).get('p', MARKER)],
-    ['del', (m) => m.get(CacheService).del('p', MARKER)],
-    ['mset', (m) => m.get(CacheService).mset('p', [['id', MARKER]])],
-    ['keys', (m) => m.get(CacheService).keys('p', MARKER)],
+    ['set', (m): Promise<void> => m.get(CacheService).set('p', 'id', MARKER)],
+    ['get', (m): Promise<unknown> => m.get(CacheService).get('p', MARKER)],
+    ['del', (m): Promise<number> => m.get(CacheService).del('p', MARKER)],
+    ['mset', (m): Promise<void> => m.get(CacheService).mset('p', [['id', MARKER]])],
+    ['keys', (m): Promise<string[]> => m.get(CacheService).keys('p', MARKER)],
     [
       'scan',
-      async (m) => {
+      async (m): Promise<void> => {
         for await (const key of m.get(CacheService).scan('p', MARKER)) void key
       }
     ],
-    ['evalsha', (m) => m.get(CacheService).eval('touch', ['k'], [MARKER])],
-    ['publish', (m) => m.get(PubSubService).publish('c', MARKER)]
+    ['evalsha', (m): Promise<unknown> => m.get(CacheService).eval('touch', ['k'], [MARKER])],
+    ['publish', (m): Promise<number> => m.get(PubSubService).publish('c', MARKER)]
   ])('keeps the arguments out of a refused %s', async (command, act) => {
     const module = await boot(refusing(command), {})
 

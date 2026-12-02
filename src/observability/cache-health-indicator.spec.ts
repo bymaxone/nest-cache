@@ -32,7 +32,7 @@ describe('CacheHealthIndicator', () => {
   it('resolves the cache through its class token', async () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
-        { provide: CacheService, useValue: { isHealthy: async () => true } },
+        { provide: CacheService, useValue: { isHealthy: async (): Promise<boolean> => true } },
         CacheHealthIndicator
       ]
     }).compile()
