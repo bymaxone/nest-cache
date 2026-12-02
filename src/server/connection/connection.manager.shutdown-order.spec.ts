@@ -29,7 +29,7 @@ interface ScriptedClient extends EventEmitter {
 }
 
 jest.mock('ioredis', () => {
-  class FakeRedis extends EventEmitter {
+  class FakeRedis extends EventEmitter implements ScriptedClient {
     status = 'ready'
     quit = jest.fn().mockResolvedValue('OK')
     disconnect = jest.fn()
@@ -37,7 +37,7 @@ jest.mock('ioredis', () => {
     unsubscribe = jest.fn().mockResolvedValue(1)
     constructor() {
       super()
-      clients.push(this as unknown as ScriptedClient)
+      clients.push(this)
     }
   }
   return require('../../test-helpers/ioredis-module').ioredisModule(FakeRedis, FakeRedis)

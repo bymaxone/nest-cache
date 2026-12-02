@@ -33,7 +33,7 @@ var redisInstances: Captured[]
 var clusterInstances: Captured[]
 
 jest.mock('ioredis', () => {
-  class FakeRedis extends EventEmitter {
+  class FakeRedis extends EventEmitter implements Captured {
     status = 'wait'
     options: Record<string, unknown>
     quit = jest.fn().mockResolvedValue('OK')
@@ -43,10 +43,10 @@ jest.mock('ioredis', () => {
     constructor(options: Record<string, unknown>) {
       super()
       this.options = options
-      redisInstances.push(this as unknown as Captured)
+      redisInstances.push(this)
     }
   }
-  class FakeCluster extends EventEmitter {
+  class FakeCluster extends EventEmitter implements Captured {
     status = 'wait'
     options: Record<string, unknown>
     quit = jest.fn().mockResolvedValue('OK')
@@ -54,7 +54,7 @@ jest.mock('ioredis', () => {
     constructor(_nodes: unknown, options: Record<string, unknown>) {
       super()
       this.options = options
-      clusterInstances.push(this as unknown as Captured)
+      clusterInstances.push(this)
     }
   }
   return require('../../test-helpers/ioredis-module').ioredisModule(FakeRedis, FakeCluster)

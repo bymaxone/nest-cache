@@ -26,7 +26,7 @@ const failingReader = (error: Error): { reader: IRedisReader; commands: () => nu
     commands += 1
     throw error
   }
-  const reader = {
+  const reader: IRedisReader = {
     scan: fail,
     type: fail,
     ttl: fail,
@@ -44,7 +44,7 @@ const failingReader = (error: Error): { reader: IRedisReader; commands: () => nu
         exec: fail
       }
     }
-  } as unknown as IRedisReader
+  }
   return { reader, commands: () => commands }
 }
 

@@ -20,7 +20,7 @@ interface Captured extends EventEmitter {
 var redisInstances: Captured[]
 
 jest.mock('ioredis', () => {
-  class FakeRedis extends EventEmitter {
+  class FakeRedis extends EventEmitter implements Captured {
     status = 'wait'
     options: Record<string, unknown>
     quit = jest.fn().mockResolvedValue('OK')
@@ -30,7 +30,7 @@ jest.mock('ioredis', () => {
     constructor(options: Record<string, unknown>) {
       super()
       this.options = options
-      redisInstances.push(this as unknown as Captured)
+      redisInstances.push(this)
     }
   }
   class FakeCluster extends EventEmitter {
