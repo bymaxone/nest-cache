@@ -45,7 +45,7 @@ function withPlantedKey<T>(run: () => T): T {
 /** Runs `run` with `Object.keys` replaced, and puts it back. */
 function withReplacedBuiltin<T>(run: () => T): T {
   const original = Object.keys
-  ;(Object as unknown as Record<string, unknown>)['keys'] = () => []
+  ;(Object as unknown as Record<string, unknown>)['keys'] = (): never[] => []
   try {
     return run()
   } finally {
@@ -56,7 +56,7 @@ function withReplacedBuiltin<T>(run: () => T): T {
 /** Runs `run` with `String.prototype.includes` saying no to everything, and puts it back. */
 function withBlindIncludes<T>(run: () => T): T {
   const original = String.prototype.includes
-  ;(String.prototype as unknown as Record<string, unknown>)['includes'] = () => false
+  ;(String.prototype as unknown as Record<string, unknown>)['includes'] = (): boolean => false
   try {
     return run()
   } finally {
@@ -115,7 +115,7 @@ describe('forRoot, with util.types.isProxy replaced after the import', () => {
   // Rule: the guard refuses before an option is read.
   it('refuses with the reason of built-ins', () => {
     const original = types.isProxy
-    ;(types as unknown as Record<string, unknown>)['isProxy'] = () => true
+    ;(types as unknown as Record<string, unknown>)['isProxy'] = (): boolean => true
     try {
       const error = thrownBy(() => BymaxCacheModule.forRoot(OPTIONS))
 

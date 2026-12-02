@@ -215,7 +215,7 @@ describe('after a client has ended (real ioredis)', () => {
       host: '127.0.0.1',
       port: await closedPort(),
       lazyConnect: true,
-      retryStrategy: () => 50
+      retryStrategy: (): number => 50
     })
     client.connect().catch(() => undefined)
     await new Promise<void>((resolve) => setTimeout(resolve, 400))

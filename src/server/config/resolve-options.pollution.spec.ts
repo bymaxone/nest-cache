@@ -203,7 +203,10 @@ describe('a key the host did put', () => {
   it('is read from a proxy that answers for the key', () => {
     const proxy = new Proxy(
       {},
-      { get: (_t, name) => ({ connection: { host: 'h' }, namespace: 'fromProxy' })[String(name)] }
+      {
+        get: (_t, name): string | { host: string } | undefined =>
+          ({ connection: { host: 'h' }, namespace: 'fromProxy' })[String(name)]
+      }
     )
 
     expect(resolveOptions(proxy as unknown as BymaxCacheModuleOptions).namespace).toBe('fromProxy')

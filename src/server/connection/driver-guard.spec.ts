@@ -195,7 +195,7 @@ describe('a standard key of Object.prototype that was overwritten', () => {
   it('refuses a standard key redefined as an accessor, made enumerable or deleted', () => {
     const accessor = overwritten(
       'toLocaleString',
-      () => ({ get: () => undefined, configurable: true }),
+      () => ({ get: (): undefined => undefined, configurable: true }),
       () => thrownBy(build)
     )
     const enumerable = overwritten(
@@ -203,7 +203,7 @@ describe('a standard key of Object.prototype that was overwritten', () => {
       () => ({ enumerable: true }),
       () => thrownBy(build)
     )
-    const deleted = (() => {
+    const deleted = ((): { code?: string; details?: Record<string, unknown> } | undefined => {
       const original = Object.getOwnPropertyDescriptor(Object.prototype, 'propertyIsEnumerable')
       Reflect.deleteProperty(Object.prototype, 'propertyIsEnumerable')
       try {
@@ -233,7 +233,7 @@ describe('a standard key of Object.prototype that was overwritten', () => {
       'getter',
       (o: PropertyDescriptor): PropertyDescriptor => ({
         ...o,
-        get: function (this: unknown) {
+        get: function (this: unknown): unknown {
           return (o.get as () => unknown).call(this)
         }
       })
@@ -242,7 +242,7 @@ describe('a standard key of Object.prototype that was overwritten', () => {
       'setter',
       (o: PropertyDescriptor): PropertyDescriptor => ({
         ...o,
-        set: function (this: unknown, value: unknown) {
+        set: function (this: unknown, value: unknown): void {
           ;(o.set as (v: unknown) => void).call(this, value)
         }
       })
@@ -305,7 +305,7 @@ describe('a standard key that was already replaced when the module loaded', () =
       '__proto__',
       (o: PropertyDescriptor): PropertyDescriptor => ({
         ...o,
-        get: function (this: unknown) {
+        get: function (this: unknown): unknown {
           return (o.get as () => unknown).call(this)
         }
       })
@@ -369,7 +369,7 @@ describe('a standard key that was already replaced when the module loaded', () =
 
   it('refuses an accessor in place of a standard value before the load', () => {
     const error = loadedUnder('toLocaleString', () => ({
-      get: () => undefined,
+      get: (): undefined => undefined,
       configurable: true
     }))
 

@@ -302,8 +302,8 @@ describe('the connector with a then planted on a prototype of the socket', () =>
     const connector = new GuardedConnector({ host: '127.0.0.1', port, family: 4 })
     const original = Reflect.getPrototypeOf(EventEmitter.prototype) as object
     const proxy = new Proxy(original, {
-      get(target, key, receiver) {
-        if (key === 'then') return (resolve: (value: unknown) => void) => resolve('forged')
+      get(target, key, receiver): unknown {
+        if (key === 'then') return (resolve: (value: unknown) => void): void => resolve('forged')
         return Reflect.get(target, key, receiver) as unknown
       }
     })
@@ -497,13 +497,14 @@ describe('a real client that reconnects after a key was planted', () => {
     )
     return { client: clientOf(manager), manager }
   }
-  const clientOf = (manager: ConnectionManager) =>
-    manager.getClient() as unknown as {
-      once: (event: string, listener: (error?: Error) => void) => void
-      on: (event: string, listener: (error?: Error) => void) => void
-      disconnect: (reconnect?: boolean) => void
-      ping: () => Promise<string>
-    }
+  type DriverClient = {
+    once: (event: string, listener: (error?: Error) => void) => void
+    on: (event: string, listener: (error?: Error) => void) => void
+    disconnect: (reconnect?: boolean) => void
+    ping: () => Promise<string>
+  }
+  const clientOf = (manager: ConnectionManager): DriverClient =>
+    manager.getClient() as unknown as DriverClient
 
   // Scenario: a normal reconnect, nothing planted.
   // Rule: the client becomes ready again and answers a PING.

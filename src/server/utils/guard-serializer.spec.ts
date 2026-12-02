@@ -23,10 +23,10 @@ const thrownBy = (call: () => unknown): unknown => {
 
 /** A serializer that throws `error` from both methods. */
 const throwing = (error: unknown): ISerializer => ({
-  serialize: () => {
+  serialize: (): never => {
     throw error
   },
-  deserialize: () => {
+  deserialize: (): never => {
     throw error
   }
 })

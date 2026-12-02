@@ -12,7 +12,7 @@ import { CACHE_ERROR_CODES } from '../errors/cache-error-codes'
 import { CacheException } from '../errors/cache.exception'
 import { validateRead } from './validate-read'
 
-import type { StandardSchemaLike } from '../interfaces/read-options.interface'
+import type { StandardSchemaLike, StandardSchemaResult } from '../interfaces/read-options.interface'
 
 interface User {
   id: number
@@ -30,7 +30,7 @@ const isUser = (value: unknown): value is User =>
 const userSchema = (isAsync: boolean): StandardSchemaLike<User> => ({
   '~standard': {
     version: 1,
-    validate: (value) => {
+    validate: (value): StandardSchemaResult<User> | Promise<StandardSchemaResult<User>> => {
       const result = isUser(value)
         ? { value }
         : { issues: [{ message: `bad value ${JSON.stringify(value)}` }] }

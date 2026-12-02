@@ -66,7 +66,7 @@ async function recordingServer(
   return {
     port: typeof address === 'object' && address !== null ? address.port : 0,
     sent: () => received,
-    close: () => {
+    close: (): void => {
       sockets.forEach((socket) => socket.destroy())
       server.close()
     }

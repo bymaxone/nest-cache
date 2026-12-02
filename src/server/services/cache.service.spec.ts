@@ -680,10 +680,10 @@ describe('CacheService', () => {
   describe('a custom serializer that throws', () => {
     /** A serializer whose methods fail with an error quoting the value, as a codec's often do. */
     const failing = (original: Error): ISerializer => ({
-      serialize: () => {
+      serialize: (): never => {
         throw original
       },
-      deserialize: () => {
+      deserialize: (): never => {
         throw original
       }
     })

@@ -110,8 +110,11 @@ describe('PubSubService message validation', () => {
     const schema = {
       '~standard': {
         version: 1 as const,
-        validate: (value: unknown) =>
-          Promise.resolve(isPing(value) ? { value } : { issues: [{ message: 'x' }] })
+        validate: (
+          value: unknown
+        ): Promise<
+          { value: Ping; issues?: never } | { issues: { message: string }[]; value?: never }
+        > => Promise.resolve(isPing(value) ? { value } : { issues: [{ message: 'x' }] })
       }
     }
     await observed.subscribe<Ping>('async', (message) => void received.push(message), {

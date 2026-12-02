@@ -35,7 +35,7 @@ function holdingHandler(): {
     starts,
     running: () => running,
     release: (index) => releases.get(index)?.(),
-    handler: (message) => {
+    handler: (message): Promise<void> => {
       starts.push(message)
       running += 1
       return new Promise<void>((resolve) => {

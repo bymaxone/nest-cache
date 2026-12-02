@@ -49,7 +49,7 @@ async function stallingServer(stage: Stage): Promise<{ port: number; close: () =
   const address = server.address()
   return {
     port: typeof address === 'object' && address !== null ? address.port : 0,
-    close: () => {
+    close: (): void => {
       sockets.forEach((socket) => socket.destroy())
       server.close()
     }
@@ -73,7 +73,7 @@ async function managerAt(stage: Stage): Promise<{
       shutdownTimeoutMs: 100
     }),
     {
-      onEvent: (name, data) => {
+      onEvent: (name, data): void => {
         if (name === 'error') errors.push(data as Record<string, unknown>)
       }
     }
@@ -176,7 +176,11 @@ describe('an error the close did not raise', () => {
   it.each(['ready', 'reconnecting', 'connecting'])(
     'does not mark a client closed while %s',
     async (status) => {
-      const client = { status, quit: () => Promise.resolve('OK'), disconnect: () => undefined }
+      const client = {
+        status,
+        quit: (): Promise<string> => Promise.resolve('OK'),
+        disconnect: (): undefined => undefined
+      }
 
       await closeClient(client, 100, () => undefined)
 

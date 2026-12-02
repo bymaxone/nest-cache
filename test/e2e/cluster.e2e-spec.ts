@@ -18,7 +18,14 @@ import {
   CACHE_ERROR_CODES,
   PubSubService
 } from '@bymax-one/nest-cache'
-import { CacheAdminService, CacheStatusService, type CacheScope } from '@bymax-one/nest-cache/admin'
+import {
+  CacheAdminService,
+  CacheStatusService,
+  type CacheScope,
+  type KeyDetail,
+  type KeyspacePage,
+  type RevealResult
+} from '@bymax-one/nest-cache/admin'
 
 import { bootAdminApp } from './fixtures/test-admin-app.module'
 import { bootCacheApp } from './fixtures/test-cache-app.module'
@@ -253,9 +260,17 @@ describe('Redis Cluster topology E2E (real cluster)', () => {
   // fails closed with the same code; the calls that need no key scan still work.
   describe('the administration surface', () => {
     it.each([
-      ['listKeys', (admin: CacheAdminService) => admin.listKeys('cache')],
-      ['describeKey', (admin: CacheAdminService) => admin.describeKey('cache', 'e2e-cluster:x')],
-      ['revealValue', (admin: CacheAdminService) => admin.revealValue('cache', 'e2e-cluster:x')]
+      ['listKeys', (admin: CacheAdminService): Promise<KeyspacePage> => admin.listKeys('cache')],
+      [
+        'describeKey',
+        (admin: CacheAdminService): Promise<KeyDetail> =>
+          admin.describeKey('cache', 'e2e-cluster:x')
+      ],
+      [
+        'revealValue',
+        (admin: CacheAdminService): Promise<RevealResult> =>
+          admin.revealValue('cache', 'e2e-cluster:x')
+      ]
     ])('%s throws UNSUPPORTED_IN_CLUSTER', async (_name, call) => {
       const error = await rejection(async () => call(adminApp.get(CacheAdminService)))
 

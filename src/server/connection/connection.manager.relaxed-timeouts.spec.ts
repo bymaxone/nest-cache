@@ -36,7 +36,7 @@ async function migratingServer(): Promise<{ port: number; close: () => void }> {
   const address = server.address()
   return {
     port: typeof address === 'object' && address !== null ? address.port : 0,
-    close: () => {
+    close: (): void => {
       sockets.forEach((socket) => socket.destroy())
       server.close()
     }

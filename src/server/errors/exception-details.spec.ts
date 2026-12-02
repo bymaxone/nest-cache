@@ -111,7 +111,7 @@ const CASES: readonly {
   {
     name: 'a later call after that failed boot',
     code: CACHE_ERROR_CODES.CONNECTION_FAILED,
-    make: async () => {
+    make: async (): Promise<CacheException> => {
       const manager = new ConnectionManager(applyDefaults({ connection: { host: 'h' } }))
       const init = manager.onModuleInit()
       instances[0]?.emit('error', new Error(POISON))

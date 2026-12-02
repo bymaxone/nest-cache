@@ -226,8 +226,9 @@ export default [
   },
 
   // Test files and the fixtures under `__tests__` (excluded from coverage, mutation and the build)
-  // — Jest + Node globals. `no-explicit-any`, `explicit-module-boundary-types` and `no-console`
-  // are enforced here too; this block's `no-console` allows no method.
+  // — Jest + Node globals. `no-explicit-any`, `explicit-function-return-type`,
+  // `explicit-module-boundary-types` and `no-console` are enforced here too; this block's
+  // `no-console` allows no method.
   {
     files: ['**/*.spec.ts', '**/*.test.ts', '**/__tests__/**/*.ts', 'test/**/*.ts'],
     languageOptions: {
@@ -246,6 +247,7 @@ export default [
     },
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/explicit-function-return-type': 'error',
       '@typescript-eslint/explicit-module-boundary-types': 'error',
       '@typescript-eslint/no-unused-vars': [
         'error',

@@ -30,7 +30,18 @@ const deferred = (): Deferred => {
 }
 
 /** A subscriber whose subscription commands are jest mocks; `on`/`off` are inert. */
-const scriptedSubscriber = () => ({
+interface ScriptedSubscriber {
+  on: jest.Mock
+  off: jest.Mock
+  subscribe: jest.Mock<Promise<void>, [string]>
+  psubscribe: jest.Mock<Promise<void>, [string]>
+  unsubscribe: jest.Mock<Promise<void>, [string]>
+  punsubscribe: jest.Mock<Promise<void>, [string]>
+  quit: jest.Mock<Promise<string>>
+  disconnect: jest.Mock
+}
+
+const scriptedSubscriber = (): ScriptedSubscriber => ({
   on: jest.fn(),
   off: jest.fn(),
   subscribe: jest.fn<Promise<void>, [string]>(async () => undefined),

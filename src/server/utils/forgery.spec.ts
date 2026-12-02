@@ -214,7 +214,7 @@ describe('guardClient under a Proxy replaced after the import', () => {
     globalThis.Proxy = function ForgedProxy(target: object) {
       return target
     } as unknown as ProxyConstructor
-    const client = { ping: () => handledRejection(new Error('Command timed out')) }
+    const client = { ping: (): Promise<never> => handledRejection(new Error('Command timed out')) }
 
     const guarded = guardClient(client)
     globalThis.Proxy = RealProxy

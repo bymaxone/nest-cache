@@ -279,7 +279,7 @@ describe('assertNoThen', () => {
 
   // Scenario: a plain object with a `then` on the object and on a prototype, and one with none.
   it('counts every holder of a then on a plain chain and accepts a chain without one', () => {
-    const base = { then: () => undefined }
+    const base = { then: (): undefined => undefined }
     const value = Object.assign(Object.create(base) as object, { then: () => undefined })
 
     expect(thrownBy(() => assertNoThen(value))).toMatchObject({ details: { count: 2 } })

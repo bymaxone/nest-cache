@@ -118,16 +118,23 @@ describe('cache admin reveal of large values (real Redis)', () => {
   it.each([
     [
       'hash',
-      (client: ReturnType<CacheService['getClient']>, key: string) => client.hset(key, 'f', 'v')
+      (client: ReturnType<CacheService['getClient']>, key: string): Promise<number> =>
+        client.hset(key, 'f', 'v')
     ],
-    ['set', (client: ReturnType<CacheService['getClient']>, key: string) => client.sadd(key, 'm')],
+    [
+      'set',
+      (client: ReturnType<CacheService['getClient']>, key: string): Promise<number> =>
+        client.sadd(key, 'm')
+    ],
     [
       'list',
-      (client: ReturnType<CacheService['getClient']>, key: string) => client.rpush(key, 'i')
+      (client: ReturnType<CacheService['getClient']>, key: string): Promise<number> =>
+        client.rpush(key, 'i')
     ],
     [
       'zset',
-      (client: ReturnType<CacheService['getClient']>, key: string) => client.zadd(key, 1, 'z')
+      (client: ReturnType<CacheService['getClient']>, key: string): Promise<number> =>
+        client.zadd(key, 1, 'z')
     ]
   ])('reports a %s deleted between TYPE and the read as missing', async (type, seed) => {
     const client = cache.getClient()

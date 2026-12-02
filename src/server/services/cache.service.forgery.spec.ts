@@ -55,7 +55,7 @@ describe('CacheService public methods under hooked globals', () => {
   // Scenario: setTimeout and Date.now plant the forgery whenever the library calls them.
   // Rule: get and set answer with what Redis holds, never with what the planted `then` supplies.
   it('answers get and set with the real outcome when setTimeout and Date.now plant a then', async () => {
-    const hooked = (real: (...args: never[]) => unknown) =>
+    const hooked = (real: (...args: never[]) => unknown): never =>
       ((...args: never[]) => {
         plant()
         return real(...args)

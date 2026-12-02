@@ -169,9 +169,9 @@ describe('a key planted on Object.prototype, with a built-in the guard calls rep
   // Scenario: the built-in is replaced by a function that hides the planted key.
   // Rule: the guard counts the planted key all the same, with the reason of keys and a count of one.
   const hiding: Hiding[] = [
-    ['Object.getOwnPropertyNames', Object, 'getOwnPropertyNames', () => []],
-    ['Array.prototype.filter', Array.prototype, 'filter', () => []],
-    ['Set.prototype.has', Set.prototype, 'has', () => true],
+    ['Object.getOwnPropertyNames', Object, 'getOwnPropertyNames', (): never[] => []],
+    ['Array.prototype.filter', Array.prototype, 'filter', (): never[] => []],
+    ['Set.prototype.has', Set.prototype, 'has', (): boolean => true],
     ['Array.prototype[Symbol.iterator]', Array.prototype, ITERATOR, EMPTY_ITERATOR],
     ['Set.prototype[Symbol.iterator]', Set.prototype, ITERATOR, EMPTY_ITERATOR]
   ]
@@ -196,8 +196,18 @@ describe('a standard key that was overwritten, with a built-in the guard calls r
     ],
     ['Object.is', Object, 'is', () => () => true],
     ['Array.prototype.filter', Array.prototype, 'filter', () => () => []],
-    ['Array.prototype[Symbol.iterator]', Array.prototype, ITERATOR, () => EMPTY_ITERATOR],
-    ['Set.prototype[Symbol.iterator]', Set.prototype, ITERATOR, () => EMPTY_ITERATOR],
+    [
+      'Array.prototype[Symbol.iterator]',
+      Array.prototype,
+      ITERATOR,
+      (): (() => unknown) => EMPTY_ITERATOR
+    ],
+    [
+      'Set.prototype[Symbol.iterator]',
+      Set.prototype,
+      ITERATOR,
+      (): (() => unknown) => EMPTY_ITERATOR
+    ],
     ['Object.create', Object, 'create', () => () => new Proxy({}, { set: () => true })]
   ]
   it.each(hidingOverwrite)('counts it when %s hides it', (_label, owner, name, make) => {

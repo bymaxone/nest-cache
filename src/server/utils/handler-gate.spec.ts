@@ -13,7 +13,7 @@ function held(started: string[], name: string): { run: () => Promise<void>; rele
     release = resolve
   })
   return {
-    run: () => {
+    run: (): Promise<void> => {
       started.push(name)
       return done
     },

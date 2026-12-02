@@ -90,7 +90,10 @@ describe('readKey', () => {
   })
 
   it('reads a key of a proxy as the proxy answers it', () => {
-    const proxy = new Proxy({}, { get: (_t, name) => (name === 'a' ? 'fromTrap' : undefined) })
+    const proxy = new Proxy(
+      {},
+      { get: (_t, name): 'fromTrap' | undefined => (name === 'a' ? 'fromTrap' : undefined) }
+    )
 
     expect(readKey(proxy, 'a')).toBe('fromTrap')
   })

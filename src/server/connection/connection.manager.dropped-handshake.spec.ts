@@ -47,7 +47,7 @@ async function managerAfterDrop(enableOfflineQueue = false): Promise<{
       shutdownTimeoutMs: 100
     }),
     {
-      onEvent: (name, data) => {
+      onEvent: (name, data): void => {
         if (name === 'error') errors.push(data)
       }
     }
@@ -60,7 +60,7 @@ async function managerAfterDrop(enableOfflineQueue = false): Promise<{
     manager,
     errors,
     boot,
-    close: () => {
+    close: (): void => {
       sockets.forEach((socket) => socket.destroy())
       server.close()
     }
