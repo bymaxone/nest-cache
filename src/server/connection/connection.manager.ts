@@ -369,13 +369,12 @@ export class ConnectionManager implements OnModuleInit, OnApplicationShutdown {
         sealDelayQueue(new Cluster(nodes, withOwnKeys(driverOptions) as OwnedClusterOptions))
       )
     }
-    return new Redis(
-      withOwnKeys({
-        Connector: GuardedConnector,
-        ...this.#redisOptionsResolved,
-        ...overrides
-      } as OwnedRedisOptions)
-    )
+    const options: RedisOptions = {
+      Connector: GuardedConnector as RedisOptions['Connector'],
+      ...this.#redisOptionsResolved,
+      ...overrides
+    }
+    return new Redis(withOwnKeys(options) as OwnedRedisOptions)
   }
 
   /**
