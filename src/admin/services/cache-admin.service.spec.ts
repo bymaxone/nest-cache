@@ -19,7 +19,7 @@ describe('CacheAdminService.listScopes', () => {
   it('returns the declared scopes without touching the connection', () => {
     const service = new CacheAdminService(
       {
-        getClient: () => {
+        getClient: (): never => {
           throw new Error('the connection must not be reached')
         }
       },
@@ -427,7 +427,10 @@ describe('CacheAdminService.describeKey', () => {
 describe('CacheAdminService.revealValue', () => {
   // The whole point of the union: withheld is NOT missing and NOT empty.
   it('withholds the value on an unreadable scope, carrying the origin prose', async () => {
-    const reader = new FakeReader([], { type: 'hash', call: () => ['0', ['token', 'secret']] })
+    const reader = new FakeReader([], {
+      type: 'hash',
+      call: (): (string | string[])[] => ['0', ['token', 'secret']]
+    })
     const result = await build(reader).revealValue('auth', 'auth:sess:1')
     expect(result).toEqual({
       status: 'withheld',
@@ -440,7 +443,7 @@ describe('CacheAdminService.revealValue', () => {
   // Deny wins: a key is revealed only when EVERY scope whose pattern matches it is readable, so
   // naming the broader readable scope cannot reach into a withheld one nested inside it.
   it('withholds a key that a withheld scope also matches, whichever scope is named', async () => {
-    const reader = new FakeReader([], { type: 'string', call: () => 'secret' })
+    const reader = new FakeReader([], { type: 'string', call: (): string => 'secret' })
     const spy = jest.spyOn(reader, 'call')
     const service = build(reader, {
       scopes: [
@@ -467,7 +470,10 @@ describe('CacheAdminService.revealValue', () => {
   // The refusal must happen BEFORE any value is read, or the secret has already
   // been pulled into the process to be discarded.
   it('does not read the value at all when the scope withholds it', async () => {
-    const reader = new FakeReader([], { type: 'hash', call: () => ['0', ['token', 'secret']] })
+    const reader = new FakeReader([], {
+      type: 'hash',
+      call: (): (string | string[])[] => ['0', ['token', 'secret']]
+    })
     const spy = jest.spyOn(reader, 'call')
     await build(reader).revealValue('auth', 'auth:sess:1')
     expect(spy).not.toHaveBeenCalled()
@@ -476,7 +482,7 @@ describe('CacheAdminService.revealValue', () => {
   // A string value round-trips whole when it is under the cap; truncation must not
   // be the default behaviour.
   it('reveals a string value', async () => {
-    const reader = new FakeReader([], { type: 'string', call: () => 'hello' })
+    const reader = new FakeReader([], { type: 'string', call: (): string => 'hello' })
     expect(await build(reader).revealValue('cache', 'app:a')).toEqual({
       status: 'revealed',
       key: 'app:a',
@@ -488,7 +494,7 @@ describe('CacheAdminService.revealValue', () => {
   // A long value is truncated and SAYS so — a surface must not present a
   // truncated blob as the whole value.
   it('truncates a long string and reports it incomplete', async () => {
-    const reader = new FakeReader([], { type: 'string', call: () => 'abcdefghij' })
+    const reader = new FakeReader([], { type: 'string', call: (): string => 'abcdefghij' })
     const result = await build(reader, { revealStringLimit: 4 }).revealValue('cache', 'app:a')
     expect(result).toMatchObject({
       value: { kind: 'string', value: 'abcd', isComplete: false }
@@ -497,7 +503,7 @@ describe('CacheAdminService.revealValue', () => {
 
   // A ranged read of a string that is gone answers empty, and the type asked again says it is gone.
   it('reports a string that vanished between reads as missing', async () => {
-    const reader = new FakeReader([], { call: () => '' })
+    const reader = new FakeReader([], { call: (): string => '' })
     jest.spyOn(reader, 'type').mockResolvedValueOnce('string').mockResolvedValueOnce('none')
     expect(await build(reader).revealValue('cache', 'app:a')).toEqual({
       status: 'missing',
@@ -513,7 +519,10 @@ describe('CacheAdminService.revealValue', () => {
   // second name for one concept is exactly what this shape was corrected to stop.
   // Redis's own vocabulary is field/value (`HSET key field value`).
   it('reveals a hash as field/value entries and nothing else', async () => {
-    const reader = new FakeReader([], { type: 'hash', call: () => ['0', ['a', '1', 'b', '2']] })
+    const reader = new FakeReader([], {
+      type: 'hash',
+      call: (): (string | string[])[] => ['0', ['a', '1', 'b', '2']]
+    })
     const result = await build(reader).revealValue('cache', 'app:h')
     expect(result).toMatchObject({ value: { kind: 'hash', isComplete: true } })
     const value = result.status === 'revealed' ? result.value : null
@@ -528,7 +537,7 @@ describe('CacheAdminService.revealValue', () => {
   it('truncates a wide hash and reports it incomplete', async () => {
     const reader = new FakeReader([], {
       type: 'hash',
-      call: () => ['0', ['a', '1', 'b', '2', 'c', '3']]
+      call: (): (string | string[])[] => ['0', ['a', '1', 'b', '2', 'c', '3']]
     })
     expect(await build(reader, { revealLimit: 2 }).revealValue('cache', 'app:h')).toMatchObject({
       value: {
@@ -542,7 +551,7 @@ describe('CacheAdminService.revealValue', () => {
   })
 
   it.each([
-    ['set', { call: () => ['0', ['m1', 'm2']] }],
+    ['set', { call: (): (string | string[])[] => ['0', ['m1', 'm2']] }],
     ['list', { lrange: ['m1', 'm2'] }]
   ])('reveals a %s as members', async (type, replies) => {
     const reader = new FakeReader([], { type, ...replies })
@@ -555,7 +564,10 @@ describe('CacheAdminService.revealValue', () => {
   // Truncation applies to sets on the same terms, so no collection type can quietly
   // return a partial page that reads as complete.
   it('truncates a large set and reports it incomplete', async () => {
-    const reader = new FakeReader([], { type: 'set', call: () => ['0', ['m1', 'm2', 'm3']] })
+    const reader = new FakeReader([], {
+      type: 'set',
+      call: (): (string | string[])[] => ['0', ['m1', 'm2', 'm3']]
+    })
     expect(await build(reader, { revealLimit: 2 }).revealValue('cache', 'app:s')).toMatchObject({
       value: { members: ['m1', 'm2'], isComplete: false }
     })

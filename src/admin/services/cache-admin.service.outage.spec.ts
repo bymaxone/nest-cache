@@ -13,7 +13,7 @@ import { resolveAdminOptions } from '../config/resolved-admin-options'
 import { CacheAdminService } from './cache-admin.service'
 
 import type { CacheScope } from '../interfaces/cache-scope.interface'
-import type { IRedisReader } from '../interfaces/redis-reader.interface'
+import type { IRedisPipeline, IRedisReader } from '../interfaces/redis-reader.interface'
 
 const SCOPES: readonly CacheScope[] = [
   { id: 'cache', label: 'Cache', pattern: 'app:*', isReadable: true, origin: 'the namespace' }
@@ -38,9 +38,9 @@ const failingReader = (error: Error): { reader: IRedisReader; commands: () => nu
     pipeline: () => {
       commands += 1
       return {
-        type: () => reader.pipeline(),
-        ttl: () => reader.pipeline(),
-        memory: () => reader.pipeline(),
+        type: (): IRedisPipeline => reader.pipeline(),
+        ttl: (): IRedisPipeline => reader.pipeline(),
+        memory: (): IRedisPipeline => reader.pipeline(),
         exec: fail
       }
     }
