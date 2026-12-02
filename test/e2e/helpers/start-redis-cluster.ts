@@ -135,7 +135,7 @@ async function readClusterInfo(port: number): Promise<string | null> {
     port,
     lazyConnect: true,
     maxRetriesPerRequest: 1,
-    retryStrategy: () => null,
+    retryStrategy: (): null => null,
     // The probe owns its failure handling; ioredis must not log or retry on its own.
     enableOfflineQueue: false
   })
