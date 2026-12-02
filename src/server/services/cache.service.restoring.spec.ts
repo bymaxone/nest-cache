@@ -60,16 +60,16 @@ describe('self-restoring plant by a host call', () => {
   // Scenario: the client command plants the accessors, then returns a promise that rejects.
   // Rule: the method never resolves with what the planted `then` answers.
   it.each([
-    ['get', 'get', 'FORGED', (c: CacheService) => c.get('p', 'i')],
-    ['setNx', 'set', 'OK', (c: CacheService) => c.setNx('p', 'i', 1)],
-    ['del', 'del', 7, (c: CacheService) => c.del('p', 'i')],
-    ['exists', 'exists', 1, (c: CacheService) => c.exists('p', 'i')],
-    ['incr', 'incr', 99, (c: CacheService) => c.incr('p', 'i')],
-    ['ping', 'ping', 'PONG', (c: CacheService) => c.ping()],
-    ['hget', 'hget', 'FORGED', (c: CacheService) => c.hget('p', 'i', 'f')],
-    ['hset', 'hset', 5, (c: CacheService) => c.hset('p', 'i', 'f', 1)],
-    ['sadd', 'sadd', 5, (c: CacheService) => c.sadd('p', 'i', 'm')],
-    ['sismember', 'sismember', 1, (c: CacheService) => c.sismember('p', 'i', 'm')]
+    ['get', 'get', 'FORGED', (c: CacheService): Promise<unknown> => c.get('p', 'i')],
+    ['setNx', 'set', 'OK', (c: CacheService): Promise<boolean> => c.setNx('p', 'i', 1)],
+    ['del', 'del', 7, (c: CacheService): Promise<number> => c.del('p', 'i')],
+    ['exists', 'exists', 1, (c: CacheService): Promise<boolean> => c.exists('p', 'i')],
+    ['incr', 'incr', 99, (c: CacheService): Promise<number> => c.incr('p', 'i')],
+    ['ping', 'ping', 'PONG', (c: CacheService): Promise<string> => c.ping()],
+    ['hget', 'hget', 'FORGED', (c: CacheService): Promise<unknown> => c.hget('p', 'i', 'f')],
+    ['hset', 'hset', 5, (c: CacheService): Promise<number> => c.hset('p', 'i', 'f', 1)],
+    ['sadd', 'sadd', 5, (c: CacheService): Promise<number> => c.sadd('p', 'i', 'm')],
+    ['sismember', 'sismember', 1, (c: CacheService): Promise<boolean> => c.sismember('p', 'i', 'm')]
   ])('does not let %s resolve with a forged answer', async (_name, command, forged, call) => {
     jest.spyOn(connection.getClient(), command as 'get').mockImplementation((() => {
       plantSelfRestoring(forged)
@@ -86,9 +86,9 @@ describe('self-restoring plant by a host call', () => {
   // Scenario: the client command returns a native promise that carries its own `constructor` and `then`.
   // Rule: the own `then` is never called, so the method does not resolve with what it answers.
   it.each([
-    ['get', 'get', 'FORGED', (c: CacheService) => c.get('p', 'i')],
-    ['setNx', 'set', 'OK', (c: CacheService) => c.setNx('p', 'i', 1)],
-    ['ping', 'ping', 'PONG', (c: CacheService) => c.ping()]
+    ['get', 'get', 'FORGED', (c: CacheService): Promise<unknown> => c.get('p', 'i')],
+    ['setNx', 'set', 'OK', (c: CacheService): Promise<boolean> => c.setNx('p', 'i', 1)],
+    ['ping', 'ping', 'PONG', (c: CacheService): Promise<string> => c.ping()]
   ])(
     'does not let %s call an own then on the host promise',
     async (_name, command, forged, call) => {

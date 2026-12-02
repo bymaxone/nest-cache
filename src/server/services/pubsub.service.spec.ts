@@ -471,7 +471,7 @@ describe('PubSubService', () => {
   it('closes the subscriber even when onEvent throws during the forced teardown', async () => {
     const fake = stubSubscriber(jest.fn().mockRejectedValue(new Error('quit refused')))
     const observed = new PubSubService(options, connection, keyBuilder, undefined, {
-      onEvent: () => {
+      onEvent: (): never => {
         throw new Error('sink down')
       }
     })

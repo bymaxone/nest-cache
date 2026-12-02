@@ -40,9 +40,9 @@ describe('CacheService ttlSeconds', () => {
   // The write methods refuse a TTL Redis would reject, before anything is sent: no
   // raw reply error, and nothing written. Each case is one write family member.
   describe.each([
-    ['set', (ttl: number) => cache.set('x', 'w', 'v', ttl)],
-    ['setRaw', (ttl: number) => cache.setRaw('x', 'w', 'v', ttl)],
-    ['setNx', (ttl: number) => cache.setNx('x', 'w', 'v', ttl)]
+    ['set', (ttl: number): Promise<void> => cache.set('x', 'w', 'v', ttl)],
+    ['setRaw', (ttl: number): Promise<void> => cache.setRaw('x', 'w', 'v', ttl)],
+    ['setNx', (ttl: number): Promise<boolean> => cache.setNx('x', 'w', 'v', ttl)]
   ])('%s with an invalid TTL', (_name, write) => {
     it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
       'refuses %s with INVALID_TTL and writes nothing',

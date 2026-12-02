@@ -46,36 +46,36 @@ describe('CacheService operation outcomes', () => {
   const ON_EMPTY_STORE: ReadonlyArray<
     readonly [CacheOperationName, (c: CacheService) => Promise<unknown>, 'ok' | 'miss']
   > = [
-    ['get', (c) => c.get('u', '1'), 'miss'],
-    ['getRaw', (c) => c.getRaw('u', '1'), 'miss'],
-    ['set', (c) => c.set('u', '1', 1), 'ok'],
-    ['setRaw', (c) => c.setRaw('u', '1', 'v'), 'ok'],
-    ['setNx', (c) => c.setNx('u', '1', 1), 'ok'],
-    ['del', (c) => c.del('u', '1'), 'ok'],
-    ['delMany', (c) => c.delMany('u', ['1', '2']), 'ok'],
-    ['exists', (c) => c.exists('u', '1'), 'miss'],
-    ['incr', (c) => c.incr('u', '1'), 'ok'],
-    ['decr', (c) => c.decr('u', '1'), 'ok'],
-    ['expire', (c) => c.expire('u', '1', 60), 'ok'],
-    ['ttl', (c) => c.ttl('u', '1'), 'ok'],
-    ['persist', (c) => c.persist('u', '1'), 'ok'],
-    ['mget', (c) => c.mget('u', ['1', '2']), 'miss'],
-    ['mset', (c) => c.mset('u', [['1', 1]]), 'ok'],
-    ['hget', (c) => c.hget('u', '1', 'f'), 'miss'],
-    ['hset', (c) => c.hset('u', '1', 'f', 1), 'ok'],
-    ['hgetall', (c) => c.hgetall('u', '1'), 'miss'],
-    ['hdel', (c) => c.hdel('u', '1', 'f'), 'ok'],
-    ['sadd', (c) => c.sadd('u', '1', 'm'), 'ok'],
-    ['srem', (c) => c.srem('u', '1', 'm'), 'ok'],
-    ['smembers', (c) => c.smembers('u', '1'), 'miss'],
-    ['sismember', (c) => c.sismember('u', '1', 'm'), 'miss'],
-    ['scard', (c) => c.scard('u', '1'), 'ok'],
-    ['keys', (c) => c.keys('u', '*'), 'ok'],
-    ['flushNamespace', (c) => c.flushNamespace(), 'ok'],
-    ['eval', (c) => c.eval('s', ['k'], []), 'ok'],
-    ['isHealthy', (c) => c.isHealthy(), 'ok'],
-    ['ping', (c) => c.ping(), 'ok'],
-    ['info', (c) => c.info(), 'ok']
+    ['get', (c): Promise<unknown> => c.get('u', '1'), 'miss'],
+    ['getRaw', (c): Promise<string | null> => c.getRaw('u', '1'), 'miss'],
+    ['set', (c): Promise<void> => c.set('u', '1', 1), 'ok'],
+    ['setRaw', (c): Promise<void> => c.setRaw('u', '1', 'v'), 'ok'],
+    ['setNx', (c): Promise<boolean> => c.setNx('u', '1', 1), 'ok'],
+    ['del', (c): Promise<number> => c.del('u', '1'), 'ok'],
+    ['delMany', (c): Promise<number> => c.delMany('u', ['1', '2']), 'ok'],
+    ['exists', (c): Promise<boolean> => c.exists('u', '1'), 'miss'],
+    ['incr', (c): Promise<number> => c.incr('u', '1'), 'ok'],
+    ['decr', (c): Promise<number> => c.decr('u', '1'), 'ok'],
+    ['expire', (c): Promise<boolean> => c.expire('u', '1', 60), 'ok'],
+    ['ttl', (c): Promise<number> => c.ttl('u', '1'), 'ok'],
+    ['persist', (c): Promise<boolean> => c.persist('u', '1'), 'ok'],
+    ['mget', (c): Promise<unknown[]> => c.mget('u', ['1', '2']), 'miss'],
+    ['mset', (c): Promise<void> => c.mset('u', [['1', 1]]), 'ok'],
+    ['hget', (c): Promise<unknown> => c.hget('u', '1', 'f'), 'miss'],
+    ['hset', (c): Promise<number> => c.hset('u', '1', 'f', 1), 'ok'],
+    ['hgetall', (c): Promise<Record<string, unknown>> => c.hgetall('u', '1'), 'miss'],
+    ['hdel', (c): Promise<number> => c.hdel('u', '1', 'f'), 'ok'],
+    ['sadd', (c): Promise<number> => c.sadd('u', '1', 'm'), 'ok'],
+    ['srem', (c): Promise<number> => c.srem('u', '1', 'm'), 'ok'],
+    ['smembers', (c): Promise<string[]> => c.smembers('u', '1'), 'miss'],
+    ['sismember', (c): Promise<boolean> => c.sismember('u', '1', 'm'), 'miss'],
+    ['scard', (c): Promise<number> => c.scard('u', '1'), 'ok'],
+    ['keys', (c): Promise<string[]> => c.keys('u', '*'), 'ok'],
+    ['flushNamespace', (c): Promise<number> => c.flushNamespace(), 'ok'],
+    ['eval', (c): Promise<unknown> => c.eval('s', ['k'], []), 'ok'],
+    ['isHealthy', (c): Promise<boolean> => c.isHealthy(), 'ok'],
+    ['ping', (c): Promise<string> => c.ping(), 'ok'],
+    ['info', (c): Promise<string> => c.info(), 'ok']
   ]
 
   // Scenario: each command runs once against an empty store.
@@ -142,12 +142,12 @@ describe('CacheService operation outcomes', () => {
   // Scenario: a call whose input is empty sends no command.
   // Rule: nothing is reported, so a no-op does not count as a hit, a miss or an ok.
   it.each([
-    ['delMany', (c: CacheService) => c.delMany('u', [])],
-    ['mget', (c: CacheService) => c.mget('u', [])],
-    ['mset', (c: CacheService) => c.mset('u', [])],
-    ['hdel', (c: CacheService) => c.hdel('u', '1')],
-    ['sadd', (c: CacheService) => c.sadd('u', '1')],
-    ['srem', (c: CacheService) => c.srem('u', '1')]
+    ['delMany', (c: CacheService): Promise<number> => c.delMany('u', [])],
+    ['mget', (c: CacheService): Promise<unknown[]> => c.mget('u', [])],
+    ['mset', (c: CacheService): Promise<void> => c.mset('u', [])],
+    ['hdel', (c: CacheService): Promise<number> => c.hdel('u', '1')],
+    ['sadd', (c: CacheService): Promise<number> => c.sadd('u', '1')],
+    ['srem', (c: CacheService): Promise<number> => c.srem('u', '1')]
   ] as const)('%s with nothing to send reports nothing', async (_name, call) => {
     await call(cache)
 
@@ -192,7 +192,7 @@ describe('CacheService operation outcomes', () => {
       const rejecting = new Proxy(
         {},
         {
-          get: (_target, name) =>
+          get: (_target, name): (() => Promise<never>) | undefined =>
             name === 'scanStream' ? undefined : async (): Promise<never> => Promise.reject(failure)
         }
       )

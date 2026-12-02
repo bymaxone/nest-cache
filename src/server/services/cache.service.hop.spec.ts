@@ -61,7 +61,7 @@ describe('public methods and the hops they return through', () => {
   it.each([false, true])(
     'reports isHealthy false when PING rejects and a then answers true (observed %s)',
     async (observed) => {
-      await build(observed ? { onOperation: () => undefined } : undefined)
+      await build(observed ? { onOperation: (): undefined => undefined } : undefined)
       jest.spyOn(connection.getClient(), 'ping').mockImplementation(() => failsLater())
       Promise.prototype.then = answering(true)
 
@@ -76,7 +76,7 @@ describe('public methods and the hops they return through', () => {
   it.each([false, true])(
     'reports setNx false when the NX is refused and a then answers true (observed %s)',
     async (observed) => {
-      await build(observed ? { onOperation: () => undefined } : undefined)
+      await build(observed ? { onOperation: (): undefined => undefined } : undefined)
       jest
         .spyOn(connection.getClient(), 'set')
         .mockImplementation(
@@ -112,7 +112,7 @@ describe('public methods and the hops they return through', () => {
           configurable: true,
           get() {
             Reflect.deleteProperty(Object.prototype, 'then')
-            return (resolve: (value: unknown) => void) => resolve({ role: 'admin' })
+            return (resolve: (value: unknown) => void): void => resolve({ role: 'admin' })
           }
         })
       }
@@ -153,7 +153,7 @@ describe('public methods and the hops they return through', () => {
         }) as never)
         const returned = cache.get('u', '1')
         // A native await of the pinned promise reads no species, so the row itself does not trip the trap.
-        void (async () => {
+        void (async (): Promise<void> => {
           let failure: unknown
           try {
             await returned
