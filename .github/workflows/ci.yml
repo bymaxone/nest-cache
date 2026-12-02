@@ -213,9 +213,9 @@ jobs:
   # `cancelled` is named explicitly for the same reason; a cancelled job is not
   # a passing one, and a queue timeout produces exactly that.
   #
-  # A skipped dependency is accepted on purpose: jobs here are conditional on the
-  # event, and failing on skip would break every push that legitimately runs a
-  # subset.
+  # A skip is accepted only where the job's own condition allows it: `ci`, `verify` and `e2e`
+  # must succeed on every event, `security` only for a pull request of a public repository
+  # (skipped otherwise), `full-mutation` when a full run is due, and `secret-scan` always.
   #
   # `full-mutation` is held to what `ci` asked for: `success` when a full run is due and
   # `skipped` otherwise.
@@ -249,6 +249,17 @@ jobs:
 
       - name: Fail unless a due full mutation run was dispatched
         if: needs.full-mutation.result != (needs.ci.outputs.mutation-full-needed == 'true' && 'success' || 'skipped')
+        run: exit 1
+
+      # `ci`, `verify` and `e2e` carry no `if`, so on every event they must succeed: a skip there
+      # means a dependency did not finish, and it must not read as a pass.
+      - name: Fail unless ci, verify and e2e succeeded
+        if: needs.ci.result != 'success' || needs.verify.result != 'success' || needs.e2e.result != 'success'
+        run: exit 1
+
+      # `security` runs only for a pull request of a public repository, and is skipped otherwise.
+      - name: Fail unless security ran when due and was skipped otherwise
+        if: needs.security.result != (github.event_name == 'pull_request' && github.event.repository.visibility == 'public' && 'success' || 'skipped')
         run: exit 1
 
       - name: Fail unless the secret scan succeeded

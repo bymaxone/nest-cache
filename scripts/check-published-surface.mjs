@@ -712,13 +712,21 @@ function checkSnippets() {
     const name = m[1].replaceAll('$', '\\$')
     return new RegExp(`\\b(class|interface|type)\\s+${name}(?![\\w$])`).test(own)
   }
-  /** An import of some OTHER package the fixture does not install — a documented
-   * optional integration. Reported as uncovered, not as a failure. A relative
-   * import is never excused: the README has no files for it to resolve to, so it is
-   * a path the reader cannot follow. */
+  /** The packages the README documents as optional integrations and the fixture does not
+   * install. An import of any other missing package is a failure: a typo or a dropped
+   * dependency in an example must not read as "an integration we did not install". */
+  const OPTIONAL_INTEGRATIONS = new Set([
+    '@nestjs/config',
+    '@msgpack/msgpack',
+    '@bymax-one/nest-logger',
+    '@nestjs/terminus'
+  ])
+  /** An import of one of {@link OPTIONAL_INTEGRATIONS}. Reported as uncovered, not as a
+   * failure. A relative import is never excused: the README has no files for it to
+   * resolve to, so it is a path the reader cannot follow. */
   const isForeignModule = (line) => {
     const module = /error TS2307: Cannot find module '([^']+)'/.exec(line)?.[1]
-    return module !== undefined && !module.startsWith('.') && !module.startsWith(PKG.name)
+    return module !== undefined && OPTIONAL_INTEGRATIONS.has(module)
   }
 
   try {
