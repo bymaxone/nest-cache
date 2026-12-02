@@ -115,7 +115,7 @@ describe('encodeHeaders', () => {
     ['a value that is not a string', { 'x-a': 1 }],
     ['a list as a value', { 'set-cookie': ['a', 'b'] }],
     ['a Date', new Date(0)],
-    ['a map that serialises to another shape', { toJSON: () => ({ 'x-a': 1 }) }],
+    ['a map that serialises to another shape', { toJSON: (): { 'x-a': number } => ({ 'x-a': 1 }) }],
     ['a map that cannot be serialised', { 'x-a': 1n }]
   ])('refuses %s as INVALID_OPTIONS', (_name, headers) => {
     // Arrange / Act

@@ -287,9 +287,12 @@ describe('RedisIdempotencyStore', () => {
     }
 
     const calls: ReadonlyArray<[string, (store: RedisIdempotencyStore) => Promise<unknown>]> = [
-      ['begin', (store) => store.begin('k', 'fp', 30)],
-      ['complete', (store) => store.complete('k', 'tok', { status: 200, headers: {} }, 60)],
-      ['release', (store) => store.release('k', 'tok')]
+      ['begin', (store): Promise<unknown> => store.begin('k', 'fp', 30)],
+      [
+        'complete',
+        (store): Promise<unknown> => store.complete('k', 'tok', { status: 200, headers: {} }, 60)
+      ],
+      ['release', (store): Promise<unknown> => store.release('k', 'tok')]
     ]
 
     it.each(calls)('%s keeps the code and details and reduces the cause', async (_name, call) => {
