@@ -12,8 +12,11 @@ allowBuilds:
   # because pnpm 11 exits on an unlisted build script rather than warning, not
   # because allowing this one would have cost anything.
   '@parcel/watcher': false
-  esbuild: true
-  unrs-resolver: true
+  # Denied on purpose, and measured: with both of these set to `false` a frozen install
+  # exits 0, and typecheck, lint, build, size, the exports check and the unit suite pass.
+  # The per-platform binary arrives as an optional dependency; the script only prepares it.
+  esbuild: false
+  unrs-resolver: false
   # Denied on purpose: optional native builds reached transitively that
   # nothing here executes. Recording them as `false` states the decision,
   # where leaving them out would only state that nobody looked.
