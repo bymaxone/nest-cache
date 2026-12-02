@@ -8,7 +8,7 @@
  * of "3. Inject `CacheService`", and the outcome the README states: the key is
  * `app:user-profile:<userId>` and the value is written with a 3600-second TTL.
  */
-import { Inject, Injectable, Module } from '@nestjs/common'
+import { Inject, Injectable, Module, type Type } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 
 import { BymaxCacheModule, CacheService } from '@bymax-one/nest-cache'
@@ -59,7 +59,7 @@ Reflect.defineMetadata('design:paramtypes', [CacheService], ProfileService)
 // README Scenario 1 — Standalone, unchanged apart from the `providers` this test needs. It is built
 // inside the test: `forRoot` runs the library, and a throw while jest collects the suite would hide
 // the test.
-const scenarioOneModule = () => {
+const scenarioOneModule = (): Type<unknown> => {
   @Module({
     imports: [
       BymaxCacheModule.forRoot({
