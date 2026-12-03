@@ -11,7 +11,7 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 ### Changed
 
-- Internal only: the type assertions that hid expressions from the mutation gate are gone from `intrinsics.ts` and from the standalone client's options in `connection.manager.ts`, so those expressions are now mutated and judged. No behavior and no declaration changes: the emitted `.d.ts` and `.d.cts` are identical to 1.3.0.
+- Internal only: the type assertions no longer wrap the expressions they hid from the mutation gate in `intrinsics.ts` and in the standalone client's options in `connection.manager.ts`, so those expressions are now mutated and judged. No behavior and no declaration changes: the emitted `.d.ts` and `.d.cts` are identical to 1.3.0.
 
 ### Fixed
 
