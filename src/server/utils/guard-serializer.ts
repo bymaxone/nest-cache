@@ -6,7 +6,7 @@
  * the error envelope keys on its code. This wraps every throw that is not already one, with fixed
  * details (never a byte of the value, since a codec's message often quotes its input) and the original
  * error kept as `cause`. A `serialize` that returns anything but a string is refused the same way, since
- * the client would otherwise write it as an empty or binary value that no `deserialize` can read back.
+ * the client would otherwise write `undefined` and `null` as an empty value that no `deserialize` can read back.
  */
 import { CACHE_ERROR_CODES } from '../errors/cache-error-codes'
 import { CacheException } from '../errors/cache.exception'
