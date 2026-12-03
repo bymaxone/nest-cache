@@ -677,8 +677,9 @@ function checkSnippets() {
   // The names a snippet uses without introducing them are declared, typed, in
   // `readme-prelude.d.ts`, so a call made through one of them is checked and an
   // undeclared name is an error. Held against a snippet are neither the parse error a
-  // `...` elision leaves in an argument, element or property position nor a peer package
-  // the fixture does not install; those are counted and reported, never dropped silently.
+  // `...` elision leaves in an argument, element or property position nor a class the
+  // snippet abbreviates; those are counted and reported, never dropped silently. A module the
+  // fixture cannot resolve is not among them: it fails the gate.
   const PARSE_ELISION = new Set(['TS1108', 'TS1109'])
   /** The snippet file a diagnostic line points at, with its path split on either
    * separator because paths may carry backslashes on Windows. */
