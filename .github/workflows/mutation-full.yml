@@ -35,10 +35,14 @@ jobs:
     with:
       # The ceiling is per shard job. A run the ceiling cancels leaves no score and no baseline for the
       # week, and an over-wide ceiling costs only the minutes it uses. Module-level tables and the baseline
-      # of built-ins are static mutants, and each one reruns the whole suite (about 16 s with overhead): the
-      # four files that hold them have 324 static mutants of 417. A shard takes 44 to 89 minutes, measured
-      # over two cold runs of three shards, so the ceiling of 150 is about 1.7 times the slowest one.
-      timeout-minutes: 150
+      # of built-ins are static mutants, and each one reruns the whole suite: the planner prints the static
+      # count of each shard and the share of its time they take, and the ceiling must stay at least 1.7 times
+      # the slowest shard projected as static count x 16 s / that share. The cold run of 2026-12-03 measured
+      # shard 1 (one file, default-options.ts, which no shard count splits): 457 static mutants, 67 min;
+      # shard 2 (46 files): 558 static mutants, 91% of the time, 125 min, projected 163 min; shard 3 (47
+      # files): 391 static mutants, 70% of the time, projected 149 min, cancelled at 150 min with no report.
+      # 280 is 1.7 times 163 and stays under the 360 minutes GitHub-hosted jobs are allowed.
+      timeout-minutes: 280
       # A unit test the cold run did not run fails the job: it would never be held to killing a
       # mutant, and the score cannot notice. The tooling specs that reach no source are listed in
       # scripts/mutation-inventory.exempt.json.
