@@ -7,6 +7,19 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-02
+
+### Changed
+
+- Internal only: the type assertions that hid expressions from the mutation gate are gone from `intrinsics.ts` and from the standalone client's options in `connection.manager.ts`, so those expressions are now mutated and judged. No behavior and no declaration changes: the emitted `.d.ts` and `.d.cts` are identical to 1.3.0.
+
+### Fixed
+
+- The README's `@bymax-one/nest-logger` example imported `BymaxOneLogger` and `LoggerModule`, which that package does not export. It now uses `PinoLoggerService` and `BymaxLoggerModule`, as `@bymax-one/nest-logger` 1.5.1 exports them.
+- The README's `@nestjs/terminus` health check returned an arm that is not a `HealthIndicatorFunction`; it is now an `async` function typed `Promise<HealthIndicatorResult>` that throws when the cache is not healthy.
+
+**Apply to a consumer:** nothing to change in code. A host that copied the logger or terminus example from the 1.3.0 README should copy it again.
+
 ## [1.3.0] - 2026-12-01
 
 ### Added
@@ -1310,7 +1323,8 @@ type or export moved.
 - Published with npm OIDC provenance — no long-lived tokens
 - Zero direct runtime dependencies (`dependencies: {}`) — `ioredis` and NestJS via peer deps
 
-[Unreleased]: https://github.com/bymaxone/nest-cache/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-cache/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/bymaxone/nest-cache/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/bymaxone/nest-cache/compare/v1.2.43...v1.3.0
 [1.2.43]: https://github.com/bymaxone/nest-cache/compare/v1.2.42...v1.2.43
 [1.2.42]: https://github.com/bymaxone/nest-cache/compare/v1.2.41...v1.2.42
