@@ -240,7 +240,10 @@ import { CacheService } from '@bymax-one/nest-cache'
 
 @Injectable()
 export class ProfileService {
-  constructor(private readonly cache: CacheService) {}
+  constructor(
+    private readonly cache: CacheService,
+    private readonly repo: ProfileRepository
+  ) {}
 
   async getProfile(userId: string): Promise<Profile | null> {
     const cached = await this.cache.get<Profile>('user-profile', userId)

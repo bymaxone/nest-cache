@@ -17,6 +17,7 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 - The README's `@bymax-one/nest-logger` example imported `BymaxOneLogger` and `LoggerModule`, which that package does not export. It now uses `PinoLoggerService` and `BymaxLoggerModule`, as `@bymax-one/nest-logger` 1.5.1 exports them.
 - The README's `@nestjs/terminus` health check returned an arm that is not a `HealthIndicatorFunction`; it is now an `async` function typed `Promise<HealthIndicatorResult>` that throws when the cache is not healthy.
+- The README's `ProfileService` example used `this.repo` without declaring it; the constructor now injects it, so the example compiles as written.
 
 **Apply to a consumer:** nothing to change in code. A host that copied the logger or terminus example from the 1.3.0 README should copy it again.
 

@@ -44,6 +44,10 @@ declare global {
   interface Profile {
     id: string
   }
+  /** The application's own data access that the cache-aside example reads through. */
+  interface ProfileRepository {
+    findProfile(userId: string): Promise<Profile>
+  }
   const expected: string
   const next: string
 
