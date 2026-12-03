@@ -478,7 +478,7 @@ BymaxCacheModule.forRoot({
 })
 ```
 
-Whatever a custom serializer throws reaches the caller as a `CacheException` (`SERIALIZATION_FAILED` or `DESERIALIZATION_FAILED`) whose `details` hold a fixed text and never the value, with the original error on `cause`. An error that is already a `CacheException` passes through unchanged.
+Whatever a custom serializer throws reaches the caller as a `CacheException` (`SERIALIZATION_FAILED` or `DESERIALIZATION_FAILED`) whose `details` hold a fixed text and never the value, with the original error on `cause`. An error that is already a `CacheException` passes through unchanged. A `serialize` that returns anything but a string (`undefined`, `null`, a `Buffer`, a number) is refused as `SERIALIZATION_FAILED` before any command is sent, with the same fixed text as a throw and no `cause`: the driver would otherwise write it as an empty value or as bytes that no `deserialize` can read back.
 
 ---
 
@@ -998,7 +998,7 @@ The same collision exists below the namespace: under `keyEscaping: 'legacy'` (th
 
 ### Deserialization fails closed
 
-`JsonSerializer.deserialize` throws `CacheException(DESERIALIZATION_FAILED)` on any payload that is not valid JSON; it never returns `undefined` or a partial object. It does not check valid JSON against `T`, so validate the shape of untrusted data in your application. The same contract is required of any custom `ISerializer`. Serialization is symmetric: a top-level `undefined`, function or `symbol` is rejected up front, because `JSON.stringify` returns `undefined` for those without throwing.
+`JsonSerializer.deserialize` throws `CacheException(DESERIALIZATION_FAILED)` on any payload that is not valid JSON; it never returns `undefined` or a partial object. It does not check valid JSON against `T`, so validate the shape of untrusted data in your application. The same contract is required of any custom `ISerializer`. Serialization is symmetric: a top-level `undefined`, function or `symbol` is rejected up front, because `JSON.stringify` returns `undefined` for those without throwing; so is a value whose `toJSON` returns `undefined`, and a custom serializer's `serialize` that returns anything but a string, on every write (`set`, `setNx`, `mset`, `hset`, `publish`).
 
 ### Secrets stay out of error payloads
 

@@ -62,6 +62,40 @@ describe('guardSerializer', () => {
     expect(JSON.stringify((caught as CacheException).getResponse())).not.toContain('secret')
   })
 
+  // A result that is not a string is a refusal of its own: nothing was thrown, so there is no cause,
+  // and the details are the fixed text alone (nothing of the value, of which there is none to quote).
+  it.each([undefined, null, Buffer.from('x'), 42, {}, ['x'], true])(
+    'refuses a serialize result that is not a string (%p)',
+    (result) => {
+      const inner: ISerializer = {
+        serialize: (): string => result as unknown as string,
+        deserialize: (): never => {
+          throw new Error('unused')
+        }
+      }
+      const caught = thrownBy(() => guardSerializer(inner).serialize({ a: 1 }))
+
+      expect(caught).toBeInstanceOf(CacheException)
+      expect((caught as CacheException).code).toBe(CACHE_ERROR_CODES.SERIALIZATION_FAILED)
+      expect((caught as CacheException).details).toEqual({
+        error: 'the serializer could not encode the value'
+      })
+      expect((caught as CacheException).cause).toBeUndefined()
+    }
+  )
+
+  // An empty string is a string: the guard checks the type, not the content, so a serializer that
+  // encodes an empty value as '' keeps working and the decode side stays the serializer's own call.
+  it('passes an empty string and any other string result through', () => {
+    const inner: ISerializer = {
+      serialize: <T>(value: T): string => (value === null ? '' : 'x'),
+      deserialize: <T>(): T => undefined as T
+    }
+
+    expect(guardSerializer(inner).serialize(null)).toBe('')
+    expect(guardSerializer(inner).serialize(1)).toBe('x')
+  })
+
   // A value thrown that is not an Error is kept as the cause as it came.
   it('keeps a non-Error throw as the cause', () => {
     const caught = thrownBy(() => guardSerializer(throwing('plain string')).deserialize('x'))
