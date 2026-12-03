@@ -63,7 +63,7 @@ const ROOT = pkg.root
 // `mset` runs in and the reporting of its failures) and the refusal of an `eval` with more keys and
 // arguments than a call can carry.
 //
-// The server CJS budget (23 104 B, measured 23 074, +30 B) gates the `require` build of the server entry, which
+// The server CJS budget (23 154 B, measured 23 124, +30 B) gates the `require` build of the server entry, which
 // the ESM budget does not measure and which is the larger of the two.
 // The admin budget (5 977 B, measured 5 947) is far smaller than the server's because the admin entry does NOT
 // bundle one: `@bymax-one/nest-cache` is external in the admin tsup entry, so the subpath imports
@@ -91,7 +91,7 @@ const ROOT = pkg.root
 // bounds, the refusals of arguments before a write, and the store class; it imports the server entry by package name, so the main entry carries none of it.
 const BUDGETS = [
   { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 22_977 },
-  { name: 'server CJS (NestJS module)', path: 'dist/server/index.cjs', brotli: 23_104 },
+  { name: 'server CJS (NestJS module)', path: 'dist/server/index.cjs', brotli: 23_154 },
   { name: 'admin (administration surface)', path: 'dist/admin/index.mjs', brotli: 5_977 },
   { name: 'metrics (connection metrics)', path: 'dist/metrics/index.mjs', brotli: 1.5 * 1024 },
   {

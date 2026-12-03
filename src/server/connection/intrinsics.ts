@@ -20,9 +20,9 @@ import { CacheException } from '../errors/cache.exception'
 const { bind, call } = Function.prototype
 
 /** Turns a method into a function that takes the receiver as its first argument. */
-const uncurryThis = bind.bind(call) as <A extends unknown[], R>(
+const uncurryThis: <A extends unknown[], R>(
   method: (...args: A) => R
-) => (self: unknown, ...args: A) => R
+) => (self: unknown, ...args: A) => R = bind.bind(call)
 
 /** `Object.prototype`, read when the library loads. */
 export const objectPrototype = Object.prototype
@@ -41,7 +41,7 @@ export const hasOwn = Object.hasOwn
 /** `Object.is`, as it was when the library loaded. */
 export const objectIs = Object.is
 /** `Object.create`, narrowed to the one call the library makes: an object without a prototype. */
-export const createObject = Object.create as (prototype: null) => Record<string, unknown>
+export const createObject: (prototype: null) => Record<string, unknown> = Object.create
 /** `Object.assign`, as it was when the library loaded. */
 export const assign = Object.assign
 /** `Object.freeze`, as it was when the library loaded. */
@@ -126,9 +126,13 @@ export const NativeSpeciesGetter: unknown = ((): unknown => {
   return descriptor.get
 })()
 
-const arrayIterator = getPrototypeOf([][Symbol.iterator]()) as object
-const setIterator = getPrototypeOf(new Set()[Symbol.iterator]()) as object
-const stringIterator = getPrototypeOf(''[Symbol.iterator]()) as object
+// The iterators are built outside the assertions: Stryker mutates nothing under an `as`.
+const arrayInstance = getOwnPropertyNames(createObject(null))[Symbol.iterator]()
+const setInstance = new Set()[Symbol.iterator]()
+const stringInstance = (0).toString()[Symbol.iterator]()
+const arrayIterator = getPrototypeOf(arrayInstance) as object
+const setIterator = getPrototypeOf(setInstance) as object
+const stringIterator = getPrototypeOf(stringInstance) as object
 
 /**
  * The global bindings the paths name (`Object`, `Reflect`, ...): a call such as `Object.keys(x)` finds the
