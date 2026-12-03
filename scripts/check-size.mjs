@@ -63,7 +63,7 @@ const ROOT = pkg.root
 // `mset` runs in and the reporting of its failures) and the refusal of an `eval` with more keys and
 // arguments than a call can carry.
 //
-// The server CJS budget (23 216 B, measured 23 186, +30 B, after the serializer result check) gates the `require` build of the server entry, which
+// The server CJS budget (23 216 B, measured 23 186, +30 B) gates the `require` build of the server entry, which
 // the ESM budget does not measure and which is the larger of the two.
 // The admin budget (5 977 B, measured 5 947) is far smaller than the server's because the admin entry does NOT
 // bundle one: `@bymax-one/nest-cache` is external in the admin tsup entry, so the subpath imports

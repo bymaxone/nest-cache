@@ -1,11 +1,11 @@
 /**
- * Regression tests for a serializer result that is not a string.
+ * Tests for a serializer result that is not a string.
  *
  * Layer: server. `JSON.stringify` of an object whose `toJSON` returns `undefined` is `undefined`, not a
  * string, and a custom serializer written in JavaScript can return anything. The driver turns an
- * `undefined` or `null` argument into an empty value and writes a `Buffer` as bytes, so before the
- * guard such a write succeeded and left a value no `deserialize` could read back. Every write path
- * that serializes must now reject with `SERIALIZATION_FAILED` before a command is sent.
+ * `undefined` or `null` argument into an empty value and writes a `Buffer` as bytes, so a write sent
+ * with such a result would store a value no `deserialize` can read back. Every write path that
+ * serializes must reject with `SERIALIZATION_FAILED` before a command is sent.
  */
 import { applyDefaults } from '../config/default-options'
 import { ConnectionManager } from '../connection/connection.manager'
