@@ -552,12 +552,12 @@ export class UserLoader {
 Wire connection events into your logger via the `events.onEvent` hook:
 
 ```typescript
-import { BymaxOneLogger } from '@bymax-one/nest-logger'
+import { BymaxLoggerModule, PinoLoggerService } from '@bymax-one/nest-logger'
 
 BymaxCacheModule.forRootAsync({
-  imports: [ConfigModule, LoggerModule],
-  inject: [ConfigService, BymaxOneLogger],
-  useFactory: (config: ConfigService, logger: BymaxOneLogger) => ({
+  imports: [ConfigModule, BymaxLoggerModule],
+  inject: [ConfigService, PinoLoggerService],
+  useFactory: (config: ConfigService, logger: PinoLoggerService) => ({
     connection: { url: config.getOrThrow('REDIS_URL') },
     namespace: 'app',
     events: {
@@ -576,7 +576,7 @@ BymaxCacheModule.forRootAsync({
 
 ```typescript
 import { Controller, Get } from '@nestjs/common'
-import { HealthCheck, HealthCheckService } from '@nestjs/terminus'
+import { HealthCheck, HealthCheckService, HealthIndicatorResult } from '@nestjs/terminus'
 import { CacheService } from '@bymax-one/nest-cache'
 
 @Controller('health')
@@ -590,12 +590,10 @@ export class HealthController {
   @HealthCheck()
   check() {
     return this.health.check([
-      () =>
-        this.cache
-          .isHealthy()
-          .then((ok) =>
-            ok ? { redis: { status: 'up' } } : Promise.reject(new Error('Redis not ready'))
-          )
+      async (): Promise<HealthIndicatorResult> => {
+        if (!(await this.cache.isHealthy())) throw new Error('Redis not ready')
+        return { redis: { status: 'up' } }
+      }
     ])
   }
 }

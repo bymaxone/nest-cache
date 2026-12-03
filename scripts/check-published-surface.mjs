@@ -712,29 +712,10 @@ function checkSnippets() {
     const name = m[1].replaceAll('$', '\\$')
     return new RegExp(`\\b(class|interface|type)\\s+${name}(?![\\w$])`).test(own)
   }
-  /** The packages the README documents as optional integrations and the fixture does not
-   * install. An import of any other missing package is a failure: a typo or a dropped
-   * dependency in an example must not read as "an integration we did not install". */
-  const OPTIONAL_INTEGRATIONS = new Set([
-    '@nestjs/config',
-    '@msgpack/msgpack',
-    '@bymax-one/nest-logger',
-    '@nestjs/terminus'
-  ])
-  /** An import of one of {@link OPTIONAL_INTEGRATIONS}. Reported as uncovered, not as a
-   * failure. A relative import is never excused: the README has no files for it to
-   * resolve to, so it is a path the reader cannot follow. */
-  const isForeignModule = (line) => {
-    const module = /error TS2307: Cannot find module '([^']+)'/.exec(line)?.[1]
-    return module !== undefined && OPTIONAL_INTEGRATIONS.has(module)
-  }
-
   try {
     const lines = compileGate()
     if (process.env.GATE_DEBUG) console.log(lines.join('\n'))
-    const real = lines.filter(
-      (l) => !isParseElision(l) && !isForeignModule(l) && !isAbbreviatedLocalType(l, sources)
-    )
+    const real = lines.filter((l) => !isParseElision(l) && !isAbbreviatedLocalType(l, sources))
     const context = lines.length - real.length
     if (real.length > 0) {
       fail(
@@ -745,7 +726,7 @@ function checkSnippets() {
     console.log(
       `  snippets: ${subjects.length} compiled against dist/` +
         (context > 0
-          ? ` (${context} diagnostic(s) ignored: a peer the fixture does not install, a parse-level elision or a class the snippet abbreviates)`
+          ? ` (${context} diagnostic(s) ignored: a parse-level elision or a class the snippet abbreviates)`
           : '')
     )
   } finally {
