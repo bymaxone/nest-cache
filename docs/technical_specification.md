@@ -788,7 +788,7 @@ export class UserCacheRepository {
 
 ```typescript
 export interface ISerializer {
-  /** Converts value to string. Must be deterministic. */
+  /** Converts value to string. Must be deterministic. A result that is not a string is refused as SERIALIZATION_FAILED before any command is sent. */
   serialize<T>(value: T): string
   /** Reverses serialize. Must throw on malformed input. */
   deserialize<T>(raw: string): T

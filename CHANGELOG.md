@@ -18,8 +18,9 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 - The README's `@bymax-one/nest-logger` example imported `BymaxOneLogger` and `LoggerModule`, which that package does not export. It now uses `PinoLoggerService` and `BymaxLoggerModule`, as `@bymax-one/nest-logger` 1.5.1 exports them.
 - The README's `@nestjs/terminus` health check returned an arm that is not a `HealthIndicatorFunction`; it is now an `async` function typed `Promise<HealthIndicatorResult>` that throws when the cache is not healthy.
 - The README's `ProfileService` example used `this.repo` without declaring it; the constructor now injects it, so the example compiles as written.
+- A serializer result that is not a string was written anyway. `JSON.stringify` of an object whose `toJSON` returns `undefined` is `undefined`, and a custom `serialize` written in JavaScript can return `undefined`, `null`, a `Buffer` or a number; the driver turns an `undefined` or `null` argument into an empty value and writes a `Buffer` or a number in its own form, so `set`, `setNx`, `mset`, `hset` and `publish` succeeded. For `undefined` and `null` a later `get` failed with `DESERIALIZATION_FAILED` for the life of the key. The serializer guard now refuses such a result as `SERIALIZATION_FAILED`, with a fixed text and no part of the value, before any command is sent, so serialization fails closed on the write side too. No declaration changes.
 
-**Apply to a consumer:** nothing to change in code. A host that copied the logger or terminus example from the 1.3.0 README should copy it again.
+**Apply to a consumer:** nothing to change in code. A host that copied the logger or terminus example from the 1.3.0 README should copy it again. A host whose `toJSON`, or whose custom `serialize`, can return something other than a string now gets `SERIALIZATION_FAILED` on the write that used to succeed. A write of `undefined` or `null` could never be read back, so fix the serializer and delete any key it already wrote.
 
 ## [1.3.0] - 2026-12-01
 
