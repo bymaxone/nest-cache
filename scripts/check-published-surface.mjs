@@ -655,30 +655,25 @@ function checkSnippets() {
   // name imported for it, so it is checked against the real types.
   const subjects = blocks.map((b) => ({
     ...b,
-    raw: b.code,
     code: prepareSnippet(b.code, importsPackage(b.code))
   }))
 
   scaffoldConsumer()
-  /** file name → its source, so a diagnostic can be traced back to the snippet. */
-  const sources = new Map()
   /** file name → the positions of its elisions in the text actually compiled, which is
    * what a diagnostic's line and column index. */
   const elisions = new Map()
-  subjects.forEach(({ ext, raw, code }, i) => {
+  subjects.forEach(({ ext, code }, i) => {
     const name = `snippet-${String(i + 1).padStart(2, '0')}.${ext}`
-    // The abbreviated-type check below reads what the author wrote, not the header
-    // this script added, which names every public type.
-    sources.set(name, raw)
     elisions.set(name, elisionPositions(code, ext))
     writeFileSync(join(GATE_DIR, name), code)
   })
 
   // The names a snippet uses without introducing them are declared, typed, in
   // `readme-prelude.d.ts`, so a call made through one of them is checked and an
-  // undeclared name is an error. Held against a snippet are neither the parse error a
-  // `...` elision leaves in an argument, element or property position nor a peer package
-  // the fixture does not install; those are counted and reported, never dropped silently.
+  // undeclared name is an error. Not held against a snippet is the parse error a `...`
+  // elision leaves in an argument, element or property position; it is counted and
+  // reported, never dropped silently. Every other diagnostic fails the gate, an
+  // unresolvable module and a property missing from a class the snippet declares included.
   const PARSE_ELISION = new Set(['TS1108', 'TS1109'])
   /** The snippet file a diagnostic line points at, with its path split on either
    * separator because paths may carry backslashes on Windows. */
@@ -691,50 +686,10 @@ function checkSnippets() {
     const at = /\((\d+),(\d+)\)/.exec(line)
     return at !== null && (elisions.get(fileOf(line))?.has(`${at[1]}:${at[2]}`) ?? false)
   }
-  /** `Property 'x' does not exist on type 'Y'` is an API defect when `Y` comes
-   * from the package, and snippet noise when `Y` is a class the snippet declares
-   * itself and abbreviates — a README example routinely writes `this.repo`
-   * without spelling out the constructor that injects it. Decided by looking for
-   * the declaration in the same snippet rather than by guessing from the code. */
-  const isAbbreviatedLocalType = (line, sources) => {
-    const m = /Property '[^']+' does not exist on type '([^']+)'/.exec(line)
-    if (!m) return false
-    const file = /^([^(]+)\(/.exec(line)?.[1]
-    // A union, an object type or an imported `type Name` is not a class the snippet
-    // declares: none of them may excuse the error. Only a bare identifier can name
-    // a local declaration, and it is matched literally.
-    if (!/^[A-Za-z_$][\w$]*$/.test(m[1])) return false
-    // The imports are the package's own types, so only the snippet's body is searched.
-    // `tsc` emits backslashes on Windows, so the basename is taken on either.
-    const own = (sources.get(file?.split(/[\\/]/).pop() ?? '') ?? '').replace(IMPORT_STATEMENT, '')
-    // `$` is an identifier character and a regexp metacharacter, and it is not a word
-    // character, so `\b` cannot end the name: a lookahead does.
-    const name = m[1].replaceAll('$', '\\$')
-    return new RegExp(`\\b(class|interface|type)\\s+${name}(?![\\w$])`).test(own)
-  }
-  /** The packages the README documents as optional integrations and the fixture does not
-   * install. An import of any other missing package is a failure: a typo or a dropped
-   * dependency in an example must not read as "an integration we did not install". */
-  const OPTIONAL_INTEGRATIONS = new Set([
-    '@nestjs/config',
-    '@msgpack/msgpack',
-    '@bymax-one/nest-logger',
-    '@nestjs/terminus'
-  ])
-  /** An import of one of {@link OPTIONAL_INTEGRATIONS}. Reported as uncovered, not as a
-   * failure. A relative import is never excused: the README has no files for it to
-   * resolve to, so it is a path the reader cannot follow. */
-  const isForeignModule = (line) => {
-    const module = /error TS2307: Cannot find module '([^']+)'/.exec(line)?.[1]
-    return module !== undefined && OPTIONAL_INTEGRATIONS.has(module)
-  }
-
   try {
     const lines = compileGate()
     if (process.env.GATE_DEBUG) console.log(lines.join('\n'))
-    const real = lines.filter(
-      (l) => !isParseElision(l) && !isForeignModule(l) && !isAbbreviatedLocalType(l, sources)
-    )
+    const real = lines.filter((l) => !isParseElision(l))
     const context = lines.length - real.length
     if (real.length > 0) {
       fail(
@@ -744,9 +699,7 @@ function checkSnippets() {
     }
     console.log(
       `  snippets: ${subjects.length} compiled against dist/` +
-        (context > 0
-          ? ` (${context} diagnostic(s) ignored: a peer the fixture does not install, a parse-level elision or a class the snippet abbreviates)`
-          : '')
+        (context > 0 ? ` (${context} diagnostic(s) ignored: a parse-level elision)` : '')
     )
   } finally {
     rmSync(GATE_DIR, { recursive: true, force: true })

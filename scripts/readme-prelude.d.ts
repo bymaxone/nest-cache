@@ -15,6 +15,13 @@ import type {
 } from '@bymax-one/nest-cache'
 
 declare global {
+  /**
+   * The DOM lib's `BufferSource`, which `@msgpack/msgpack`'s declarations name and
+   * the fixture's ES2022 lib does not define. Declared here, with the DOM definition,
+   * instead of skipping the check of library declarations.
+   */
+  type BufferSource = ArrayBufferView | ArrayBuffer
+
   /** What `this` holds in a snippet that shows service calls without a class around them. */
   interface SnippetContext {
     cache: CacheService
@@ -36,6 +43,10 @@ declare global {
   /** The value types a snippet's Lua and cache-aside examples pass around. */
   interface Profile {
     id: string
+  }
+  /** The application's own data access that the cache-aside example reads through. */
+  interface ProfileRepository {
+    findProfile(userId: string): Promise<Profile>
   }
   const expected: string
   const next: string
