@@ -478,7 +478,7 @@ BymaxCacheModule.forRoot({
 })
 ```
 
-Whatever a custom serializer throws reaches the caller as a `CacheException` (`SERIALIZATION_FAILED` or `DESERIALIZATION_FAILED`) whose `details` hold a fixed text and never the value, with the original error on `cause`. An error that is already a `CacheException` passes through unchanged. A `serialize` that returns anything but a string (`undefined`, `null`, a `Buffer`, a number) is refused as `SERIALIZATION_FAILED` before any command is sent, with the same fixed text as a throw and no `cause`: the driver would otherwise write it as an empty value or as bytes that no `deserialize` can read back.
+Whatever a custom serializer throws reaches the caller as a `CacheException` (`SERIALIZATION_FAILED` or `DESERIALIZATION_FAILED`) whose `details` hold a fixed text and never the value, with the original error on `cause`. An error that is already a `CacheException` passes through unchanged. A `serialize` that returns anything but a string (`undefined`, `null`, a `Buffer`, a number) is refused as `SERIALIZATION_FAILED` before any command is sent, with the same fixed text as a throw and no `cause`: the driver would otherwise write `undefined` and `null` as an empty value that no `deserialize` can read back, and a `Buffer` or a number in a form your `deserialize` never chose.
 
 ---
 
