@@ -6,7 +6,10 @@
  * A claim is a hash: `s` state (`p` in progress, `c` completed), `f` fingerprint, `t` the token that
  * holds the claim (dropped on completion), `st` status, `h` headers as JSON, `b` the body. No input
  * reaches a script body; every value arrives as `ARGV`. The lease and ttl are validated before the
- * call, so the `EXPIRE` that follows a write cannot fail.
+ * call, so the `EXPIRE` cannot fail. `begin` starts with a write that may take memory, so a server at
+ * its memory limit refuses it and no claim is made: that is deliberate. `complete` starts with its
+ * `EXPIRE`: measured on Redis 8 with `noeviction`, a script is refused only at a memory-taking command
+ * that runs before any write, so the answer is stored once the `EXPIRE` has run.
  *
  * Replies: `begin` answers `{'c'}` (claimed), `{'h', pttl, s, f, t, st, h, b}` (held) or `{'x'}`
  * (a key that is not a hash, or a hash with extra fields); `complete` and `release` answer `1`
@@ -49,10 +52,10 @@ if kind == 'none' then return 0 end
 if kind ~= 'hash' then return -1 end
 local held = redis.call('HMGET', KEYS[1], 's', 't')
 if held[1] ~= 'p' or held[2] ~= ARGV[1] then return 0 end
+redis.call('EXPIRE', KEYS[1], ARGV[4])
 redis.call('HSET', KEYS[1], 's', 'c', 'st', ARGV[2], 'h', ARGV[3])
 if #ARGV > 4 then redis.call('HSET', KEYS[1], 'b', ARGV[5]) end
 redis.call('HDEL', KEYS[1], 't')
-redis.call('EXPIRE', KEYS[1], ARGV[4])
 return 1
 `
 

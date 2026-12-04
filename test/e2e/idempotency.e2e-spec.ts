@@ -368,6 +368,97 @@ describe('RedisIdempotencyStore E2E (real Redis)', () => {
   })
 })
 
+/**
+ * The server at its memory ceiling with `noeviction`: it refuses a script at the first command that
+ * may take memory, unless an earlier write in the same script has already run. A claim that is
+ * completed must still be completed then, or the handler's answer is lost and the claim stays held.
+ */
+describe('RedisIdempotencyStore E2E (Redis at maxmemory)', () => {
+  let redis: StartedRedis
+  let app: TestingModule
+  let raw: Redis
+  let store: RedisIdempotencyStore
+
+  beforeAll(async () => {
+    redis = await startRedisContainer()
+    app = await bootCacheApp({ connection: { url: redis.url }, namespace: NAMESPACE })
+    raw = new Redis(redis.url)
+    store = storeOf(app)
+  }, 60_000)
+
+  afterEach(async () => {
+    await raw.config('SET', 'maxmemory', '0')
+  })
+
+  afterAll(async () => {
+    raw?.disconnect()
+    await app?.close()
+    await redis?.container.stop()
+  })
+
+  /** Fills the server: from here on a command that may take memory is refused. */
+  async function fillServer(): Promise<void> {
+    await raw.config('SET', 'maxmemory-policy', 'noeviction')
+    await raw.config('SET', 'maxmemory', '1')
+  }
+
+  // The claim is held when the server fills; complete then stores the answer, drops the token and
+  // sets the completed TTL, exactly as on a server with room.
+  it('completes a held claim while the server refuses new memory', async () => {
+    const claim = await store.begin(hashed('k-full-complete'), FP, 30)
+    if (!claim.claimed) throw new Error('expected a claim')
+    await fillServer()
+
+    expect(await store.complete(hashed('k-full-complete'), claim.token, RESPONSE, 60)).toBe(true)
+
+    const fields = await raw.hgetall(redisKey(hashed('k-full-complete')))
+    expect(fields['s']).toBe('c')
+    expect(fields['t']).toBeUndefined()
+    expect(fields['st']).toBe(String(RESPONSE.status))
+    expect(fields['b']).toBe(RESPONSE.body)
+    expect(await raw.ttl(redisKey(hashed('k-full-complete')))).toBeGreaterThan(30)
+    expect(await store.begin(hashed('k-full-complete'), FP, 30)).toEqual({
+      claimed: false,
+      record: { state: 'completed', fingerprint: FP, response: RESPONSE }
+    })
+  })
+
+  // A claim needs a new key, so a full server refuses it: the caller sees the error and nothing is
+  // claimed, which is why a begin that fails never lets a handler run.
+  it('refuses a new claim while the server refuses new memory', async () => {
+    await fillServer()
+
+    expect(await codeOf(store.begin(hashed('k-full-begin'), FP, 30))).toBe(
+      'cache.script_execution_failed'
+    )
+    expect(await raw.exists(redisKey(hashed('k-full-begin')))).toBe(0)
+  })
+
+  // release deletes first, so it works on a full server and frees the claim at once.
+  it('releases a held claim while the server refuses new memory', async () => {
+    const claim = await store.begin(hashed('k-full-release'), FP, 30)
+    if (!claim.claimed) throw new Error('expected a claim')
+    await fillServer()
+
+    expect(await store.release(hashed('k-full-release'), claim.token)).toBe(true)
+    expect(await raw.exists(redisKey(hashed('k-full-release')))).toBe(0)
+  })
+
+  // A claim whose holder never completed it is not kept for ever: once the lease ends, the next
+  // begin claims the key again with a new token, so the handler runs a second time.
+  it('lets a retry claim the key again once the lease of a never-completed claim ends', async () => {
+    const first = await store.begin(hashed('k-lease-retry'), FP, 1)
+    if (!first.claimed) throw new Error('expected a claim')
+    expect((await store.begin(hashed('k-lease-retry'), FP, 1)).claimed).toBe(false)
+    await new Promise((resolve) => setTimeout(resolve, 1_300))
+
+    const retry = await store.begin(hashed('k-lease-retry'), FP, 30)
+
+    if (!retry.claimed) throw new Error('expected the retry to claim')
+    expect(retry.token).not.toBe(first.token)
+  })
+})
+
 describe('RedisIdempotencyStore E2E (Redis Cluster)', () => {
   let cluster: StartedRedisCluster
   let app: TestingModule
