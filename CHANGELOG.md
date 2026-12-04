@@ -7,6 +7,15 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-04
+
+### Fixed
+
+- `RedisIdempotencyStore.complete` could not store an answer while the Redis server was at its `maxmemory` limit with the `noeviction` policy. The script began with `HSET`, which the server refuses there, so the claim stayed in progress until its lease ended and the handler's answer was lost. The script now runs `EXPIRE` first, after the check that the caller holds the claim, and the claim, the lease and the completed TTL are unchanged. Measured on Redis 8 with `maxmemory 1`: before, `complete` rejected with `OOM`; now it returns `true` and the answer is replayed. `begin` still refuses a new claim on a full server, on purpose, and `release` still works.
+  **Apply to a derived backend:** `src/idempotency/idempotency-scripts.ts` changes the body of `COMPLETE_LUA` only; the emitted declarations are unchanged. Copy the script body again if you keep your own copy.
+
+Not changed, and worth knowing: a claim whose answer could not be stored is not kept for ever. When its lease ends the key is gone and a retry with the same key claims it again, so the handler runs a second time (measured). Size the lease for the handler.
+
 ## [1.3.1] - 2026-12-02
 
 ### Changed
@@ -1325,7 +1334,8 @@ type or export moved.
 - Published with npm OIDC provenance — no long-lived tokens
 - Zero direct runtime dependencies (`dependencies: {}`) — `ioredis` and NestJS via peer deps
 
-[Unreleased]: https://github.com/bymaxone/nest-cache/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-cache/compare/v1.3.2...HEAD
+[1.3.2]: https://github.com/bymaxone/nest-cache/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/bymaxone/nest-cache/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/bymaxone/nest-cache/compare/v1.2.43...v1.3.0
 [1.2.43]: https://github.com/bymaxone/nest-cache/compare/v1.2.42...v1.2.43

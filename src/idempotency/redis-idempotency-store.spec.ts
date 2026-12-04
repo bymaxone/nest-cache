@@ -101,10 +101,10 @@ if kind == 'none' then return 0 end
 if kind ~= 'hash' then return -1 end
 local held = redis.call('HMGET', KEYS[1], 's', 't')
 if held[1] ~= 'p' or held[2] ~= ARGV[1] then return 0 end
+redis.call('EXPIRE', KEYS[1], ARGV[4])
 redis.call('HSET', KEYS[1], 's', 'c', 'st', ARGV[2], 'h', ARGV[3])
 if #ARGV > 4 then redis.call('HSET', KEYS[1], 'b', ARGV[5]) end
 redis.call('HDEL', KEYS[1], 't')
-redis.call('EXPIRE', KEYS[1], ARGV[4])
 return 1
 `
   ],
