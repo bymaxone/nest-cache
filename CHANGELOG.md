@@ -1343,7 +1343,8 @@ type or export moved.
 - Published with npm OIDC provenance — no long-lived tokens
 - Zero direct runtime dependencies (`dependencies: {}`) — `ioredis` and NestJS via peer deps
 
-[Unreleased]: https://github.com/bymaxone/nest-cache/compare/v1.3.2...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-cache/compare/v1.3.3...HEAD
+[1.3.3]: https://github.com/bymaxone/nest-cache/compare/v1.3.2...v1.3.3
 [1.3.2]: https://github.com/bymaxone/nest-cache/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/bymaxone/nest-cache/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/bymaxone/nest-cache/compare/v1.2.43...v1.3.0
