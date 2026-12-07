@@ -87,9 +87,25 @@ key or a value). These cases stay outside that check, and each is a known limit:
   the handler is detached locally and the server-side subscription stays, so its messages find no
   listener (a later `subscribe` to the same channel sends `SUBSCRIBE` again).
 
+The guard on built-ins compares them when it checks, and the library reads them by name when it
+uses them afterwards, so a replacement that hands the check the original and a later read something
+else is not caught. Some are not compared at all and are read live: `setTimeout`, `clearTimeout`,
+`Map`, `Boolean`, and `process.env`, which the production guard of `flushNamespace` reads on every
+call on purpose. The `./admin`, `./metrics` and `./observability` entry points run no check of their
+own, and what they read (`URL`, `Date`, `performance`, `Map`) is read live as well. Each is a known
+limit.
+
+## Known limit: a logger that rejects
+
+When a hook of `events` fails, the library logs the first failure of that hook through Nest's
+`Logger`, and absorbs a logger that throws. Nest discards what a logger's `warn` returns, so a custom
+logger whose `warn` is `async` and rejects leaves that rejection unhandled, which ends a Node.js
+process under its default settings. Keep the application logger's methods synchronous, or handle
+their rejections inside them.
+
 ## Supported Versions
 
-Only the latest minor (currently `1.2.x`) receives security fixes. Earlier versions are not
+Only the latest minor (currently `1.3.x`) receives security fixes. Earlier versions are not
 supported: upgrade to the latest minor.
 
 ## Security Practices
