@@ -7,6 +7,15 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-12-07
+
+Documentation only: `dist/` is the same as 1.3.2.
+
+### Changed
+
+- The README's note that a standalone client does not perform the maintenance handoff named `ioredis` 6.1.0 only. It now names 6.1.0 and 6.1.1: on both, measured against a local server that sends `MOVING`, a plain `Redis` client moved to the announced endpoint and the library's client kept its connection.
+- `SECURITY.md` (in the repository, not in the package) names `1.3.x` as the supported minor and records two known limits: built-ins that are read live after the guard's check, and a custom logger whose `warn` returns a rejected promise.
+
 ## [1.3.2] - 2026-12-04
 
 ### Fixed
