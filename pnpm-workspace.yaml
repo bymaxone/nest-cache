@@ -69,8 +69,12 @@ overrides:
   # Floors on the majors that are in use; drop once the parents' own ranges are above them.
   'glob@10': '^14.0.2'
   'glob@13': '^14.0.2'
-  'minimatch@9': '^11.0.1'
-  'minimatch@10': '^11.0.1'
+  # GHSA-3924-r96c-gp9w (low, minimatch 11.0.6 to 11.0.9) raises the minimatch floor to 11.0.10.
+  # The 11 line needs its own entry: parents that ask for ^11 are not matched by the selectors for
+  # older majors.
+  'minimatch@9': '^11.0.10'
+  'minimatch@10': '^11.0.10'
+  'minimatch@11': '^11.0.10'
   # GHSA-2883-xcg3-v3hh (7.5): maxTotalMergeKeys does not bound CPU use for empty merge
   # sources; fixed in 3.15.2 and 4.3.2. Dev-only: 3.x via istanbul in jest, 4.x via cosmiconfig in commitlint.
   'js-yaml@3': '^3.15.2'
