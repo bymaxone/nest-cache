@@ -116,8 +116,8 @@ importers:
         specifier: ^6.0.0
         version: 6.1.0(supports-color@8.1.1)
       ioredis-mock:
-        specifier: ^8.13.1
-        version: 8.13.1(@types/ioredis-mock@8.2.7(ioredis@6.1.0(supports-color@8.1.1)))(ioredis@6.1.0(supports-color@8.1.1))
+        specifier: ^9.0.0
+        version: 9.0.0(@types/ioredis-mock@8.2.7(ioredis@6.1.0(supports-color@8.1.1)))(ioredis@6.1.0(supports-color@8.1.1))
       jest:
         specifier: ^30.4.2
         version: 30.5.2(@types/node@24.19.4)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.4)(typescript@5.9.3))
@@ -958,9 +958,6 @@ packages:
 
   '@ioredis/as-callback@3.0.0':
     resolution: {integrity: sha512-Kqv1rZ3WbgOrS+hgzJ5xG5WQuhvzzSTRYvNeyPMLOAM78MHSnuKI20JeJGbpuAt//LCuP0vsexZcorqW7kWhJg==}
-
-  '@ioredis/commands@1.10.0':
-    resolution: {integrity: sha512-UmeW7z4LfctwoQ5wkhVzgq8tXkreED2xZGpX+Bg+zA+WJFZCT6c062AfCK/Dfk81xZnnwdhJCUMkitihRaoC2Q==}
 
   '@ioredis/commands@2.4.0':
     resolution: {integrity: sha512-fyu7ZM5RvtsYZ3pz4DFlPqSGB3aoVD9ir0vL6/TLtRo8EMuC7f0Z+qGBskDkUL/gJs5fzelxityZAfNNUCrVrQ==}
@@ -2907,12 +2904,12 @@ packages:
     resolution: {integrity: sha512-4gd7VpWNQNB4UKKCFFVcp1AVv+FMOgs9NKzjHKusc8jTMhd5eL1NqQqOpE0KzMds804/yHlglp3uxgluOqAPLw==}
     engines: {node: '>= 0.4'}
 
-  ioredis-mock@8.13.1:
-    resolution: {integrity: sha512-Wsi50AU+cMiI32nAgfwpUaJVBtb4iQdVsOHl9M6R3tePCO/8vGsToCVIG82XWAxN4Se55TZoOzVseu+QngFLyw==}
-    engines: {node: '>=12.22'}
+  ioredis-mock@9.0.0:
+    resolution: {integrity: sha512-EAc931gb4vwhj5wCpduCHLkswPRfFIWsEUEgeTyAdQ3ER7rfcR3Tq3KlrSzz4iafDPTgv3KU9F/jJyqjzza0fg==}
+    engines: {node: '>=20'}
     peerDependencies:
       '@types/ioredis-mock': ^8
-      ioredis: ^5
+      ioredis: ^5 || ^6
 
   ioredis@6.1.0:
     resolution: {integrity: sha512-0ooWUoxEiWEcCA0FFBsmCnYHnjiFgWPQwA144NxpQzLIVkW20JUjAoKtMg+7spFn+6OAI68XwpcLcGKW5xe4UA==}
@@ -5206,8 +5203,6 @@ snapshots:
 
   '@ioredis/as-callback@3.0.0': {}
 
-  '@ioredis/commands@1.10.0': {}
-
   '@ioredis/commands@2.4.0': {}
 
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
@@ -7262,15 +7257,15 @@ snapshots:
       side-channel: 1.1.1
     optional: true
 
-  ioredis-mock@8.13.1(@types/ioredis-mock@8.2.7(ioredis@6.1.0(supports-color@8.1.1)))(ioredis@6.1.0(supports-color@8.1.1)):
+  ioredis-mock@9.0.0(@types/ioredis-mock@8.2.7(ioredis@6.1.0(supports-color@8.1.1)))(ioredis@6.1.0(supports-color@8.1.1)):
     dependencies:
       '@ioredis/as-callback': 3.0.0
-      '@ioredis/commands': 1.10.0
+      '@ioredis/commands': 2.4.0
       '@types/ioredis-mock': 8.2.7(ioredis@6.1.0(supports-color@8.1.1))
       fengari: 0.1.5
       fengari-interop: 0.1.4(fengari@0.1.5)
       ioredis: 6.1.0(supports-color@8.1.1)
-      semver: 7.8.5
+      semver: 7.8.6
 
   ioredis@6.1.0(supports-color@8.1.1):
     dependencies:
@@ -7313,7 +7308,7 @@ snapshots:
 
   is-bun-module@2.0.0:
     dependencies:
-      semver: 7.8.5
+      semver: 7.8.6
 
   is-callable@1.2.7:
     optional: true
