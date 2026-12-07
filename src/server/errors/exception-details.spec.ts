@@ -93,7 +93,7 @@ const throwing: ISerializer = {
 
 /** A Standard Schema validator that answers with `validate`. */
 const schema = (validate: () => unknown): StandardSchemaLike =>
-  ({ '~standard': { version: 1, validate } }) as unknown as StandardSchemaLike
+  ({ '~standard': { version: 1, validate } }) as StandardSchemaLike
 
 /** Each way a third party's text can reach an error, with the code the error carries. */
 const CASES: readonly {

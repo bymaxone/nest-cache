@@ -325,7 +325,7 @@ describe('ScriptManagerService', () => {
   ])('rejects with a coded error when %s of scripts cannot be read', (_what, make) => {
     const hostError = new Error('scripts down')
     const options = applyDefaults({ connection: { host: 'h' } })
-    const hostile = { ...options, scripts: make(hostError) } as unknown as ResolvedOptions
+    const hostile = { ...options, scripts: make(hostError) } as ResolvedOptions
     const failure = ((): unknown => {
       try {
         return new ScriptManagerService(hostile, new ConnectionManager(options))
@@ -368,7 +368,7 @@ describe('ScriptManagerService', () => {
 
     const outcome = await underForgery(
       () => {
-        Promise.all = (() => Promise.resolve([])) as unknown as typeof Promise.all
+        Promise.all = (() => Promise.resolve([])) as typeof Promise.all
       },
       () => registry.onApplicationBootstrap()
     )

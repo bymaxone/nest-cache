@@ -60,7 +60,7 @@ describe('CacheStatusService.health under a replaced Promise.race', () => {
       }),
       new JsonLike()
     )
-    Promise.race = (() => Promise.resolve('PONG')) as unknown as typeof Promise.race
+    Promise.race = (() => Promise.resolve('PONG')) as typeof Promise.race
 
     const health = await service.health()
 

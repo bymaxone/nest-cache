@@ -140,7 +140,7 @@ describe('the pin of a promise constructor', () => {
       }
     })
 
-    pinConstructor(recording as unknown as Promise<unknown>)
+    pinConstructor(recording as Promise<unknown>)
 
     expect(received).toStrictEqual([
       { value: IntrinsicPromise, writable: false, enumerable: false, configurable: false }

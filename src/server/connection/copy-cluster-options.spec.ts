@@ -65,7 +65,7 @@ describe('copyClusterOptions', () => {
       maxRedirections: 3,
       futureClusterOption: 'a',
       redisOptions: { db: 1, futureNodeOption: { nested: true }, anotherOne: undefined }
-    } as unknown as ClusterOptions) as Record<string, unknown>
+    } as ClusterOptions) as Record<string, unknown>
 
     expect(copy['futureClusterOption']).toBe('a')
     expect(copy['maxRedirections']).toBe(3)
@@ -115,7 +115,7 @@ describe('copyClusterOptions', () => {
       scaleReads: 'slave',
       futureClusterOption: 'a',
       redisOptions: { db: 1, futureNodeOption: 'b' }
-    } as unknown as ClusterOptions) as Record<string, unknown>
+    } as ClusterOptions) as Record<string, unknown>
     const redisOptions = copy['redisOptions'] as Record<string, unknown>
 
     for (const [group, key] of [
@@ -150,7 +150,7 @@ describe('copyClusterOptions', () => {
     }
     const source = new Cluster()
 
-    const copy = copyClusterOptions(source as unknown as ClusterOptions)
+    const copy = copyClusterOptions(source as ClusterOptions)
 
     expect(copy).toEqual({ scaleReads: 'slave', redisOptions: { password: 'secret' } })
     expect(Object.keys(source)).toEqual([])

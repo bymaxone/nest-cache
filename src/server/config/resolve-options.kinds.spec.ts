@@ -10,14 +10,14 @@ import { resolveOptions } from './default-options'
 
 /** Resolves a standalone setup whose `tls` is `tls`. */
 const withTls = (tls: unknown): unknown =>
-  resolveOptions({ connection: { host: 'h', tls } } as unknown as BymaxCacheModuleOptions)
+  resolveOptions({ connection: { host: 'h', tls } } as BymaxCacheModuleOptions)
 
 /** Resolves a cluster whose node options carry `redisOptions`. */
 const withNodeOptions = (redisOptions: Record<string, unknown>): unknown =>
   resolveOptions({
     mode: 'cluster',
     cluster: { nodes: [{ host: 'a', port: 7000 }], options: { redisOptions } }
-  } as unknown as BymaxCacheModuleOptions)
+  } as BymaxCacheModuleOptions)
 
 /** The refusal a call is expected to throw: the exact reason. */
 const refusing = (reason: string, more: Record<string, unknown> = {}): Error =>

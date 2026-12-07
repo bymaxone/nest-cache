@@ -152,7 +152,7 @@ describe('connection.maintRelaxedCommandTimeout and connection.maintRelaxedSocke
   it.each(OPTIONS)('%s is checked by the boot', (option) => {
     const options = {
       connection: { host: '127.0.0.1', [option]: Infinity }
-    } as unknown as BymaxCacheModuleOptions
+    } as BymaxCacheModuleOptions
 
     expect(() => resolveOptions(options)).toThrow(
       expect.objectContaining({

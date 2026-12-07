@@ -13,11 +13,11 @@ import { KNOWN_TLS_PROFILES } from './tls-profiles'
 
 /** Resolves a standalone setup whose `tls` is `tls`. */
 const withTls = (tls: unknown): unknown =>
-  resolveOptions({ connection: { host: 'h', tls } } as unknown as BymaxCacheModuleOptions)
+  resolveOptions({ connection: { host: 'h', tls } } as BymaxCacheModuleOptions)
 
 /** Resolves a setup whose scripts are `scripts`. */
 const withScripts = (scripts: unknown): unknown =>
-  resolveOptions({ connection: { host: 'h' }, scripts } as unknown as BymaxCacheModuleOptions)
+  resolveOptions({ connection: { host: 'h' }, scripts } as BymaxCacheModuleOptions)
 
 /** The refusal a call is expected to throw: the exact reason, and any further fixed details. */
 const refusing = (reason: string, more: Record<string, unknown> = {}): Error =>

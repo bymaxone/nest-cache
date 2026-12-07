@@ -220,7 +220,7 @@ describe('connection.maintNotifications', () => {
   it.each(['enabled', 'off', '', false, 0])('refuses %p', (value) => {
     const options = {
       connection: { ...CONNECTION, maintNotifications: value }
-    } as unknown as BymaxCacheModuleOptions
+    } as BymaxCacheModuleOptions
 
     expect(() => resolveOptions(options)).toThrow(CacheException)
     expect(() => resolveOptions(options)).toThrow(

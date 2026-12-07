@@ -10,7 +10,7 @@ import type { BymaxCacheModuleOptions } from '../interfaces/cache-module-options
 import { resolveOptions } from './default-options'
 
 const resolve = (options: Record<string, unknown>): unknown =>
-  resolveOptions(options as unknown as BymaxCacheModuleOptions)
+  resolveOptions(options as BymaxCacheModuleOptions)
 
 /** The refusal a call is expected to throw: the exact reason. */
 const refusing = (reason: string, more: Record<string, unknown> = {}): Error =>

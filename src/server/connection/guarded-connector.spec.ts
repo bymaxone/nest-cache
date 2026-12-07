@@ -493,7 +493,7 @@ describe('a real client that reconnects after a key was planted', () => {
     const manager = new ConnectionManager(
       resolveOptions({
         connection: { host: '127.0.0.1', port, retryStrategy: () => 50 }
-      } as unknown as BymaxCacheModuleOptions)
+      } as BymaxCacheModuleOptions)
     )
     return { client: clientOf(manager), manager }
   }
@@ -561,9 +561,9 @@ describe('the connector in the options the manager hands ioredis', () => {
       resolveOptions({
         mode: 'cluster',
         cluster: { nodes: [{ host: '127.0.0.1', port: 1 }], options: { lazyConnect: true } }
-      } as unknown as BymaxCacheModuleOptions)
+      } as BymaxCacheModuleOptions)
     )
-    const client = manager.getClient() as unknown as {
+    const client = manager.getClient() as {
       options: { redisOptions: { Connector: unknown } }
       disconnect: () => void
     }
@@ -579,9 +579,9 @@ describe('the connector in the options the manager hands ioredis', () => {
     const manager = new ConnectionManager(
       resolveOptions({
         connection: { host: '127.0.0.1', lazyConnect: true, Connector: Own }
-      } as unknown as BymaxCacheModuleOptions)
+      } as BymaxCacheModuleOptions)
     )
-    const client = manager.getClient() as unknown as {
+    const client = manager.getClient() as {
       options: { Connector: unknown }
       disconnect: () => void
     }
@@ -603,7 +603,7 @@ describe('the connector in the options the manager hands ioredis', () => {
         }
       } as unknown as BymaxCacheModuleOptions)
     )
-    const client = manager.getClient() as unknown as {
+    const client = manager.getClient() as {
       options: { redisOptions: { Connector: unknown } }
       disconnect: () => void
     }

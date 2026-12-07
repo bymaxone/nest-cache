@@ -68,7 +68,7 @@ describe('guardSerializer', () => {
     'refuses a serialize result that is not a string (%p)',
     (result) => {
       const inner: ISerializer = {
-        serialize: (): string => result as unknown as string,
+        serialize: (): string => result as string,
         deserialize: (): never => {
           throw new Error('unused')
         }

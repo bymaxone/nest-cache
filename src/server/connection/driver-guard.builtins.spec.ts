@@ -324,7 +324,7 @@ describe('the baseline of the built-ins the paths that read the options call', (
 describe('withOwnKeys', () => {
   // Rule: the options come back with an own key for every driver name and for nothing else.
   it('holds exactly the driver names as own keys', () => {
-    const copy = withOwnKeys({ host: 'h' } as never) as unknown as Record<string, unknown>
+    const copy = withOwnKeys({ host: 'h' } as never) as Record<string, unknown>
 
     expect(Object.getOwnPropertyNames(copy).sort()).toEqual([...DRIVER_OPTION_NAMES].sort())
     expect(copy['host']).toBe('h')

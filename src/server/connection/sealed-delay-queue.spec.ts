@@ -154,7 +154,7 @@ describe('the clients the manager builds in cluster mode', () => {
       resolveOptions({
         mode: 'cluster',
         cluster: { nodes: [{ host: '127.0.0.1', port: 1 }], options: { lazyConnect: true } }
-      } as unknown as BymaxCacheModuleOptions)
+      } as BymaxCacheModuleOptions)
     )
     const client = manager.getClient() as unknown as { delayQueue: IQueue; disconnect: () => void }
     closers.push(() => client.disconnect())

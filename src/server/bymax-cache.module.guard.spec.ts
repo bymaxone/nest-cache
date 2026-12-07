@@ -68,7 +68,7 @@ function withBlindIncludes<T>(run: () => T): T {
 function asyncFactory(): (raw: unknown) => unknown {
   const module = BymaxCacheModule.forRootAsync({ useFactory: () => OPTIONS })
   const provider = findProvider((module.providers ?? []) as Provider[], BYMAX_CACHE_OPTIONS)
-  return (provider as unknown as { useFactory: (raw: unknown) => unknown }).useFactory
+  return (provider as { useFactory: (raw: unknown) => unknown }).useFactory
 }
 
 describe('forRoot', () => {
@@ -115,13 +115,13 @@ describe('forRoot, with util.types.isProxy replaced after the import', () => {
   // Rule: the guard refuses before an option is read.
   it('refuses with the reason of built-ins', () => {
     const original = types.isProxy
-    ;(types as unknown as Record<string, unknown>)['isProxy'] = (): boolean => true
+    ;(types as Record<string, unknown>)['isProxy'] = (): boolean => true
     try {
       const error = thrownBy(() => BymaxCacheModule.forRoot(OPTIONS))
 
       expect(error?.details).toEqual({ reason: BUILTINS_REASON, count: 1 })
     } finally {
-      ;(types as unknown as Record<string, unknown>)['isProxy'] = original
+      ;(types as Record<string, unknown>)['isProxy'] = original
     }
   })
 })

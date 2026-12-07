@@ -98,9 +98,7 @@ const VALUES: ReadonlyArray<readonly [string, unknown]> = [
 /** The options the client was built with, read for every key the spec plants. */
 function built(make: () => Raw): string {
   try {
-    const manager = new ConnectionManager(
-      resolveOptions({ ...make() } as unknown as BymaxCacheModuleOptions)
-    )
+    const manager = new ConnectionManager(resolveOptions({ ...make() } as BymaxCacheModuleOptions))
     manager.getClient()
     const o = (created[0] as Captured).options
     // Every planted key is read from the options object and from the cluster's redisOptions, functions

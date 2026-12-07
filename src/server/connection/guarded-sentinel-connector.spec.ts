@@ -52,7 +52,7 @@ const SENTINEL_OPTIONS = {
   name: 'm',
   sentinels: [{ host: '127.0.0.1', port: 1 }],
   sentinelPassword: 'SENTPASS'
-} as unknown as ConstructorParameters<typeof GuardedSentinelConnector>[0]
+} as ConstructorParameters<typeof GuardedSentinelConnector>[0]
 
 /** A socket the way a sentinel connector hands it back: with a table of listeners and a destroy. */
 const fakeStream = (): { destroy: jest.Mock; _events: object } => ({
@@ -265,7 +265,7 @@ describe('the connector of a sentinel client', () => {
         mode: 'sentinel',
         connection: { lazyConnect: true },
         sentinel: { name: 'm', sentinels: [{ host: '127.0.0.1', port: 1 }] }
-      } as unknown as BymaxCacheModuleOptions)
+      } as BymaxCacheModuleOptions)
     )
     const client = manager.getClient() as unknown as {
       connector: { emitter: unknown }
@@ -417,7 +417,7 @@ describe('the connector of a sentinel client', () => {
         mode: 'sentinel',
         connection,
         sentinel: { name: 'm', sentinels: [{ host: '127.0.0.1', port: 1 }] }
-      } as unknown as BymaxCacheModuleOptions)
+      } as BymaxCacheModuleOptions)
     )
 
   it('guards the first connect of a sentinel client that is not lazy', async () => {
@@ -428,7 +428,7 @@ describe('the connector of a sentinel client', () => {
       return stream as never
     })
     try {
-      const client = sentinelManager({}).getClient() as unknown as {
+      const client = sentinelManager({}).getClient() as {
         once: (event: string, listener: (error: { code?: string }) => void) => void
         disconnect: () => void
         status: string
@@ -452,7 +452,7 @@ describe('the connector of a sentinel client', () => {
   it('reads a truthy lazyConnect as lazy, as ioredis does', () => {
     const spy = jest.spyOn(SentinelConnector.prototype, 'connect')
     try {
-      const client = sentinelManager({ lazyConnect: 1 }).getClient() as unknown as {
+      const client = sentinelManager({ lazyConnect: 1 }).getClient() as {
         disconnect: () => void
         status: string
       }
@@ -468,7 +468,7 @@ describe('the connector of a sentinel client', () => {
   it('does not connect a sentinel client that is lazy', () => {
     const spy = jest.spyOn(SentinelConnector.prototype, 'connect')
     try {
-      const client = sentinelManager({ lazyConnect: true }).getClient() as unknown as {
+      const client = sentinelManager({ lazyConnect: true }).getClient() as {
         disconnect: () => void
         status: string
       }

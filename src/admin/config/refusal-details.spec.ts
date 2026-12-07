@@ -160,7 +160,7 @@ describe('threshold refusals', () => {
       const options = {
         scopes: [SCOPE],
         [option]: value
-      } as unknown as BymaxCacheAdminModuleOptions
+      } as BymaxCacheAdminModuleOptions
       const error = refusal(() => resolveAdminOptions(options))
 
       expect(error).toBeInstanceOf(CacheException)

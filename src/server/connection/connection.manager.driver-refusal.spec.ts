@@ -29,7 +29,7 @@ function refusal(options: Record<string, unknown>): CacheException {
   const raw = {
     mode: 'cluster',
     cluster: { nodes: [{ host: '127.0.0.1', port: 1 }], options: { lazyConnect: true, ...options } }
-  } as unknown as BymaxCacheModuleOptions
+  } as BymaxCacheModuleOptions
   try {
     validateOptions(raw)
     new ConnectionManager(applyDefaults(raw)).getClient()
@@ -70,7 +70,7 @@ describe('an option that cannot be read while the cluster client is built', () =
     const raw = {
       mode: 'cluster',
       cluster: { nodes: [{ host: '127.0.0.1', port: 1 }], options: { lazyConnect: true } }
-    } as unknown as BymaxCacheModuleOptions
+    } as BymaxCacheModuleOptions
     validateOptions(raw)
     const resolved = applyDefaults(raw)
     const failure = new Error('HOSTSECRET-getter')
@@ -181,7 +181,7 @@ describe('what the host wrote, while the driver builds the client', () => {
           }
         }
       }
-    } as unknown as BymaxCacheModuleOptions
+    } as BymaxCacheModuleOptions
     const resolved = resolveOptions(raw)
     const readsBefore = reads.length
 

@@ -12,7 +12,7 @@ describe('snapshotBlocks, the entries of a copied list', () => {
   it('can be assigned and deleted', () => {
     const copied = snapshotBlocks({
       connection: { host: 'h', tls: { ca: ['a', 'b'] } }
-    } as never) as unknown as { connection: { tls: { ca: unknown[] } } }
+    } as never) as { connection: { tls: { ca: unknown[] } } }
     const list = copied.connection.tls.ca
 
     list[0] = 'z'

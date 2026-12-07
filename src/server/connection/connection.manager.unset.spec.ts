@@ -206,7 +206,7 @@ describe('a cluster option that is spelled out but unset', () => {
       }
     }
 
-    const options = built({ connection: new Connection() } as unknown as unknown)
+    const options = built({ connection: new Connection() } as unknown)
 
     expect(options['commandTimeout']).toBe(750)
     expect(options['keepAlive']).toBe(DEFAULT_KEEP_ALIVE_MS)
