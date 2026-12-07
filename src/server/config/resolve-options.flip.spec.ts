@@ -33,12 +33,12 @@ function clientOf(options: Record<string, unknown>): Redis | Cluster {
 
 /** The options a standalone or sentinel client holds. */
 function redisOptions(client: Redis | Cluster): Record<string, unknown> {
-  return client.options as unknown as Record<string, unknown>
+  return client.options as Record<string, unknown>
 }
 
 /** The options a cluster hands to each node. */
 function nodeOptions(client: Redis | Cluster): Record<string, unknown> {
-  return (client.options as unknown as { redisOptions: Record<string, unknown> }).redisOptions
+  return (client.options as { redisOptions: Record<string, unknown> }).redisOptions
 }
 
 // Joined at run time: written out, a secret scanner reads the address as a leaked credential.
@@ -216,7 +216,7 @@ describe('options read once, under a getter that answers differently on each rea
     const options = flipping({ lazyConnect: true }, 'natMap', natMap)
     const client = clientOf({ mode: 'cluster', cluster: { nodes: NODES, options } })
 
-    expect((client.options as unknown as { natMap: unknown }).natMap).toEqual(natMap)
+    expect((client.options as { natMap: unknown }).natMap).toEqual(natMap)
     client.disconnect()
   })
 
@@ -324,7 +324,7 @@ describe('options read once, under a getter that answers differently on each rea
     const options = { lazyConnect: true, futureClusterKnob: 7, redisOptions: { futureNodeKnob: 8 } }
     const client = clientOf({ mode: 'cluster', cluster: { nodes: NODES, options } })
 
-    expect((client.options as unknown as Record<string, unknown>)['futureClusterKnob']).toBe(7)
+    expect((client.options as Record<string, unknown>)['futureClusterKnob']).toBe(7)
     expect(nodeOptions(client)['futureNodeKnob']).toBe(8)
     client.disconnect()
   })
@@ -410,8 +410,7 @@ describe('options read once, under a getter that answers differently on each rea
         mode: 'cluster',
         cluster: { nodes: NODES, options: { lazyConnect: true, natMap } }
       }),
-      (client: Redis | Cluster): unknown =>
-        (client.options as unknown as { natMap: unknown }).natMap
+      (client: Redis | Cluster): unknown => (client.options as { natMap: unknown }).natMap
     ]
   ])('a stateful %s natMap entry is stable', (_mode, make, held) => {
     const entry = flipping({ port: 1 }, 'host', 'first', 'later')

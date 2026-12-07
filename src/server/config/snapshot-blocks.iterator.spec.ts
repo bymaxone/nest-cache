@@ -22,7 +22,7 @@ describe('snapshotBlocks, with an iterator planted on Object.prototype', () => {
     try {
       const copied = snapshotBlocks({
         connection: { host: 'h', tls: { ca: ['a', 'b', 'c'] } }
-      } as never) as unknown as { connection: { tls: { ca: unknown[] } } }
+      } as never) as { connection: { tls: { ca: unknown[] } } }
 
       expect(copied.connection.tls.ca).toEqual(['a', 'b', 'c'])
     } finally {
@@ -46,7 +46,7 @@ describe('snapshotBlocks, with a setter planted on Array.prototype', () => {
     try {
       const copied = snapshotBlocks({
         connection: { host: 'h', tls: { ca: ['a', 'b', 'c'] } }
-      } as never) as unknown as { connection: { tls: { ca: unknown[] } } }
+      } as never) as { connection: { tls: { ca: unknown[] } } }
 
       expect(Object.hasOwn(copied.connection.tls.ca, '0')).toBe(true)
       expect(copied.connection.tls.ca.length).toBe(3)

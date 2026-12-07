@@ -93,10 +93,8 @@ async function listen(server: Server): Promise<number> {
  * first error of the connection.
  */
 async function pingThrough(connection: Record<string, unknown>): Promise<string> {
-  const manager = new ConnectionManager(
-    resolveOptions({ connection } as unknown as BymaxCacheModuleOptions)
-  )
-  const client = manager.getClient() as unknown as {
+  const manager = new ConnectionManager(resolveOptions({ connection } as BymaxCacheModuleOptions))
+  const client = manager.getClient() as {
     ping: () => Promise<string>
     disconnect: () => void
     once: (event: string, listener: (error?: Error) => void) => void

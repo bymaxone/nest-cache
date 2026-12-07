@@ -150,7 +150,7 @@ describe('validateOptions — namespace and separator', () => {
       () =>
         validateOptions({
           connection: { host: 'h' },
-          keyEscaping: 'Strict' as unknown as 'strict'
+          keyEscaping: 'Strict' as 'strict'
         }),
       CACHE_ERROR_CODES.INVALID_NAMESPACE,
       {

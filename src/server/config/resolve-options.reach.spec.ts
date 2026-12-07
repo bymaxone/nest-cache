@@ -18,7 +18,7 @@ function clientOf(options: Record<string, unknown>): Redis | Cluster {
 
 /** The options a standalone client holds. */
 function held(client: Redis | Cluster): Record<string, unknown> {
-  return client.options as unknown as Record<string, unknown>
+  return client.options as Record<string, unknown>
 }
 
 /** tls options outside the first security group, each with a value of its own. */
@@ -104,7 +104,7 @@ describe('lists the driver walks are capped before they are copied', () => {
     ['cluster.nodes', { mode: 'cluster', cluster: { nodes: sparse(100_000_000) } }],
     ['scripts', { connection: { host: 'h' }, scripts: sparse(100_000_000) }]
   ])('refuses %s of 100 million entries', (option, options) => {
-    expect(() => resolveOptions(options as unknown as BymaxCacheModuleOptions)).toThrow(
+    expect(() => resolveOptions(options as BymaxCacheModuleOptions)).toThrow(
       expect.objectContaining({
         code: 'cache.invalid_options',
         details: expect.objectContaining({
@@ -214,9 +214,7 @@ describe('a list whose length is not a count is refused, never copied as empty',
       )
     )
   )('%s with length %s is refused', (option, length, make) => {
-    expect(() =>
-      resolveOptions(make(claiming(length)) as unknown as BymaxCacheModuleOptions)
-    ).toThrow(
+    expect(() => resolveOptions(make(claiming(length)) as BymaxCacheModuleOptions)).toThrow(
       expect.objectContaining({
         code: 'cache.invalid_options',
         details: expect.objectContaining({ reason: `${option} has an invalid length` })

@@ -14,7 +14,7 @@ function thenable<T>(
     then(resolve: (value: T) => void, reject: (error: unknown) => void) {
       settle(resolve, reject)
     }
-  } as unknown as Promise<T>
+  } as Promise<T>
 }
 
 describe('settleWithin on a thenable', () => {

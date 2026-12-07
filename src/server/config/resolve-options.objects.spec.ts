@@ -15,7 +15,7 @@ import { resolveOptions } from './default-options'
 type Tls = Record<string, unknown>
 
 const resolve = (options: Record<string, unknown>): BymaxCacheModuleOptions =>
-  resolveOptions(options as unknown as BymaxCacheModuleOptions) as BymaxCacheModuleOptions
+  resolveOptions(options as BymaxCacheModuleOptions) as BymaxCacheModuleOptions
 
 /** The tls object the options hand on for a standalone `tls`. */
 const heldTls = (tls: unknown): Tls =>
@@ -475,7 +475,7 @@ describe('cluster.options.scripts', () => {
   // Rule: it is kept as it is, for the driver to refuse; the copy neither turns it into an object nor drops it.
   it('keeps a definition that is not an object for the driver to refuse', () => {
     const held = (
-      resolve(cluster({ a: 'text', b: null, c: 5 })).cluster as unknown as {
+      resolve(cluster({ a: 'text', b: null, c: 5 })).cluster as {
         options: { scripts: Record<string, unknown> }
       }
     ).options.scripts

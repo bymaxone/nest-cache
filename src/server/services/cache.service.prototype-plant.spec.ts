@@ -121,10 +121,7 @@ describe('guardClient with a key planted on Object.prototype', () => {
   // refusing them would leave a connection open or a subscriber without its handler.
   it.each(['quit', 'disconnect', 'on'])('still runs %s', async (method) => {
     const client = fakeClient()
-    const guarded = guardClient(client) as unknown as Record<
-      string,
-      (...args: unknown[]) => unknown
-    >
+    const guarded = guardClient(client) as Record<string, (...args: unknown[]) => unknown>
 
     await planted('aNameNoListHolds', async () => guarded[method]?.('x'))
 

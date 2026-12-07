@@ -188,7 +188,7 @@ describe('validateRead', () => {
     ])(
       '%s accepts a matching value and rejects a mismatch with value-free details',
       async (_name, schema) => {
-        const typed = schema as unknown as StandardSchemaLike<User>
+        const typed = schema as StandardSchemaLike<User>
 
         await expect(validateRead(user, typed)).resolves.toEqual(user)
         const error = await rejectionOf(() =>
@@ -205,7 +205,7 @@ describe('validateRead', () => {
       const schema = z.object({ at: z.string().transform((s) => new Date(s)) })
       const out = (await validateRead(
         { at: '2026-01-01T00:00:00.000Z' },
-        schema as unknown as StandardSchemaLike<{ at: Date }>
+        schema as StandardSchemaLike<{ at: Date }>
       )) as { at: Date }
 
       expect(out.at).toBeInstanceOf(Date)

@@ -12,7 +12,7 @@ import { execTransaction } from './exec-transaction'
 
 /** A transaction whose `exec` settles as given. */
 function transaction(exec: () => Promise<unknown>): ChainableCommander {
-  return { exec } as unknown as ChainableCommander
+  return { exec } as ChainableCommander
 }
 
 /** The rejection ioredis gives `EXEC` when a queued command was refused. */

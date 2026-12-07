@@ -109,9 +109,7 @@ describe('plantSelfRestoring', () => {
       (key) => Object.getOwnPropertyDescriptor(Promise.prototype, key)?.enumerable
     )
     const forgedConstructor = Promise.prototype.constructor
-    const forgedThenSlot = Promise.prototype.then as unknown as (
-      resolve?: (v: unknown) => void
-    ) => void
+    const forgedThenSlot = Promise.prototype.then as (resolve?: (v: unknown) => void) => void
     const answers: unknown[] = []
     forgedThenSlot((answer) => answers.push(answer))
     forgedThenSlot()

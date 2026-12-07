@@ -37,9 +37,7 @@ function clientOf(make: () => Raw): {
   client: { options: Record<string, unknown>; disconnect: () => void }
   held: () => string
 } {
-  const manager = new ConnectionManager(
-    resolveOptions(make() as unknown as BymaxCacheModuleOptions)
-  )
+  const manager = new ConnectionManager(resolveOptions(make() as BymaxCacheModuleOptions))
   const client = manager.getClient() as unknown as {
     options: Record<string, unknown>
     disconnect: () => void

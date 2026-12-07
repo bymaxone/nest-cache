@@ -19,7 +19,7 @@ const build = (): ConnectionManager =>
   new ConnectionManager(
     resolveOptions({
       connection: { host: 'h', lazyConnect: true }
-    } as unknown as BymaxCacheModuleOptions)
+    } as BymaxCacheModuleOptions)
   )
 
 /** Plants `name` on `Object.prototype` for the length of `run`. */

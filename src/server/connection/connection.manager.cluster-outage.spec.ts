@@ -86,7 +86,7 @@ describe('ConnectionManager cluster mode with the cluster unreachable', () => {
   // Rule: it buffers its subscribe like the standalone subscriber does, whatever the data client does.
   it('gives the subscriber client an offline queue', () => {
     const manager = managerFor()
-    const subscriber = manager.createSubscriberClient() as unknown as {
+    const subscriber = manager.createSubscriberClient() as {
       options: { enableOfflineQueue: boolean }
       disconnect: () => void
     }
@@ -99,7 +99,7 @@ describe('ConnectionManager cluster mode with the cluster unreachable', () => {
   // Rule: the timeouts and retry cap fill in beside what they set, never replace it.
   it('merges the default redisOptions with the consumer redisOptions', () => {
     const manager = managerFor({ redisOptions: { commandTimeout: 123 } })
-    const client = manager.getClient() as unknown as {
+    const client = manager.getClient() as {
       options: { redisOptions: Record<string, unknown> }
       disconnect: () => void
     }

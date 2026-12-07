@@ -99,7 +99,7 @@ function outcome(raw: Raw): string {
   try {
     // showHidden and getters: connection, sentinel and cluster are non-enumerable accessors of the
     // resolved options, which a plain inspect neither lists nor evaluates.
-    return inspect(resolveOptions(raw as unknown as BymaxCacheModuleOptions), {
+    return inspect(resolveOptions(raw as BymaxCacheModuleOptions), {
       depth: 12,
       breakLength: Infinity,
       maxArrayLength: 50,
@@ -209,7 +209,7 @@ describe('a key the host did put', () => {
       }
     )
 
-    expect(resolveOptions(proxy as unknown as BymaxCacheModuleOptions).namespace).toBe('fromProxy')
+    expect(resolveOptions(proxy as BymaxCacheModuleOptions).namespace).toBe('fromProxy')
   })
 })
 
@@ -227,7 +227,7 @@ describe('a hook planted on Object.prototype', () => {
       const resolved = resolveOptions({
         connection: { host: 'h' },
         events: {}
-      } as unknown as BymaxCacheModuleOptions)
+      } as BymaxCacheModuleOptions)
 
       expect(Reflect.get(resolved.events as object, hook)).toBeUndefined()
       resolved.events?.onEvent?.('ready', {})
@@ -248,7 +248,7 @@ describe('a hook planted on Object.prototype', () => {
       const resolved = resolveOptions({
         connection: { host: 'h' },
         events: { [hook]: spy }
-      } as unknown as BymaxCacheModuleOptions)
+      } as BymaxCacheModuleOptions)
       const kept = Reflect.get(resolved.events as object, hook) as (...args: unknown[]) => void
 
       expect(typeof kept).toBe('function')
@@ -261,7 +261,7 @@ describe('a hook planted on Object.prototype', () => {
   it('leaves the bag alone when the host gave none', () => {
     const resolved = resolveOptions({
       connection: { host: 'h' }
-    } as unknown as BymaxCacheModuleOptions)
+    } as BymaxCacheModuleOptions)
 
     expect(resolved.events).toBeUndefined()
   })
@@ -322,12 +322,12 @@ describe('the copies of the options', () => {
       ]
     ]
   ])('have no prototype, in the %s options', (_label, raw, visited) => {
-    const resolved = resolveOptions(raw as unknown as BymaxCacheModuleOptions)
+    const resolved = resolveOptions(raw as BymaxCacheModuleOptions)
     const found: Array<[string, object]> = []
     // By every own name, not Object.entries: `connection`, `sentinel` and `cluster` are non-enumerable
     // accessors of the resolved options, which Object.entries skips.
     for (const key of Object.getOwnPropertyNames(resolved)) {
-      walk((resolved as unknown as Raw)[key], key, found)
+      walk((resolved as Raw)[key], key, found)
     }
     const withPrototype = found.filter(([, object]) => Reflect.getPrototypeOf(object) !== null)
 

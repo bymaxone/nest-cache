@@ -15,8 +15,9 @@ type Tls = Record<string, unknown>
 /** The tls object the options hand on for a standalone `tls`. */
 const heldTls = (tls: unknown): Tls =>
   (
-    resolveOptions({ connection: { host: 'h', tls } } as unknown as BymaxCacheModuleOptions)
-      .connection as { tls: Tls }
+    resolveOptions({ connection: { host: 'h', tls } } as BymaxCacheModuleOptions).connection as {
+      tls: Tls
+    }
   ).tls
 
 /** The refusal a call is expected to throw: the exact reason. */
@@ -146,7 +147,7 @@ describe('the same material in the other tls objects', () => {
         nodes: [{ host: 'a', port: 7000 }],
         options: { redisOptions: { tls: { ca }, sentinelTLS: { ca: sentinelCa } } }
       }
-    } as unknown as BymaxCacheModuleOptions)
+    } as BymaxCacheModuleOptions)
     ca.push('later')
     sentinelCa.push('later')
     const node = resolved.cluster?.options?.redisOptions as { tls: Tls; sentinelTLS: Tls }

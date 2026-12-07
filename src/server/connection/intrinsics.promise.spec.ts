@@ -57,7 +57,7 @@ describe('NativePromise baseline', () => {
   it('loads and keeps the intrinsic when the global Promise is a subclass', () => {
     // Arrange
     class Wrapped<T> extends RealPromise<T> {}
-    globalThis.Promise = Wrapped as unknown as PromiseConstructor
+    globalThis.Promise = Wrapped as PromiseConstructor
 
     // Act
     const { NativePromise } = loadIntrinsics()
