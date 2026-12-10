@@ -22,7 +22,9 @@ function reachable(root: string, entries: readonly string[]): string[] {
     const file = pending.pop() as string
     if (seen.has(file)) continue
     seen.add(file)
-    for (const { fileName } of ts.preProcessFile(readFileSync(file, 'utf8')).importedFiles) {
+    const source = readFileSync(file, 'utf8')
+    // The third argument makes the scan report `require()` calls too.
+    for (const { fileName } of ts.preProcessFile(source, true, true).importedFiles) {
       if (!fileName.startsWith('.')) continue
       const base = resolve(dirname(file), fileName)
       const target = [`${base}.ts`, join(base, 'index.ts'), base].find((candidate) =>
@@ -62,7 +64,8 @@ describe('test helpers stay out of the package', () => {
     ['an import', "import { h } from '../test-helpers/h'\n"],
     ['a type-only import', "import type { H } from '../test-helpers/h'\n"],
     ['a re-export', "export * from '../test-helpers/h'\n"],
-    ['a dynamic import', "export const load = () => import('../test-helpers/h')\n"]
+    ['a dynamic import', "export const load = () => import('../test-helpers/h')\n"],
+    ['a require call', "export const h = require('../test-helpers/h')\n"]
   ])('reports a helper reached through %s', (_name, text) => {
     const root = mkdtempSync(join(tmpdir(), 'helpers-private-spec-'))
     try {
