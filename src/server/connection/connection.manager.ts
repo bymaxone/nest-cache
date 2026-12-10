@@ -168,7 +168,8 @@ export class ConnectionManager implements OnModuleInit, OnApplicationShutdown {
 
   static {
     openHandover = (manager): void => {
-      manager.#takesClose = true
+      // The token may hold an application's substitute, which has no such field to write.
+      if (#takesClose in manager) manager.#takesClose = true
     }
     handOverClose = (manager, closing): boolean => {
       if (!(#takesClose in manager) || !manager.#takesClose) return false

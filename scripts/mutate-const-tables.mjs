@@ -38,11 +38,13 @@
  *           argument is replaced by the mutated file's path relative to the root, and the
  *           environment variable MUTATED_FILE holds the same path.
  *
- * Example: node scripts/mutate-const-tables.mjs --only default-ttls -- pnpm exec jest \
+ * Example: NODE_OPTIONS=--experimental-vm-modules node scripts/mutate-const-tables.mjs \
+ *   --only default-ttls -- pnpm exec jest \
  *   --config jest.mutants.config.ts --findRelatedTests {file} --coverage=false --silent \
  *   --passWithNoTests
  *
- * The Jest example needs `--passWithNoTests`: the baseline replaces `{file}` with nothing, and a
+ * The Jest example needs the Node flag to load an ESM dependency: without it a spec that imports one
+ * fails before any assertion, and its mutant counts as killed. It also needs `--passWithNoTests`: the baseline replaces `{file}` with nothing, and a
  * table with no related test must pass, so that its mutants are reported as survivors.
  *
  * Exit codes: 0 every mutant was killed (or there is no table), 1 at least one survived, 2 usage

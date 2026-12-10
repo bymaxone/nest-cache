@@ -11,8 +11,8 @@ reporting process described in [SECURITY.md](./SECURITY.md).
 
 ## Prerequisites
 
-- Node.js >= 24
-- pnpm 11.20.0 (`corepack enable`; the version is pinned by `packageManager`)
+- Node.js >= 26
+- pnpm 12.28.0 (`npm install -g pnpm@12.28.0`; the version is pinned by `packageManager`)
 
 ## Getting started
 
@@ -47,9 +47,9 @@ All of the following must pass:
 - **Admin read-only** — `scripts/check-admin-readonly.mjs`: the `./admin` subpath issues no mutating Redis command
 - **Admin types** — `scripts/check-admin-types.mjs`: the `./admin` subpath reaches Redis only through `IRedisReader`, whose `call` takes the `AdminReadCommand` union
 - **Coverage** — 100% statements / branches / functions / lines
-- **Build** — tsup produces ESM + CJS + `.d.ts` for every subpath
+- **Build** — tsup produces ESM + `.d.ts` for every subpath
 - **Size** — every subpath stays within the budget in `scripts/check-size.mjs`
-- **Exports** — `attw --pack .` resolves every subpath under each module-resolution mode
+- **Exports** — `attw --pack . --profile esm-only` resolves every subpath under the ES module resolution modes
 
 Mutation testing is not run on pull requests. It runs after merge on `main` and in a
 weekly cold run (`mutation-full.yml`); run `pnpm mutation:full` before tagging a release.

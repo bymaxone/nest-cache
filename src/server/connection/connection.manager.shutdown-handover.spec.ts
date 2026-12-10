@@ -205,6 +205,22 @@ describe('shutdown of the main client and the subscriber together', () => {
     expect(closed).toBe(true)
   })
 
+  /** An application may substitute the exported manager; announcing the shutdown must not fail on it. */
+  it('announces the shutdown to a substituted connection manager without an error', async () => {
+    const logged = jest.spyOn(Logger, 'error').mockImplementation(() => undefined)
+    const moduleRef = await Test.createTestingModule({
+      imports: [BymaxCacheModule.forRoot({ connection: { host: 'h' }, namespace: 'handover' })]
+    })
+      .overrideProvider(ConnectionManager)
+      .useValue({})
+      .compile()
+    const app = await moduleRef.init()
+
+    await app.close()
+
+    expect(logged).not.toHaveBeenCalled()
+  })
+
   /** Outside an announced shutdown nobody would await a handed close, and one is all it takes. */
   it('takes one handed-over close, and only once the shutdown is announced', async () => {
     const moduleRef = await Test.createTestingModule({
