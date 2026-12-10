@@ -6,7 +6,7 @@
  * tsup builds without minifying, so esbuild leaves every JSDoc block and `//` comment in
  * `dist/**\/index.mjs`. About half of those bundles' brotli size is that prose,
  * which a consumer's runtime never reads: the documentation people see in an editor comes from
- * the `.d.ts` and `.d.cts` files, and this script never touches them.
+ * the `.d.ts` files, and this script never touches them.
  *
  * What is removed and what is kept:
  * - Every comment goes, and a line that held only a comment goes with it, so the code keeps its
