@@ -9,7 +9,7 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 ## [1.4.0] - 2026-12-09
 
-**Breaking: this release supports the newest platform only.** The change is in where the package runs and how it is loaded: every `.d.ts` declaration file is byte for byte the one of 1.3.3, and so is every `.mjs` bundle except the server's, which differs only in the exception and shutdown changes noted below.
+**Breaking: this release supports the newest platform only.** The change is in where the package runs and how it is loaded: no declaration differs from 1.3.3 (the server's `.d.ts` differs only in two doc comments), and every `.mjs` bundle is byte for byte the one of 1.3.3 except the server's, which differs only in the exception and shutdown changes noted below.
 
 ### Changed
 
