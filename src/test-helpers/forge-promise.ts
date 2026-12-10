@@ -5,6 +5,8 @@
  * awaits anything else, because the runner awaits through the same `then`.
  */
 
+import { promiseHooks } from 'node:v8'
+
 /** The intrinsic `Promise.race`, captured before any row replaces it. */
 export const realRace = Promise.race
 /** The intrinsic `Promise.all`, captured before any row replaces it. */
@@ -107,3 +109,71 @@ export function plantSelfRestoring(value: unknown): { reads: () => number } {
   slot('then', realThen, (resolve?: (answer: unknown) => unknown): void => void resolve?.(value))
   return { reads: () => reads }
 }
+
+/** A `then` on `Array.prototype`, which the guard refuses and which answers `'forged'` for any array resolved. */
+export function plantForgingThen(): void {
+  Object.defineProperty(Array.prototype, 'then', {
+    configurable: true,
+    value: (resolve: (value: unknown) => void): void => resolve('forged')
+  })
+}
+
+/** Takes the planted `then` off `Array.prototype`. */
+export function removeForgingThen(): void {
+  Reflect.deleteProperty(Array.prototype, 'then')
+}
+
+/** How `promise` ended, with the handler attached now, before a row plants anything. */
+export function outcomeOf(
+  promise: Promise<unknown>
+): Promise<{ settled: 'resolved' | 'rejected'; value: unknown }> {
+  return new RealPromise((resolve) => {
+    realThen.call(
+      promise,
+      (value: unknown) => resolve({ settled: 'resolved', value }),
+      (value: unknown) => resolve({ settled: 'rejected', value })
+    )
+  })
+}
+
+/** A promise a row settles when it chooses to. */
+export function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
+  let resolve: (value: T) => void = () => undefined
+  const promise = new RealPromise<T>((settle) => {
+    resolve = settle
+  })
+  return { promise, resolve }
+}
+
+/** Lets every microtask already queued run. */
+export function turn(): Promise<void> {
+  return new RealPromise<void>((resolve) => setImmediate(resolve))
+}
+
+/**
+ * Plays a host that observes promises: calls `act` once, with the first promise whose creation stack matches
+ * `where`, synchronously at its creation. It is how a row runs code between two statements that call none.
+ *
+ * @returns Stops the observation.
+ */
+export function onPromiseCreated(
+  where: RegExp,
+  act: (promise: Promise<unknown>) => void
+): () => void {
+  let done = false
+  const stop = promiseHooks.onInit((promise) => {
+    if (done || !where.test(String(new Error().stack))) return
+    done = true
+    act(promise)
+  }) as () => void
+  return stop
+}
+
+/** The creation of the promise of the inner wait that each of these functions of `settle.ts` starts. */
+export const INNER_WAIT_OF = {
+  settleWithin: /at \S*settle\.ts:\d+:\d+\)?\n +at settleWithin /,
+  awaitAll: /at \S*settle\.ts:\d+:\d+\)?\n +at awaitAll /
+} as const
+
+/** The creation of the promise that carries the outcome of `settleWithin`. */
+export const OUTCOME_OF_SETTLE_WITHIN = /at new Promise \(<anonymous>\)\n +at settleWithin /

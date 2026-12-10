@@ -5,6 +5,14 @@
  * command still fails the caller, and a faulty observer never changes what the command returned.
  */
 import { completed, found, reportOperation, trackOperation } from './track-operation'
+import { CACHE_ERROR_CODES } from '../errors/cache-error-codes'
+import {
+  deferred,
+  outcomeOf,
+  plantForgingThen,
+  removeForgingThen,
+  turn
+} from '../../test-helpers/forge-promise'
 
 describe('trackOperation', () => {
   // Scenario: a command that resolves, with no classifier.
@@ -95,5 +103,39 @@ describe('trackOperation', () => {
 describe('reportOperation', () => {
   it('does nothing when there are no events', () => {
     expect(() => reportOperation(undefined, 'get', 'hit')).not.toThrow()
+  })
+})
+
+describe('trackOperation under a then planted around its await', () => {
+  const REFUSED = { settled: 'rejected', value: { code: CACHE_ERROR_CODES.INVALID_OPTIONS } }
+
+  // Rule: with or without an observer, a defect present before the command is awaited fails the operation, even
+  // when it is gone before the command answers.
+  it.each([
+    ['unobserved', undefined],
+    ['observed', { onOperation: (): void => undefined }]
+  ])('refuses an %s command when the defect is there before the await only', async (_n, events) => {
+    const reply = deferred<string>()
+
+    plantForgingThen()
+    const pending = trackOperation(events, 'get', () => reply.promise)
+    removeForgingThen()
+    const outcome = outcomeOf(pending)
+    reply.resolve('v')
+
+    expect(await outcome).toMatchObject(REFUSED)
+  })
+
+  // Rule: an unobserved command whose reply arrives under a defect planted during the wait is not handed over.
+  it('refuses an unobserved reply that arrives under a defect', async () => {
+    const reply = deferred<string>()
+    const outcome = outcomeOf(trackOperation(undefined, 'get', () => reply.promise))
+
+    plantForgingThen()
+    reply.resolve('v')
+    await turn()
+    removeForgingThen()
+
+    expect(await outcome).toMatchObject(REFUSED)
   })
 })

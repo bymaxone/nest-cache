@@ -9,6 +9,7 @@ import type { ChainableCommander } from 'ioredis'
 import { CACHE_ERROR_CODES } from '../errors/cache-error-codes'
 import { CacheException } from '../errors/cache.exception'
 import { execTransaction } from './exec-transaction'
+import { plantForgingThen, removeForgingThen } from '../../test-helpers/forge-promise'
 
 /** A transaction whose `exec` settles as given. */
 function transaction(exec: () => Promise<unknown>): ChainableCommander {
@@ -66,6 +67,27 @@ describe('execTransaction', () => {
     )
 
     expect(failure).toBe(error)
+  })
+
+  // Scenario: `exec` answers with a thenable, which the client guard passes on unwrapped; reading its `then`
+  // plants a defect that the next read removes.
+  // Rule: the transaction checks before its own await, so the replies are not read under that defect.
+  it('refuses a defect that is there before its await only', async () => {
+    let reads = 0
+    const replies = {
+      get then(): (resolve: (value: unknown) => void) => void {
+        reads += 1
+        if (reads === 1) plantForgingThen()
+        else removeForgingThen()
+        return (resolve) => resolve([[null, 'OK']])
+      }
+    } as unknown as Promise<unknown>
+
+    const failure = await execTransaction(transaction(() => replies))
+      .catch((error: unknown) => error)
+      .finally(removeForgingThen)
+
+    expect(failure).toMatchObject({ code: CACHE_ERROR_CODES.INVALID_OPTIONS })
   })
 
   it('rejects with CONNECTION_LOST when EXEC answers nothing', async () => {
