@@ -1377,18 +1377,18 @@ Zero transitive deps; everything is peer.
 > `peerDependenciesMeta.optional` block was removed. Marking the NestJS peers optional
 > broke server-subpath resolution in consumers (proven by the dogfood smoke test).
 
-| Peer               | Version   | Why                                                                      |
-| ------------------ | --------- | ------------------------------------------------------------------------ |
-| `@nestjs/common`   | `^12.6.0` | Decorators (`@Injectable`, `@Inject`, `@Optional`, `@Global`), lifecycle |
-| `@nestjs/core`     | `^12.6.0` | NestJS runtime peer; not imported directly by library sources            |
-| `ioredis`          | `^6.0.0`  | Redis client with TLS, sentinel, cluster support                         |
-| `reflect-metadata` | `^0.2.0`  | NestJS decorators                                                        |
+| Peer               | Version   | Why                                                           |
+| ------------------ | --------- | ------------------------------------------------------------- |
+| `@nestjs/common`   | `^12.6.0` | Decorators, lifecycle                                         |
+| `@nestjs/core`     | `^12.6.0` | NestJS runtime peer; not imported directly by library sources |
+| `ioredis`          | `^6.0.0`  | Redis client with TLS, sentinel, cluster support              |
+| `reflect-metadata` | `^0.2.0`  | NestJS decorators                                             |
 
 `ioredis` is the only functional dep; the rest is standard for any NestJS project.
 
 ### 14.3 `devDependencies`
 
-- `ioredis-mock ^8` — unit tests without real Redis
+- `ioredis-mock ^9` — unit tests without real Redis
 - `testcontainers ^12` — e2e tests with real Redis
 
 ### 14.4 `engines` and `packageManager`
