@@ -92,7 +92,7 @@ public, MIT, zero-runtime-dependency package.
 - `exports` declares `types` and `default` for every subpath, and nothing else: no
   `import`/`require` split, `main`, `module` or `typesVersions`. `default` lets `require()`
   load the ES module on every supported Node. `pnpm check:exports` runs
-  `attw --profile esm-only`, which skips the two CommonJS resolution modes the package
+  `attw --profile esm-only`, which skips the CommonJS resolution modes the package
   does not support — never widen the skip beyond that profile to silence a row.
 - Jest and Stryker run with `--experimental-vm-modules`: NestJS 12 is ESM only, and
   without the flag Jest cannot load it.

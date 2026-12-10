@@ -9,13 +9,13 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 ## [1.4.0] - 2026-12-09
 
-**Breaking: this release supports the newest platform only.** The change is in where the package runs and how it is loaded: no declaration differs from 1.3.3 (the server's `.d.ts` differs only in two doc comments), and every `.mjs` bundle is byte for byte the one of 1.3.3 except the server's, which differs only in the exception and shutdown changes noted below.
+**Breaking: this release supports the newest platform only.** The change is in where the package runs and how it is loaded: no declaration differs from 1.3.3 (the server's `.d.ts` differs only in doc comments), and every `.mjs` bundle is byte for byte the one of 1.3.3 except the server's, which differs only in the exception and shutdown changes noted below.
 
 ### Changed
 
 - **Node.js 26 or later** is required (`engines.node` is `>=26.0.0`). Node.js 24 is no longer supported.
 - **NestJS 12 only:** `@nestjs/common` and `@nestjs/core` are peers at `^12.6.0`. NestJS 11 is no longer accepted.
-- **ES modules only:** the CommonJS bundles (`.cjs`) and their declarations (`.d.cts`) are gone, `exports` declares `types` and `default` for each subpath, and `main`, `module` and `typesVersions` are removed. `require()` still loads the package, as the same ES module, through Node's `require(esm)`. A TypeScript project on `moduleResolution: node` (`node10`) cannot resolve it.
+- **ES modules only:** the CommonJS bundles (`.cjs`) and their declarations (`.d.cts`) are gone, `exports` declares `types` and `default` for each subpath, and `main`, `module` and `typesVersions` are removed. `require()` still loads the package, as the same ES module, through Node's `require(esm)`. A TypeScript project on `moduleResolution: node` (`node10`) cannot resolve its subpaths.
 - The package is built and tested with TypeScript 7 (type-check), with TypeScript 6 for the tools that need its programmatic API, including the declaration build.
 
 #### Apply to a derived backend
