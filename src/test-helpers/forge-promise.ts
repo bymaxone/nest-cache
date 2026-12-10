@@ -138,7 +138,7 @@ export function outcomeOf(
 
 /** A promise a row settles when it chooses to. */
 export function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
-  let resolve: (value: T) => void = () => undefined
+  let resolve!: (value: T) => void
   const promise = new RealPromise<T>((settle) => {
     resolve = settle
   })
