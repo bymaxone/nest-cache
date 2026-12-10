@@ -7,6 +7,29 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-09
+
+**Breaking: this release supports the newest platform only.** The change is in where the package runs and how it is loaded: every `.d.ts` declaration file is byte for byte the one of 1.3.3, and so is every `.mjs` bundle except the server's, which differs only in the exception and shutdown changes noted below.
+
+### Changed
+
+- **Node.js 26 or later** is required (`engines.node` is `>=26.0.0`). Node.js 24 is no longer supported.
+- **NestJS 12 only:** `@nestjs/common` and `@nestjs/core` are peers at `^12.6.0`. NestJS 11 is no longer accepted.
+- **ES modules only:** the CommonJS bundles (`.cjs`) and their declarations (`.d.cts`) are gone, `exports` declares `types` and `default` for each subpath, and `main`, `module` and `typesVersions` are removed. `require()` still loads the package, as the same ES module, through Node's `require(esm)`. A TypeScript project on `moduleResolution: node` (`node10`) cannot resolve it.
+- The package is built and tested with TypeScript 7 (type-check), with TypeScript 6 for the tools that need its programmatic API, including the declaration build.
+
+#### Apply to a derived backend
+
+1. Run on Node.js 26 or later and move the application to NestJS 12.6 or later.
+2. Set `moduleResolution` to `nodenext` or `bundler`. An application compiled to CommonJS keeps loading the package through `require()`; type-check it with `module` set to `nodenext`.
+3. Under Jest, run with `node --experimental-vm-modules`: NestJS 12 is itself ESM only.
+4. `./metrics`, `./observability` and `./idempotency` use `@bymax-one/nest-core`. Use a release of it that accepts NestJS 12.
+
+No export or type changes.
+
+- Closing the main client and the Pub/Sub subscriber still takes about one `shutdownTimeoutMs` on NestJS 12, which runs the shutdown hooks one dependency level at a time: the two clients close side by side.
+- `CacheException` assigns `cause` unconditionally. NestJS 12 declares `cause` on `HttpException`, so every instance already has the property; what a caller reads is the same.
+
 ## [1.3.3] - 2026-12-07
 
 Documentation only: `dist/` is the same as 1.3.2.
@@ -1343,7 +1366,8 @@ type or export moved.
 - Published with npm OIDC provenance — no long-lived tokens
 - Zero direct runtime dependencies (`dependencies: {}`) — `ioredis` and NestJS via peer deps
 
-[Unreleased]: https://github.com/bymaxone/nest-cache/compare/v1.3.3...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-cache/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/bymaxone/nest-cache/compare/v1.3.3...v1.4.0
 [1.3.3]: https://github.com/bymaxone/nest-cache/compare/v1.3.2...v1.3.3
 [1.3.2]: https://github.com/bymaxone/nest-cache/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/bymaxone/nest-cache/compare/v1.3.0...v1.3.1

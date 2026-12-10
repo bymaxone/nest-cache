@@ -105,7 +105,7 @@ their rejections inside them.
 
 ## Supported Versions
 
-Only the latest minor (currently `1.3.x`) receives security fixes. Earlier versions are not
+Only the latest minor (currently `1.4.x`) receives security fixes. Earlier versions are not
 supported: upgrade to the latest minor.
 
 ## Security Practices

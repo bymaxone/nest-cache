@@ -143,7 +143,7 @@ In a multi-tenant SaaS architecture, Redis appears as the foundation of nearly a
 2. **`OnModuleInit`** — `ConnectionManager` creates `Redis()` and, unless `lazyConnect` is set, waits for `'ready'`. Registered Lua scripts are preloaded at `OnApplicationBootstrap` (skipped when `lazyConnect` is set).
 3. **Normal operation** — `CacheService` delegates to `ConnectionManager.getClient()`.
 4. **Events** (`connect`, `ready`, `error`, `close`, `reconnecting`, `end`) propagated to the `events.onEvent` callback.
-5. **`OnApplicationShutdown`** — runs after the HTTP server has stopped, so requests in flight keep their connection; `quit()` with `shutdownTimeoutMs`; if it exceeds, force `disconnect()`.
+5. **`OnApplicationShutdown`** — runs after the HTTP server has stopped, so requests in flight keep their connection; `quit()` with `shutdownTimeoutMs`; if it exceeds, force `disconnect()`. The Pub/Sub subscriber closes alongside the main client, so both together take about one `shutdownTimeoutMs`.
 
 ### 2.3 Client Multiplexing
 

@@ -4,7 +4,7 @@
  * @layer scripts
  *
  * tsup builds without minifying, so esbuild leaves every JSDoc block and `//` comment in
- * `dist/**\/index.mjs` and `index.cjs`. About half of those bundles' brotli size is that prose,
+ * `dist/**\/index.mjs`. About half of those bundles' brotli size is that prose,
  * which a consumer's runtime never reads: the documentation people see in an editor comes from
  * the `.d.ts` and `.d.cts` files, and this script never touches them.
  *
@@ -39,7 +39,7 @@ import { fileURLToPath } from 'node:url'
 const require = createRequire(import.meta.url)
 const ts = require('typescript')
 
-const BUNDLE_FILE_RE = /^index\.(mjs|cjs)$/
+const BUNDLE_FILE_RE = /^index\.mjs$/
 const KEPT_COMMENT_RE = /^\/\*!|^\/\/!|@license|@preserve|__PURE__|__NO_SIDE_EFFECTS__|^\/\/ src\//
 
 /** Characters that never join the character next to them into a longer token. */
@@ -65,7 +65,7 @@ function needsSpace(left, right) {
 /**
  * Removes the comments of one bundle.
  *
- * @param {string} source - Contents of a `.mjs` or `.cjs` bundle.
+ * @param {string} source - Contents of a `.mjs` bundle.
  * @returns {string} The same code without its comments, apart from the kept ones.
  */
 export function stripComments(source) {
@@ -143,7 +143,7 @@ export function sameProgram(before, after) {
   return printProgram(before) === printProgram(after)
 }
 
-/** The `index.mjs` and `index.cjs` files under `root`, never a declaration file. */
+/** The `index.mjs` files under `root`, never a declaration file. */
 function bundleFiles(root) {
   const found = []
   const walk = (dir) => {
@@ -170,7 +170,7 @@ export function stripDirectory(root, strip = stripComments) {
   if (paths.length === 0) {
     return {
       ok: false,
-      message: `No index.mjs or index.cjs under ${root}: run the build first.`,
+      message: `No index.mjs under ${root}: run the build first.`,
       files: []
     }
   }

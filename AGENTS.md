@@ -84,20 +84,18 @@ public, MIT, zero-runtime-dependency package.
 
 ## 6. Build and Publish
 
-- tsup → 3 subpaths, ESM + CJS + `.d.ts`/`.d.cts`, `sideEffects: false`, peers
+- tsup → every subpath, ESM only (`.mjs` + `.d.ts`), `sideEffects: false`, peers
   external. Not minified.
 - `files` allowlist publishes only `dist` + metadata. `pnpm size` gate +
   `pnpm check:exports` + `dogfood-smoke-test.mjs` before tagging. Release via
   OIDC provenance.
-- `exports` declares `types` **per condition** — `import` → `.d.ts`, `require` →
-  `.d.cts`. A single shared `types` key makes CommonJS consumers resolve ESM
-  declarations, because `"type": "module"` marks plain `.d.ts` as ESM.
-- Subpaths need a `typesVersions` entry on top of `exports`. The
-  `moduleResolution: node` algorithm predates `exports` and ignores it, so
-  without `typesVersions` a consumer on that setting (the Nest CLI default when
-  `module: commonjs` is set with no explicit `moduleResolution`) cannot find the
-  subpath's types. `pnpm check:exports` runs the strict `attw` profile, which
-  covers that mode — never weaken it with `--profile` to silence a row.
+- `exports` declares `types` and `default` for every subpath, and nothing else: no
+  `import`/`require` split, `main`, `module` or `typesVersions`. `default` lets `require()`
+  load the ES module on every supported Node. `pnpm check:exports` runs
+  `attw --profile esm-only`, which skips the two CommonJS resolution modes the package
+  does not support — never widen the skip beyond that profile to silence a row.
+- Jest and Stryker run with `--experimental-vm-modules`: NestJS 12 is ESM only, and
+  without the flag Jest cannot load it.
 
 ## 7. Common Pitfalls
 

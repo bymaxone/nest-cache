@@ -12,7 +12,7 @@
  * - the main entry never loads `/admin`, by an import of its subpath or by its service inlined;
  * - `/shared` loads no package at all.
  *
- * Both the ESM and the CommonJS bundle of each entry are scanned, and a missing bundle is a problem.
+ * The bundle of each entry is scanned, and a missing bundle is a problem.
  *
  * Usage: node scripts/check-import-graph.mjs [distDir]   (default: ./dist)
  */
@@ -28,9 +28,6 @@ const PEERS = ['@bymax-one/nest-core', 'prom-client']
 
 /** Entries that must not load a peer. */
 const PEER_FREE = ['server', 'admin', 'shared', 'idempotency']
-
-/** The bundle formats every entry ships. */
-const FORMATS = ['mjs', 'cjs']
 
 /**
  * Whether a specifier names a package or one of its subpaths.
@@ -51,30 +48,26 @@ export function importGraphProblems(distDir) {
   const problems = []
   const entries = ['server', 'admin', 'shared', 'metrics', 'observability', 'idempotency']
   for (const entry of entries) {
-    for (const format of FORMATS) {
-      const file = join(distDir, entry, `index.${format}`)
-      if (!existsSync(file)) {
-        problems.push(
-          `${entry}: ${entry}/index.${format} is missing, so its imports cannot be checked`
-        )
-        continue
+    const file = join(distDir, entry, 'index.mjs')
+    if (!existsSync(file)) {
+      problems.push(`${entry}: ${entry}/index.mjs is missing, so its imports cannot be checked`)
+      continue
+    }
+    const text = readFileSync(file, 'utf8')
+    const specifiers = [...text.matchAll(SPECIFIER)].map((match) => match[2])
+    for (const specifier of specifiers) {
+      if (PEER_FREE.includes(entry) && PEERS.some((peer) => isPackage(specifier, peer))) {
+        problems.push(`${entry}/index.mjs loads the optional peer ${specifier}`)
       }
-      const text = readFileSync(file, 'utf8')
-      const specifiers = [...text.matchAll(SPECIFIER)].map((match) => match[2])
-      for (const specifier of specifiers) {
-        if (PEER_FREE.includes(entry) && PEERS.some((peer) => isPackage(specifier, peer))) {
-          problems.push(`${entry}/index.${format} loads the optional peer ${specifier}`)
-        }
-        if (entry === 'server' && isPackage(specifier, '@bymax-one/nest-cache/admin')) {
-          problems.push(`server/index.${format} loads the admin subpath`)
-        }
-        if (entry === 'shared') {
-          problems.push(`shared/index.${format} loads ${specifier}, and it must load no package`)
-        }
+      if (entry === 'server' && isPackage(specifier, '@bymax-one/nest-cache/admin')) {
+        problems.push('server/index.mjs loads the admin subpath')
       }
-      if (entry === 'server' && text.includes('CacheAdminService')) {
-        problems.push(`server/index.${format} has the admin service inlined`)
+      if (entry === 'shared') {
+        problems.push(`shared/index.mjs loads ${specifier}, and it must load no package`)
       }
+    }
+    if (entry === 'server' && text.includes('CacheAdminService')) {
+      problems.push('server/index.mjs has the admin service inlined')
     }
   }
   return problems

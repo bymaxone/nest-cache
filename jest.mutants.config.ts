@@ -1,6 +1,6 @@
 import type { Config } from 'jest'
 
-// Explicit `.ts` extension: Node 24 loads this config as ESM, whose relative imports need it.
+// Explicit `.ts` extension: Node 26 loads this config as ESM, whose relative imports need it.
 import base from './jest.config.ts'
 
 /**

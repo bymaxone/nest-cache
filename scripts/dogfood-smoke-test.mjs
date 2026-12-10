@@ -40,27 +40,17 @@ let consumerDir
 
 const EXPECTED_DIST_FILES = [
   'dist/server/index.mjs',
-  'dist/server/index.cjs',
   'dist/server/index.d.ts',
-  'dist/server/index.d.cts',
   'dist/shared/index.mjs',
-  'dist/shared/index.cjs',
   'dist/shared/index.d.ts',
-  'dist/shared/index.d.cts',
   'dist/admin/index.mjs',
-  'dist/admin/index.cjs',
+  'dist/admin/index.d.ts',
   'dist/metrics/index.mjs',
-  'dist/metrics/index.cjs',
   'dist/metrics/index.d.ts',
-  'dist/metrics/index.d.cts',
   'dist/observability/index.mjs',
-  'dist/observability/index.cjs',
   'dist/observability/index.d.ts',
-  'dist/observability/index.d.cts',
   'dist/idempotency/index.mjs',
-  'dist/idempotency/index.cjs',
-  'dist/idempotency/index.d.ts',
-  'dist/idempotency/index.d.cts'
+  'dist/idempotency/index.d.ts'
 ]
 
 const EXPECTED_SERVER_EXPORTS = [
@@ -132,71 +122,41 @@ for (const name of EXPECTED_SHARED_EXPORTS) {
   }
 }
 
-// ── 4. CJS exports ──────────────────────────────────────────────────────────
+// ── 4. Optional peers stay out of every entry but `./metrics` and `./observability` ──
 
-section('4. CJS exports — server')
-const { createRequire } = await import('node:module')
-const req = createRequire(import.meta.url)
-const serverCjs = req(resolve(ROOT, 'dist/server/index.cjs'))
-for (const name of EXPECTED_SERVER_EXPORTS) {
-  if (name in serverCjs) {
-    pass(`cjs export ${name}`)
-  } else {
-    fail(`Missing CJS export: ${name}`)
-  }
-}
-
-// ── 4b. CJS exports — shared subpath ────────────────────────────────────────
-
-section('4b. CJS exports — shared')
-const sharedCjs = req(resolve(ROOT, 'dist/shared/index.cjs'))
-for (const name of EXPECTED_SHARED_EXPORTS) {
-  if (name in sharedCjs) {
-    pass(`cjs export ${name}`)
-  } else {
-    fail(`Missing CJS export (shared): ${name}`)
-  }
-}
-
-// ── 4c. Optional peers stay out of every entry but `./metrics` and `./observability` ──
-
-section('4c. Optional peers load only through ./metrics and ./observability')
+section('4. Optional peers load only through ./metrics and ./observability')
 const OPTIONAL_PEERS = ['@bymax-one/nest-core', 'prom-client']
-// A resolve hook records every specifier the loader is asked for, in ESM and CJS alike, so the
-// check holds for the entry's whole import graph rather than for its top-level imports.
+// A resolve hook records every specifier the loader is asked for, so the check holds for the
+// entry's whole import graph rather than for its top-level imports.
 const PROBE = `
-import { registerHooks } from 'node:module'
+import { createRequire, registerHooks } from 'node:module'
 const seen = new Set()
 registerHooks({ resolve(specifier, context, next) { seen.add(specifier); return next(specifier, context) } })
-const [mode, file] = process.argv.slice(1)
-if (mode === 'esm') await import(file); else (await import('node:module')).createRequire(import.meta.url)(file)
+const imported = await import(process.argv[1])
+const required = createRequire(process.cwd() + '/probe.cjs')(process.argv[1])
+if (Object.keys(imported).join() !== Object.keys(required).join()) process.exit(6)
 process.stdout.write(JSON.stringify([...seen]))
 `
 for (const entry of ['server', 'admin', 'shared', 'metrics', 'observability', 'idempotency']) {
-  for (const [mode, ext] of [
-    ['esm', 'mjs'],
-    ['cjs', 'cjs']
-  ]) {
-    const run = spawnSync(
-      process.execPath,
-      ['--input-type=module', '-e', PROBE, mode, resolve(ROOT, `dist/${entry}/index.${ext}`)],
-      { cwd: ROOT, encoding: 'utf8' }
-    )
-    if (run.status !== 0) {
-      fail(`${entry} (${mode}) did not load: ${run.stderr.trim().split('\n')[0]}`)
-      continue
-    }
-    const loaded = OPTIONAL_PEERS.filter((peer) =>
-      JSON.parse(run.stdout).some((id) => id === peer || id.startsWith(`${peer}/`))
-    )
-    const expected = entry === 'metrics' || entry === 'observability' ? OPTIONAL_PEERS : []
-    if (JSON.stringify(loaded) === JSON.stringify(expected)) {
-      pass(
-        `${entry} (${mode}) loads ${loaded.length === 0 ? 'neither optional peer' : 'both optional peers'}`
-      )
-    } else {
-      fail(`${entry} (${mode}) loaded [${loaded.join(', ')}], expected [${expected.join(', ')}]`)
-    }
+  // The package imports itself by name, so the `exports` map resolves each subpath as it would
+  // for a consumer.
+  const specifier = entry === 'server' ? '@bymax-one/nest-cache' : `@bymax-one/nest-cache/${entry}`
+  const run = spawnSync(process.execPath, ['--input-type=module', '-e', PROBE, specifier], {
+    cwd: ROOT,
+    encoding: 'utf8'
+  })
+  if (run.status !== 0) {
+    fail(`${entry} did not load: ${run.stderr.trim().split('\n')[0]}`)
+    continue
+  }
+  const loaded = OPTIONAL_PEERS.filter((peer) =>
+    JSON.parse(run.stdout).some((id) => id === peer || id.startsWith(`${peer}/`))
+  )
+  const expected = entry === 'metrics' || entry === 'observability' ? OPTIONAL_PEERS : []
+  if (JSON.stringify(loaded) === JSON.stringify(expected)) {
+    pass(`${entry} loads ${loaded.length === 0 ? 'neither optional peer' : 'both optional peers'}`)
+  } else {
+    fail(`${entry} loaded [${loaded.join(', ')}], expected [${expected.join(', ')}]`)
   }
 }
 
@@ -309,6 +269,22 @@ try {
     // Import by PACKAGE SPECIFIER from the consumer's cwd (not an absolute
     // path) so this exercises the published `exports` map exactly as a real
     // consumer's `import '@bymax-one/nest-cache'` would resolve it.
+    // `require()` of an ES module works on every supported Node, through the `default` condition.
+    const requireProbe = [
+      "if (!('CacheException' in require('@bymax-one/nest-cache'))) process.exit(3);",
+      "if (!('CACHE_ERROR_CODES' in require('@bymax-one/nest-cache/shared'))) process.exit(4)"
+    ].join('')
+    const requireResult = spawnSync('node', ['--input-type=commonjs', '-e', requireProbe], {
+      cwd: consumerDir,
+      encoding: 'utf8',
+      timeout: 30_000
+    })
+    if (requireResult.status === 0) {
+      pass('package specifiers load through require() from consumer cwd')
+    } else {
+      fail(`Consumer-side require failed (code ${requireResult.status}): ${requireResult.stderr}`)
+    }
+
     const specifierProbe = [
       "import('@bymax-one/nest-cache')",
       ".then((m) => { if (!('CacheException' in m)) process.exit(3) })",

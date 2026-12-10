@@ -14,6 +14,7 @@ import { Module } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 
 import { ConnectionManager } from './connection/connection.manager'
+import { ShutdownHandover } from './connection/shutdown-handover'
 import { CacheException } from './errors/cache.exception'
 import { CacheService } from './services/cache.service'
 import { PubSubService } from './services/pubsub.service'
@@ -132,6 +133,7 @@ describe('BymaxCacheModule.forRootAsync', () => {
       BYMAX_CACHE_CONNECTION,
       JsonSerializer,
       ConnectionManager,
+      ShutdownHandover,
       KeyBuilder,
       CacheService,
       PubSubService,

@@ -15,14 +15,13 @@ const SCRIPT = resolve(__dirname, '..', 'scripts', 'check-import-graph.mjs')
 
 const dirs: string[] = []
 
-/** A `dist` directory holding `bundles` (entry to the text of both its .mjs and .cjs bundle). */
+/** A `dist` directory holding `bundles` (entry to the text of its .mjs bundle). */
 function dist(bundles: Record<string, string>): string {
   const root = mkdtempSync(join(tmpdir(), 'import-graph-spec-'))
   dirs.push(root)
   for (const [entry, text] of Object.entries(bundles)) {
     mkdirSync(join(root, entry), { recursive: true })
     writeFileSync(join(root, entry, 'index.mjs'), text)
-    writeFileSync(join(root, entry, 'index.cjs'), text)
   }
   return root
 }

@@ -24,14 +24,16 @@ jobs:
   ci:
     uses: bymaxone/.github/.github/workflows/node-lib-ci.yml@v1
     with:
+      node-version: '26'
       run-format-check: true
       run-build: false # build + integrity + size verified in the `verify` job below
       unit-command: pnpm test:cov:all
       # Typecheck and unit tests again with each of these peers at the lowest version its range allows,
       # so a range that admits a release the library cannot build against fails here.
-      peer-floor: '@bymax-one/nest-core ioredis prom-client'
+      peer-floor: '@bymax-one/nest-core @nestjs/common @nestjs/core ioredis prom-client'
       run-mutation: true
       mutation-inventory: enforce
+      mutation-inventory-node-options: --experimental-vm-modules
       mutation-dispatch: true
       mutation-source-globs: '^(src/)'
       # The per-push run is incremental, so its length follows how many files changed and whether
@@ -70,6 +72,8 @@ jobs:
           # in the repository's git configuration for them to read.
           persist-credentials: false
       - uses: bymaxone/.github/.github/actions/setup-node-pnpm@v1
+        with:
+          node-version: '26'
       - name: Type-level API tests
         run: pnpm test:types
       - name: Mutation directives parse and carry their reason
@@ -127,15 +131,17 @@ jobs:
         run: pnpm build
       - name: Verify build output integrity
         run: |
-          for subpath in server shared; do
-            for ext in mjs cjs d.ts d.cts; do
+          for subpath in server admin metrics observability idempotency shared; do
+            for ext in mjs d.ts; do
               if [ ! -f "dist/$subpath/index.$ext" ]; then
                 echo "Missing dist/$subpath/index.$ext"
                 exit 1
               fi
             done
           done
-          echo "Both subpaths produced ESM + CJS + .d.ts + .d.cts"
+          echo "Every subpath produced ESM + .d.ts"
+      - name: Import every subpath of the built package as ESM
+        run: node scripts/dogfood-smoke-test.mjs
       - name: Verify published type resolution
         # The type-level API tests compile `src`, so they cannot catch a broken
         # `exports` map: a consumer resolving the package through the packed
@@ -167,6 +173,8 @@ jobs:
           # in the repository's git configuration for them to read.
           persist-credentials: false
       - uses: bymaxone/.github/.github/actions/setup-node-pnpm@v1
+        with:
+          node-version: '26'
       - name: End-to-end tests (real Redis + cluster)
         run: pnpm test:e2e
         env:

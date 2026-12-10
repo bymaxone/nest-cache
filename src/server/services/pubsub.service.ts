@@ -24,7 +24,7 @@ import {
   BYMAX_CACHE_SERIALIZER
 } from '../bymax-cache.constants'
 import type { ResolvedOptions } from '../config/resolved-options'
-import { ConnectionManager } from '../connection/connection.manager'
+import { ConnectionManager, handOverClose } from '../connection/connection.manager'
 import { CACHE_ERROR_CODES } from '../errors/cache-error-codes'
 import { CacheException } from '../errors/cache.exception'
 import type { ICacheEvents } from '../interfaces/cache-events.interface'
@@ -240,7 +240,8 @@ export class PubSubService implements OnApplicationShutdown {
   /**
    * Closes the subscriber connection gracefully within `shutdownTimeoutMs`, forcing a disconnect
    * when the quit fails or is too slow. Runs on `onApplicationShutdown`, after the HTTP server has
-   * stopped, like the main client.
+   * stopped, like the main client. The close is handed to the connection manager, whose hook Nest
+   * runs after this one, so that the two clients close at the same time.
    */
   async onApplicationShutdown(): Promise<void> {
     this.#shutDown = true
@@ -254,7 +255,10 @@ export class PubSubService implements OnApplicationShutdown {
       return
     }
     this.#subscriber = null
-    await pinned(closeClient(subscriber, this.shutdownTimeoutMs, () => this.emitForcedDisconnect()))
+    const closing = closeClient(subscriber, this.shutdownTimeoutMs, () =>
+      this.emitForcedDisconnect()
+    )
+    if (!handOverClose(this.connection, closing)) await pinned(closing)
   }
 
   // ─── Private ───────────────────────────────────────────────────────────────

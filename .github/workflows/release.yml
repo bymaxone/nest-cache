@@ -107,7 +107,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24.x
+          node-version: 26.x
           cache: pnpm
 
       - name: Install dependencies
@@ -127,7 +127,7 @@ jobs:
         run: pnpm prepublishOnly
 
       - name: Verify a change to the public declarations carries its CHANGELOG note
-        # Compares the built `.d.ts` and `.d.cts` with the previous published version and always
+        # Compares the built `.d.ts` with the previous published version and always
         # prints what differs. A difference passes only when the CHANGELOG section of this version
         # holds an "Apply to a derived backend" note. It reads the registry, so it needs no credential.
         run: node scripts/check-api-surface.mjs
@@ -192,7 +192,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/gate"
           cp "$RUNNER_TEMP/package/$TARBALL" "$RUNNER_TEMP/gate/$TARBALL"
           export PACKAGE_TARBALL="$RUNNER_TEMP/gate/$TARBALL"
-          pnpm exec attw "$PACKAGE_TARBALL"
+          pnpm exec attw "$PACKAGE_TARBALL" --profile esm-only
           node scripts/dogfood-smoke-test.mjs
           node scripts/check-size.mjs
 
@@ -248,7 +248,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24.x
+          node-version: 26.x
 
       - name: Require an npm that can publish with OIDC
         run: |
