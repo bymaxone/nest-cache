@@ -432,7 +432,8 @@ describe('settleWithin, at each of its checks', () => {
   })
 
   // Rule: a promise of the library that cannot be pinned is refused, never used; this holds for the inner wait,
-  // which a promise observer can freeze at its creation.
+  // which a promise observer can freeze at its creation. The refusal comes from the `ignoreRejection` of that
+  // wait, which pins what it watches: without the call the frozen wait is accepted and the reply comes back.
   it('fails closed when the promise of its inner wait cannot be pinned', async () => {
     const stop = onPromiseCreated(INNER_WAIT_OF.settleWithin, Object.freeze)
     let outcome: ReturnType<typeof outcomeOf>
@@ -485,7 +486,8 @@ describe('awaitAll, at each of its checks', () => {
     expect(await outcome).toMatchObject(REFUSED)
   })
 
-  // Rule: a promise of the library that cannot be pinned is refused; this holds for the inner wait.
+  // Rule: a promise of the library that cannot be pinned is refused; this holds for the inner wait. The refusal
+  // comes from the `ignoreRejection` of that wait: without the call the frozen wait is accepted and the values come back.
   it('fails closed when the promise of its inner wait cannot be pinned', async () => {
     const stop = onPromiseCreated(INNER_WAIT_OF.awaitAll, Object.freeze)
     let outcome: ReturnType<typeof outcomeOf>

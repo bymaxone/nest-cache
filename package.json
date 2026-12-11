@@ -90,24 +90,24 @@
     ]
   },
   "peerDependencies": {
-    "@bymax-one/nest-core": "^1.6.24",
+    "@bymax-one/nest-core": "^1.8.0",
     "@nestjs/common": "^12.6.0",
     "@nestjs/core": "^12.6.0",
+    "@prometheus-io/client": "^0.16.1",
     "ioredis": "^6.0.0",
-    "prom-client": "^15.0.0",
     "reflect-metadata": "^0.2.0"
   },
   "peerDependenciesMeta": {
     "@bymax-one/nest-core": {
       "optional": true
     },
-    "prom-client": {
+    "@prometheus-io/client": {
       "optional": true
     }
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
-    "@bymax-one/nest-core": "1.7.4",
+    "@bymax-one/nest-core": "1.8.0",
     "@bymax-one/nest-logger": "1.5.3",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
@@ -118,6 +118,7 @@
     "@nestjs/core": "^12.6.3",
     "@nestjs/terminus": "12.2.1",
     "@nestjs/testing": "^12.6.3",
+    "@prometheus-io/client": "^0.16.1",
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/jest-runner": "^10.1.1",
     "@stryker-mutator/typescript-checker": "^10.1.1",
@@ -140,7 +141,6 @@
     "jest": "^30.5.2",
     "lint-staged": "^17.7.0",
     "prettier": "^3.10.2",
-    "prom-client": "^15.1.3",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.0",
     "testcontainers": "^12.2.2",

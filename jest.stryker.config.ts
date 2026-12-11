@@ -19,6 +19,8 @@ import base from './jest.config.ts'
 const config: Config = {
   ...base,
   testEnvironment: '@stryker-mutator/jest-runner/jest-env/node',
+  // Watchman can stall on its cookie file, and a mutant a test kills is then reported as a timeout.
+  watchman: false,
   // `promise-statics.scan.spec.ts` reads the text of `src`, which the sandbox copies instrument, so it
   // fails the dry run.
   testPathIgnorePatterns: [

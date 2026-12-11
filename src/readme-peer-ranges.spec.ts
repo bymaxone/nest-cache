@@ -44,23 +44,26 @@ describe('README peer ranges', () => {
       .map(([name]) => name)
       .filter((name) => Object.hasOwn(PACKAGE.peerDependencies, name))
 
-    expect(new Set(named)).toEqual(new Set(['@bymax-one/nest-core', 'prom-client']))
+    expect(new Set(named)).toEqual(new Set(['@bymax-one/nest-core', '@prometheus-io/client']))
     expect(drifted(README, PACKAGE.peerDependencies)).toEqual([])
   })
 
   it('calls optional only the peers package.json marks optional', () => {
     expect(README).toContain('both optional peers')
     expect(PACKAGE.peerDependenciesMeta?.['@bymax-one/nest-core']?.optional).toBe(true)
-    expect(PACKAGE.peerDependenciesMeta?.['prom-client']?.optional).toBe(true)
+    expect(PACKAGE.peerDependenciesMeta?.['@prometheus-io/client']?.optional).toBe(true)
   })
 
   // Scenario: a range changes in package.json, or in the README, and not in the other.
   // Rule: the comparison reports it, so the test above can fail.
   it('reports a README range that differs from the declared one', () => {
-    const stale = README.replace('`prom-client` `^15`', '`prom-client` `^14`')
+    const stale = README.replace(
+      '`@prometheus-io/client` `^0.16.1`',
+      '`@prometheus-io/client` `^0.15.0`'
+    )
 
     expect(drifted(stale, PACKAGE.peerDependencies)).toEqual([
-      `prom-client ^14 (package.json: ${PACKAGE.peerDependencies['prom-client']})`
+      `@prometheus-io/client ^0.15.0 (package.json: ${PACKAGE.peerDependencies['@prometheus-io/client']})`
     ])
   })
 

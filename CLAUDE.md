@@ -59,13 +59,13 @@
 
 ## Subpaths
 
-| Subpath           | Purpose                                                         | Peer Deps                                                                         |
-| ----------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `.` (server)      | NestJS module + cache services                                  | NestJS 12, ioredis 6, reflect-metadata                                            |
-| `./admin`         | Read-only administration (health, INFO, keyspace)               | NestJS 12, ioredis 6, the server entry                                            |
-| `./metrics`       | Connection-lifecycle metrics on the app's registry              | NestJS 12, the server entry, optional peers `@bymax-one/nest-core`, `prom-client` |
-| `./observability` | Operation/backlog/drop metrics, readiness indicator, log events | Same as `./metrics`                                                               |
-| `./shared`        | Types + constants (zero deps)                                   | None                                                                              |
+| Subpath           | Purpose                                                         | Peer Deps                                                                                   |
+| ----------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `.` (server)      | NestJS module + cache services                                  | NestJS 12, ioredis 6, reflect-metadata                                                      |
+| `./admin`         | Read-only administration (health, INFO, keyspace)               | NestJS 12, ioredis 6, the server entry                                                      |
+| `./metrics`       | Connection-lifecycle metrics on the app's registry              | NestJS 12, the server entry, optional peers `@bymax-one/nest-core`, `@prometheus-io/client` |
+| `./observability` | Operation/backlog/drop metrics, readiness indicator, log events | Same as `./metrics`                                                                         |
+| `./shared`        | Types + constants (zero deps)                                   | None                                                                                        |
 
 **`./admin` rules.** Privileged and deliberately separate — never fold it into `.`.
 Its sources import the server surface by **package specifier** (`@bymax-one/nest-cache`),

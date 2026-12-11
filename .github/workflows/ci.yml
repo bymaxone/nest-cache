@@ -30,7 +30,7 @@ jobs:
       unit-command: pnpm test:cov:all
       # Typecheck and unit tests again with each of these peers at the lowest version its range allows,
       # so a range that admits a release the library cannot build against fails here.
-      peer-floor: '@bymax-one/nest-core @nestjs/common @nestjs/core ioredis prom-client'
+      peer-floor: '@bymax-one/nest-core @nestjs/common @nestjs/core ioredis @prometheus-io/client'
       run-mutation: true
       mutation-inventory: enforce
       mutation-inventory-node-options: --experimental-vm-modules

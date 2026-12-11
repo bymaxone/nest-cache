@@ -1,9 +1,9 @@
 /**
  * Public API of the `@bymax-one/nest-cache/observability` subpath.
  *
- * Publishes the cache's operations, Pub/Sub backlog and drops on the application's `prom-client`
+ * Publishes the cache's operations, Pub/Sub backlog and drops on the application's `@prometheus-io/client`
  * registry, reports its reachability to the readiness endpoint, and writes its log events, through
- * `@bymax-one/nest-core`'s contracts and the Nest logger. `@bymax-one/nest-core` and `prom-client` are
+ * `@bymax-one/nest-core`'s contracts and the Nest logger. `@bymax-one/nest-core` and `@prometheus-io/client` are
  * optional peers, and this is the only entry that loads either besides `./metrics`.
  */
 export { CacheHealthIndicator, CACHE_HEALTH_INDICATOR_NAME } from './cache-health-indicator'

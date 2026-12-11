@@ -7,15 +7,17 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 ## [Unreleased]
 
-## [1.4.0] - 2026-12-09
+## [1.4.0] - 2026-12-11
 
-**Breaking: this release supports the newest platform only.** The change is in where the package runs and how it is loaded: no declaration differs from 1.3.3 (the server's `.d.ts` differs only in doc comments), and every `.mjs` bundle is byte for byte the one of 1.3.3 except the server's, which differs only in the exception and shutdown changes noted below.
+**Breaking: this release supports the newest platform only.** The change is in where the package runs, how it is loaded and which metrics client it uses: no declaration differs from 1.3.3 (the server's `.d.ts` differs only in doc comments), and every `.mjs` bundle is byte for byte the one of 1.3.3 except three. `metrics` and `observability` differ in one line each, the import of the metrics client, and `server` differs only in the exception and shutdown changes noted below.
 
 ### Changed
 
 - **Node.js 26 or later** is required (`engines.node` is `>=26.0.0`). Node.js 24 is no longer supported.
 - **NestJS 12 only:** `@nestjs/common` and `@nestjs/core` are peers at `^12.6.0`. NestJS 11 is no longer accepted.
 - **ES modules only:** the CommonJS bundles (`.cjs`) and their declarations (`.d.cts`) are gone, `exports` declares `types` and `default` for each subpath, and `main`, `module` and `typesVersions` are removed. `require()` still loads the package, as the same ES module, through Node's `require(esm)`. A TypeScript project on `moduleResolution: node` (`node10`) cannot resolve its subpaths.
+- **The metrics client is `@prometheus-io/client` `^0.16.1`,** the successor of the deprecated `prom-client`. It is the optional peer of `./metrics` and `./observability`; `prom-client` is no longer accepted. The metrics keep their names, types, help texts and labels: for the same recorded events the scraped text is identical.
+- **`@bymax-one/nest-core` is a peer at `^1.8.0`,** the first release on NestJS 12 and on the new metrics client.
 - The package is built and tested with TypeScript 7 (type-check), with TypeScript 6 for the tools that need its programmatic API, including the declaration build.
 
 #### Apply to a derived backend
@@ -23,7 +25,8 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 1. Run on Node.js 26 or later and move the application to NestJS 12.6 or later.
 2. Set `moduleResolution` to `nodenext` or `bundler`. An application compiled to CommonJS keeps loading the package through `require()`; type-check it with `module` set to `nodenext`.
 3. Under Jest, run with `node --experimental-vm-modules`: NestJS 12 is itself ESM only.
-4. `./metrics`, `./observability` and `./idempotency` use `@bymax-one/nest-core`. Use a release of it that accepts NestJS 12.
+4. `./metrics`, `./observability` and `./idempotency` use `@bymax-one/nest-core`. Move it to 1.8.0 or later.
+5. With `./metrics` or `./observability`, replace `prom-client` with `@prometheus-io/client` `^0.16.1` in your dependencies and imports. Your collectors, `@bymax-one/nest-core` and this package must resolve the same copy of it.
 
 No export or type changes.
 

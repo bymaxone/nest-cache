@@ -1,12 +1,12 @@
 /**
  * Unit tests for {@link CacheConnectionMetrics}.
  *
- * Layer: metrics. Runs the contributor against a real `prom-client` registry and reads what a scrape
+ * Layer: metrics. Runs the contributor against a real `@prometheus-io/client` registry and reads what a scrape
  * would serve, so the metric names, the label sets and the scrape behaviour are the tested contract.
  */
 import { Test } from '@nestjs/testing'
 import { BYMAX_METRICS_CONTRIBUTOR_METADATA } from '@bymax-one/nest-core/metrics'
-import { Registry } from 'prom-client'
+import { Registry } from '@prometheus-io/client'
 
 import { CacheConnectionMetrics } from './cache-connection-metrics'
 import { CACHE_CONNECTION_TALLY, CACHE_EVENTS_METRIC, CACHE_READY_METRIC } from './constants'

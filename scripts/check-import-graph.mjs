@@ -1,6 +1,6 @@
 /**
  * @fileoverview Import-graph scan of the built bundles, behind the README's claims about which
- * entries load the optional peers `@bymax-one/nest-core` and `prom-client`, and about `/admin` and
+ * entries load the optional peers `@bymax-one/nest-core` and `@prometheus-io/client`, and about `/admin` and
  * `/shared`.
  * @layer scripts
  *
@@ -8,7 +8,7 @@
  * that file, in the five spellings a bundler writes: `from '...'`, a bare `import '...'`, a dynamic
  * `import('...')`, `require('...')` and the bundler's `__require('...')` shim. The rules:
  *
- * - `.` (server), `/admin` and `/shared` never load `@bymax-one/nest-core` or `prom-client`;
+ * - `.` (server), `/admin` and `/shared` never load `@bymax-one/nest-core` or `@prometheus-io/client`;
  * - the main entry never loads `/admin`, by an import of its subpath or by its service inlined;
  * - `/shared` loads no package at all.
  *
@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url'
 const SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(?\s*|(?:\b|_)require\s*\(\s*)(['"])([^'"\n]+)\1/g
 
 /** The optional peers only the metrics and observability entries may load. */
-const PEERS = ['@bymax-one/nest-core', 'prom-client']
+const PEERS = ['@bymax-one/nest-core', '@prometheus-io/client']
 
 /** Entries that must not load a peer. */
 const PEER_FREE = ['server', 'admin', 'shared', 'idempotency']

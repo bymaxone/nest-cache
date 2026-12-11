@@ -8,7 +8,7 @@
 import { BymaxMetricsContributor } from '@bymax-one/nest-core/metrics'
 import type { IMetricsContributor, MetricsRegistry } from '@bymax-one/nest-core/metrics'
 import { Inject, Injectable } from '@nestjs/common'
-import { Counter, Gauge } from 'prom-client'
+import { Counter, Gauge } from '@prometheus-io/client'
 
 import type { CacheObservability } from './cache-observability'
 import {

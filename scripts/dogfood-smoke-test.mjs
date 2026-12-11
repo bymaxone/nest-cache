@@ -125,7 +125,7 @@ for (const name of EXPECTED_SHARED_EXPORTS) {
 // ── 4. Optional peers stay out of every entry but `./metrics` and `./observability` ──
 
 section('4. Optional peers load only through ./metrics and ./observability')
-const OPTIONAL_PEERS = ['@bymax-one/nest-core', 'prom-client']
+const OPTIONAL_PEERS = ['@bymax-one/nest-core', '@prometheus-io/client']
 // A resolve hook records every specifier the loader is asked for, so the check holds for the
 // entry's whole import graph rather than for its top-level imports.
 const PROBE = `

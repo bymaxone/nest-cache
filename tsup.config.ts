@@ -41,7 +41,7 @@ export default defineConfig([
   },
   // Metrics entry — publishes the connection lifecycle on the application's registry.
   //
-  // `@bymax-one/nest-core` and `prom-client` are optional peers and EXTERNAL: this is the only entry
+  // `@bymax-one/nest-core` and `@prometheus-io/client` are optional peers and EXTERNAL: this is the only entry
   // that imports either, so a consumer that never imports it never loads them. `@bymax-one/nest-cache`
   // is external for the reason the admin entry gives: one copy of the types per install.
   {
@@ -57,7 +57,7 @@ export default defineConfig([
       'ioredis',
       '@bymax-one/nest-cache',
       '@bymax-one/nest-core',
-      'prom-client'
+      '@prometheus-io/client'
     ],
     target: 'node26',
     clean: false,
@@ -69,7 +69,7 @@ export default defineConfig([
   // readiness indicator and the library's log events.
   //
   // Same externals as the metrics entry, for the same reasons: `@bymax-one/nest-core` and
-  // `prom-client` are optional peers that only this entry and `./metrics` import, and
+  // `@prometheus-io/client` are optional peers that only this entry and `./metrics` import, and
   // `@bymax-one/nest-cache` stays external so there is one copy of the server types per install.
   {
     entry: { 'observability/index': 'src/observability/index.ts' },
@@ -84,7 +84,7 @@ export default defineConfig([
       'ioredis',
       '@bymax-one/nest-cache',
       '@bymax-one/nest-core',
-      'prom-client'
+      '@prometheus-io/client'
     ],
     target: 'node26',
     clean: false,
