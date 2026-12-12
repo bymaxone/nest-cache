@@ -1,6 +1,6 @@
 # nest-cache — Repository Instructions
 
-`@bymax-one/nest-cache` is a public npm library: a typed Redis cache for NestJS 11 built on **ioredis 6**, with key namespacing, Pub/Sub, and a Lua script manager. Runtime: Node 24+. Package manager: pnpm.
+`@bymax-one/nest-cache` is a public npm library: a typed Redis cache for NestJS 12 built on **ioredis 6**, with key namespacing, Pub/Sub, and a Lua script manager. Runtime: Node 26+. Package manager: pnpm.
 
 ## Commands
 
@@ -12,7 +12,7 @@ pnpm test             # Jest unit tests
 pnpm test:e2e         # Jest E2E tests (real NestJS bootstrap)
 pnpm test:cov:all     # all tests with coverage — 100% gate (pre-publish enforced)
 pnpm mutation         # Stryker mutation tests — break gate 100
-pnpm build            # clean + tsup → dist/ (ESM + CJS + .d.ts)
+pnpm build            # clean + tsup → dist/ (ESM + .d.ts)
 pnpm size             # bundle-size gate (scripts/check-size.mjs)
 ```
 

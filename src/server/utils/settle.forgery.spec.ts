@@ -16,16 +16,25 @@ import {
   absorbCall,
   awaitAll,
   IntrinsicPromise,
+  nextStep,
   onRejection,
   pinConstructor,
   settleWithin
 } from './settle'
 import {
+  deferred,
   forgedThen,
+  INNER_WAIT_OF,
+  onPromiseCreated,
+  OUTCOME_OF_SETTLE_WITHIN,
+  outcomeOf,
+  plantForgingThen,
   RealPromise,
   realConstructor,
   realThen,
+  removeForgingThen,
   restoreBuiltins,
+  turn,
   underForgery
 } from '../../test-helpers/forge-promise'
 
@@ -319,5 +328,285 @@ describe('pinConstructor', () => {
     expect(() => Object.defineProperty(pinned, 'constructor', { value: Object })).toThrow()
     expect(Reflect.deleteProperty(pinned, 'constructor')).toBe(false)
     expect(() => pinConstructor(pinned)).not.toThrow()
+  })
+})
+
+/** What a row expects of a call the promise guard refused. */
+const REFUSED = { settled: 'rejected', value: { code: CACHE_ERROR_CODES.INVALID_OPTIONS } }
+
+/** Starts `call` with a `then` planted, and takes it off as soon as the synchronous part has run. */
+function startedUnderPlant<T>(call: () => Promise<T>): ReturnType<typeof outcomeOf> {
+  plantForgingThen()
+  const pending = call()
+  removeForgingThen()
+  return outcomeOf(pending)
+}
+
+/** Plants a `then` while the work of an already started call settles, and takes it off afterwards. */
+async function settledUnderPlant(
+  outcome: ReturnType<typeof outcomeOf>,
+  settle: () => void
+): ReturnType<typeof outcomeOf> {
+  plantForgingThen()
+  settle()
+  await turn()
+  removeForgingThen()
+  return outcome
+}
+
+describe('nextStep, with a then planted around its await', () => {
+  // Rule: a defect present before the step is awaited refuses it, even when it is gone by the time the step arrives.
+  it('refuses a step when the defect is there before the await only', async () => {
+    const step = deferred<IteratorResult<string>>()
+
+    const outcome = startedUnderPlant(() => nextStep({ next: () => step.promise }))
+    step.resolve({ done: false, value: 'a' })
+
+    expect(await outcome).toMatchObject(REFUSED)
+  })
+
+  // Rule: a defect that appears while the step is awaited refuses the step that arrives under it.
+  it('refuses a step that arrives under a defect planted during the await', async () => {
+    const step = deferred<IteratorResult<string>>()
+    const outcome = outcomeOf(nextStep({ next: () => step.promise }))
+
+    const ended = await settledUnderPlant(outcome, () => step.resolve({ done: false, value: 'a' }))
+
+    expect(ended).toMatchObject(REFUSED)
+  })
+})
+
+describe('settleWithin, at each of its checks', () => {
+  // Rule: a defect present at the call rejects the call itself, before a deadline is armed. A hooked setTimeout
+  // that removes the defect would otherwise turn the refusal into an ordinary settlement.
+  it('rejects before it arms the deadline when the machinery is already replaced', async () => {
+    const realSetTimeout = globalThis.setTimeout
+    globalThis.setTimeout = ((...args: Parameters<typeof setTimeout>) => {
+      removeForgingThen()
+      return realSetTimeout(...args)
+    }) as typeof setTimeout
+    let outcome: ReturnType<typeof outcomeOf>
+    try {
+      plantForgingThen()
+      outcome = outcomeOf(settleWithin(RealPromise.resolve('reply'), 1000))
+    } finally {
+      globalThis.setTimeout = realSetTimeout
+      removeForgingThen()
+    }
+
+    expect(await outcome).toMatchObject(REFUSED)
+  })
+
+  // Rule: the inner wait checks again before its own await, so a defect planted after the first check (here by a
+  // promise observer) is the settlement, and the work is not read through it.
+  it('reports a defect planted between the first check and the inner await', async () => {
+    const realSetTimeout = globalThis.setTimeout
+    globalThis.setTimeout = ((...args: Parameters<typeof setTimeout>) => {
+      removeForgingThen()
+      return realSetTimeout(...args)
+    }) as typeof setTimeout
+    const stop = onPromiseCreated(OUTCOME_OF_SETTLE_WITHIN, plantForgingThen)
+    let outcome: ReturnType<typeof outcomeOf>
+    try {
+      outcome = outcomeOf(settleWithin(RealPromise.resolve('reply'), 1000))
+    } finally {
+      stop()
+      globalThis.setTimeout = realSetTimeout
+      removeForgingThen()
+    }
+
+    expect(await outcome).toMatchObject({
+      settled: 'resolved',
+      value: { kind: 'error', error: { code: CACHE_ERROR_CODES.INVALID_OPTIONS } }
+    })
+  })
+
+  // Rule: a settlement is not handed over under a defect that appeared while the work was awaited.
+  it('refuses a settlement that arrives under a defect planted during the wait', async () => {
+    const work = deferred<string>()
+    const outcome = outcomeOf(settleWithin(work.promise, 1000))
+
+    const ended = await settledUnderPlant(outcome, () => work.resolve('reply'))
+
+    expect(ended).toMatchObject(REFUSED)
+  })
+
+  // Rule: a promise of the library that cannot be pinned is refused, never used; this holds for the inner wait,
+  // which a promise observer can freeze at its creation. The refusal comes from the `ignoreRejection` of that
+  // wait, which pins what it watches: without the call the frozen wait is accepted and the reply comes back.
+  it('fails closed when the promise of its inner wait cannot be pinned', async () => {
+    const stop = onPromiseCreated(INNER_WAIT_OF.settleWithin, Object.freeze)
+    let outcome: ReturnType<typeof outcomeOf>
+    try {
+      outcome = outcomeOf(settleWithin(RealPromise.resolve('reply'), 1000))
+    } finally {
+      stop()
+    }
+
+    expect(await outcome).toMatchObject(REFUSED)
+  })
+})
+
+describe('awaitAll, at each of its checks', () => {
+  // Rule: a defect present once every input is watched rejects the call there, before the inner wait starts. An
+  // observer that removes it when the inner wait is created would otherwise let the values through.
+  it('refuses a defect planted while the inputs were watched, before the inner wait', async () => {
+    let stop: () => void = () => undefined
+    const planting = {
+      get then(): (resolve: (value: string) => void) => void {
+        plantForgingThen()
+        stop = onPromiseCreated(INNER_WAIT_OF.awaitAll, removeForgingThen)
+        return (resolve) => resolve('a')
+      }
+    } as unknown as Promise<string>
+    let outcome: ReturnType<typeof outcomeOf>
+    try {
+      outcome = outcomeOf(awaitAll([planting]))
+    } finally {
+      stop()
+      removeForgingThen()
+    }
+
+    expect(await outcome).toMatchObject(REFUSED)
+  })
+
+  // Rule: each member is checked before its own await, so a defect that is there between two members refuses the
+  // aggregate even when it is gone before the later member settles.
+  it('refuses a defect that is there between two members only', async () => {
+    const first = deferred<number>()
+    const second = deferred<number>()
+    const outcome = outcomeOf(awaitAll([first.promise, second.promise]))
+
+    plantForgingThen()
+    first.resolve(1)
+    await turn()
+    removeForgingThen()
+    second.resolve(2)
+
+    expect(await outcome).toMatchObject(REFUSED)
+  })
+
+  // Rule: a promise of the library that cannot be pinned is refused; this holds for the inner wait. The refusal
+  // comes from the `ignoreRejection` of that wait: without the call the frozen wait is accepted and the values come back.
+  it('fails closed when the promise of its inner wait cannot be pinned', async () => {
+    const stop = onPromiseCreated(INNER_WAIT_OF.awaitAll, Object.freeze)
+    let outcome: ReturnType<typeof outcomeOf>
+    try {
+      outcome = outcomeOf(awaitAll([RealPromise.resolve(1)]))
+    } finally {
+      stop()
+    }
+
+    expect(await outcome).toMatchObject(REFUSED)
+  })
+
+  // Rule: the aggregate is checked again before it is awaited, so a defect planted when the inner wait started
+  // refuses it even with no member to check.
+  it('refuses a defect planted after the inner wait started, before the aggregate is awaited', async () => {
+    const stop = onPromiseCreated(INNER_WAIT_OF.awaitAll, plantForgingThen)
+    let outcome: ReturnType<typeof outcomeOf>
+    try {
+      outcome = outcomeOf(awaitAll([]))
+    } finally {
+      stop()
+      removeForgingThen()
+    }
+
+    expect(await outcome).toMatchObject(REFUSED)
+  })
+
+  // Rule: the array of values is not returned under a `then` planted during the wait, which would answer for it.
+  it('does not let a then planted during the wait answer for the values', async () => {
+    const member = deferred<number>()
+    const outcome = outcomeOf(awaitAll([member.promise]))
+
+    const ended = await settledUnderPlant(outcome, () => member.resolve(1))
+
+    expect(ended).toMatchObject(REFUSED)
+  })
+})
+
+describe('a command of a guarded client, at each of its checks', () => {
+  /** A guarded client whose `ping` answers when the row says so. */
+  function pinging(): { ping: () => Promise<string>; answer: (reply: string) => void } {
+    const reply = deferred<string>()
+    const guarded = guardClient({ ping: () => reply.promise })
+    return { ping: () => guarded.ping(), answer: reply.resolve }
+  }
+
+  // Rule: a defect present when the command is awaited fails the command, even when it is gone before the reply.
+  it('fails a command when the defect is there before the await only', async () => {
+    const client = pinging()
+
+    const outcome = startedUnderPlant(client.ping)
+    client.answer('PONG')
+
+    expect(await outcome).toMatchObject(REFUSED)
+  })
+
+  // Rule: a reply that arrives under a defect planted while the command was awaited is not handed to the caller.
+  it('fails a command whose reply arrives under a defect', async () => {
+    const client = pinging()
+    const outcome = outcomeOf(client.ping())
+
+    const ended = await settledUnderPlant(outcome, () => client.answer('PONG'))
+
+    expect(ended).toMatchObject(REFUSED)
+  })
+})
+
+describe('closeClient, between the quit and its wait', () => {
+  // Rule: the rejection of a QUIT already sent has a handler before the guard can refuse, so a refusal does not
+  // leave it unhandled (Jest fails the test that does); the close reads as forced.
+  it('handles a rejecting quit that planted a then, and forces the client', async () => {
+    const client = {
+      status: 'ready',
+      quit: (): Promise<never> => {
+        plantForgingThen()
+        return bareRejection()
+      },
+      disconnect: jest.fn()
+    }
+    const forced = jest.fn()
+
+    const closing = closeClient(client, 1000, forced)
+    removeForgingThen()
+    await closing
+    await turn()
+
+    expect(forced).toHaveBeenCalledTimes(1)
+    expect(client.disconnect).toHaveBeenCalledTimes(1)
+  })
+
+  // Rule: a defect that is there once the quit was sent forces the close, even when the quit's own `then` removes
+  // it before the deadline wait starts: the close is never reported clean.
+  it('forces the close when a defect appears after the quit and leaves before the wait', async () => {
+    let planted = false
+    const quit = {
+      get then(): (resolve: (value: string) => void) => void {
+        if (planted) removeForgingThen()
+        return (resolve) => resolve('OK')
+      }
+    } as unknown as Promise<unknown>
+    const client = {
+      status: 'ready',
+      quit: (): Promise<unknown> => quit,
+      disconnect: jest.fn(),
+      get nodes(): undefined {
+        if (!planted) {
+          plantForgingThen()
+          planted = true
+        }
+        return undefined
+      }
+    }
+    const forced = jest.fn()
+
+    const closing = closeClient(client, 1000, forced)
+    removeForgingThen()
+    await closing
+
+    expect(forced).toHaveBeenCalledTimes(1)
+    expect(client.disconnect).toHaveBeenCalledTimes(1)
   })
 })

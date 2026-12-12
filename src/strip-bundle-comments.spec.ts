@@ -220,33 +220,29 @@ describe('strip-bundle-comments', () => {
   })
 
   // The output must still load: stripping a comment can never leave invalid syntax behind.
-  it.each(['index.mjs', 'index.cjs'])('leaves %s as valid JavaScript', (name) => {
-    const body =
-      name === 'index.mjs'
-        ? '/** doc */\nexport const a = 1 // x\nexport default /* y */ { a }\n'
-        : "'use strict'\n/** doc */\nconst a = 1 // x\nmodule.exports = /* y */ { a }\n"
-    const dist = layout({ [name]: body })
+  it('leaves index.mjs as valid JavaScript', () => {
+    const dist = layout({
+      'index.mjs': '/** doc */\nexport const a = 1 // x\nexport default /* y */ { a }\n'
+    })
 
     run(dist)
 
-    expect(parses(dist, name)).toBe(true)
+    expect(parses(dist, 'index.mjs')).toBe(true)
   })
 
-  // Declarations carry the documentation people read in an editor; only the two bundles are touched.
+  // Declarations carry the documentation people read in an editor; only the bundle is touched.
   it('never touches a declaration file or any other file', () => {
     const dts = '/** Documented. */\nexport declare const a: number\n'
     const other = '// helper\nconst a = 1\n'
     const dist = layout({
       'index.mjs': '// gone\nconst a = 1\n',
       'index.d.ts': dts,
-      'index.d.cts': dts,
       'helper.mjs': other
     })
 
     run(dist)
 
     expect(read(dist, 'index.d.ts')).toBe(dts)
-    expect(read(dist, 'index.d.cts')).toBe(dts)
     expect(read(dist, 'helper.mjs')).toBe(other)
   })
 

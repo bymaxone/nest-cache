@@ -1,6 +1,6 @@
 /**
  * Pins `scripts/check-import-graph.mjs`, the scan of the built bundles behind the README's claim
- * about which entries load `@bymax-one/nest-core` and `prom-client`. It is plain Node, so each case
+ * about which entries load `@bymax-one/nest-core` and `@prometheus-io/client`. It is plain Node, so each case
  * runs it the way `check:published` does, as a child process against a throwaway `dist` directory,
  * and asserts the exit code and the printed problems.
  *
@@ -15,14 +15,13 @@ const SCRIPT = resolve(__dirname, '..', 'scripts', 'check-import-graph.mjs')
 
 const dirs: string[] = []
 
-/** A `dist` directory holding `bundles` (entry to the text of both its .mjs and .cjs bundle). */
+/** A `dist` directory holding `bundles` (entry to the text of its .mjs bundle). */
 function dist(bundles: Record<string, string>): string {
   const root = mkdtempSync(join(tmpdir(), 'import-graph-spec-'))
   dirs.push(root)
   for (const [entry, text] of Object.entries(bundles)) {
     mkdirSync(join(root, entry), { recursive: true })
     writeFileSync(join(root, entry, 'index.mjs'), text)
-    writeFileSync(join(root, entry, 'index.cjs'), text)
   }
   return root
 }
@@ -35,9 +34,9 @@ const CLEAN: Record<string, string> = {
   shared: 'export const X = 1\n',
   idempotency: "import { Redis } from 'ioredis'\n",
   metrics:
-    "import { Counter } from 'prom-client'\nimport { x } from '@bymax-one/nest-core/metrics'\n",
+    "import { Counter } from '@prometheus-io/client'\nimport { x } from '@bymax-one/nest-core/metrics'\n",
   observability:
-    "import { Gauge } from 'prom-client'\nimport { y } from '@bymax-one/nest-core/health'\n"
+    "import { Gauge } from '@prometheus-io/client'\nimport { y } from '@bymax-one/nest-core/health'\n"
 }
 
 /** Runs the script on `root` and returns its exit status and combined output. */
@@ -60,13 +59,19 @@ describe('check-import-graph', () => {
   })
 
   // Scenario: an entry the README says never loads the optional peers imports one, in any spelling.
-  // Rule: every static, dynamic and CommonJS import of nest-core (any subpath) or prom-client fails.
+  // Rule: every static, dynamic and CommonJS import of nest-core (any subpath) or @prometheus-io/client fails.
   it.each([
     ['a static import of nest-core', "import { a } from '@bymax-one/nest-core/metrics'\n"],
-    ['a bare import of prom-client', "import 'prom-client'\n"],
-    ['a dynamic import of prom-client', "const m = await import('prom-client')\n"],
+    ['a bare import of @prometheus-io/client', "import '@prometheus-io/client'\n"],
+    [
+      'a dynamic import of @prometheus-io/client',
+      "const m = await import('@prometheus-io/client')\n"
+    ],
     ['a require of nest-core', "const m = require('@bymax-one/nest-core')\n"],
-    ['a bundler require shim of prom-client', "const m = __require('prom-client')\n"]
+    [
+      'a bundler require shim of @prometheus-io/client',
+      "const m = __require('@prometheus-io/client')\n"
+    ]
   ])('fails when the main entry has %s', (_name, text) => {
     const result = run(dist({ ...CLEAN, server: `${CLEAN['server']}${text}` }))
 
@@ -74,12 +79,17 @@ describe('check-import-graph', () => {
     expect(result.output).toContain('server')
   })
 
-  it.each(['admin', 'shared', 'idempotency'])('fails when %s loads prom-client', (entry) => {
-    const result = run(dist({ ...CLEAN, [entry]: `${CLEAN[entry]}import 'prom-client'\n` }))
+  it.each(['admin', 'shared', 'idempotency'])(
+    'fails when %s loads @prometheus-io/client',
+    (entry) => {
+      const result = run(
+        dist({ ...CLEAN, [entry]: `${CLEAN[entry]}import '@prometheus-io/client'\n` })
+      )
 
-    expect(result.status).toBe(1)
-    expect(result.output).toContain(entry)
-  })
+      expect(result.status).toBe(1)
+      expect(result.output).toContain(entry)
+    }
+  )
 
   // Rule: /admin never lands in the main bundle, by import or by inlined code.
   it.each([
@@ -114,7 +124,7 @@ describe('check-import-graph', () => {
     const link = join(mkdtempSync(join(tmpdir(), 'import-graph-link-')), 'check.mjs')
     dirs.push(resolve(link, '..'))
     symlinkSync(SCRIPT, link)
-    const root = dist({ ...CLEAN, shared: "import 'prom-client'\n" })
+    const root = dist({ ...CLEAN, shared: "import '@prometheus-io/client'\n" })
 
     const result = spawnSync(process.execPath, [link, root], { encoding: 'utf8' })
 
@@ -124,7 +134,9 @@ describe('check-import-graph', () => {
 
   // A package whose name only starts like the peer is not the peer.
   it('does not take a package with a similar prefix for a peer', () => {
-    const result = run(dist({ ...CLEAN, server: `${CLEAN['server']}import 'prom-client-extra'\n` }))
+    const result = run(
+      dist({ ...CLEAN, server: `${CLEAN['server']}import '@prometheus-io/client-extra'\n` })
+    )
 
     expect(result.status).toBe(0)
   })

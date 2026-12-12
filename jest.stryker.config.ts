@@ -1,6 +1,6 @@
 import type { Config } from 'jest'
 
-// Explicit `.ts` extension: Stryker runs under Node 24, whose native TS
+// Explicit `.ts` extension: Stryker runs under Node 26, whose native TS
 // type-stripping loads this config as ESM, and ESM relative imports require the
 // file extension (ts-node's CJS loader on older Node tolerated the bare path).
 import base from './jest.config.ts'
@@ -19,6 +19,8 @@ import base from './jest.config.ts'
 const config: Config = {
   ...base,
   testEnvironment: '@stryker-mutator/jest-runner/jest-env/node',
+  // Watchman can stall on its cookie file, and a mutant a test kills is then reported as a timeout.
+  watchman: false,
   // `promise-statics.scan.spec.ts` reads the text of `src`, which the sandbox copies instrument, so it
   // fails the dry run.
   testPathIgnorePatterns: [

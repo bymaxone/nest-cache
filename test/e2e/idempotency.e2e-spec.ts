@@ -464,7 +464,7 @@ describe('RedisIdempotencyStore E2E (Redis Cluster)', () => {
   let app: TestingModule
 
   beforeAll(async () => {
-    cluster = await startRedisCluster()
+    cluster = await startRedisCluster(7210)
     const options: CacheAppOptions = {
       mode: 'cluster',
       cluster: { nodes: cluster.nodes },

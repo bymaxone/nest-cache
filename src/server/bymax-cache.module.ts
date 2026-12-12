@@ -30,6 +30,7 @@ import { resolveOptions } from './config/default-options'
 import type { ResolvedOptions } from './config/resolved-options'
 import { ConnectionManager } from './connection/connection.manager'
 import { assertDriverUnshadowed } from './connection/driver-option-names'
+import { ShutdownHandover } from './connection/shutdown-handover'
 import type { ICacheEvents } from './interfaces/cache-events.interface'
 import type { BymaxCacheModuleOptions } from './interfaces/cache-module-options.interface'
 import type { ISerializer } from './interfaces/serializer.interface'
@@ -157,6 +158,7 @@ export class BymaxCacheModule extends ConfigurableModuleClass {
   private static buildCommonProviders(): Provider[] {
     return [
       ConnectionManager,
+      ShutdownHandover,
       KeyBuilder,
       CacheService,
       PubSubService,

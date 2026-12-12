@@ -15,7 +15,7 @@
 > `NestJS/Bymax-Conventions`.
 
 1. **Dynamic module uses `ConfigurableModuleBuilder`** + `forRoot()` / `forRootAsync()`
-   (NestJS 11 convention; map the `isGlobal` extra to `DynamicModule.global` via `setExtras`,
+   (NestJS convention; map the `isGlobal` extra to `DynamicModule.global` via `setExtras`,
    not a manual `@Global()`). The manual `forRoot` code in §4/§11 is illustrative — implement
    on top of the builder and augment the produced `DynamicModule` with the conditional
    providers/exports (the pattern proven in `@bymax-one/nest-logger`).
@@ -74,7 +74,7 @@ In a multi-tenant SaaS architecture, Redis appears as the foundation of nearly a
 - **NestJS applications** that need Redis for cache, counters, locks, or Pub/Sub
 - **`@bymax-one/nest-*` libraries** that depend on Redis
 - **Background workers/services** consuming messages via Pub/Sub
-- Any Node.js 24+ project with NestJS 11+ that wants a stable, typed layer over `ioredis`
+- Any Node.js 26+ project with NestJS 12.6+ that wants a stable, typed layer over `ioredis`
 
 ### 1.4 Distribution Model
 
@@ -82,8 +82,8 @@ In a multi-tenant SaaS architecture, Redis appears as the foundation of nearly a
 | -------------------- | ------------------------------------------------------------------------ |
 | Registry             | Public npm (`@bymax-one/nest-cache`)                                     |
 | License              | MIT                                                                      |
-| Runtime              | Node.js 24+                                                              |
-| Framework            | NestJS 11+                                                               |
+| Runtime              | Node.js 26+                                                              |
+| Framework            | NestJS 12.6+                                                             |
 | Subpaths             | `.` (server) + `./admin` (administration) + `./shared` (types/constants) |
 | Main peer dependency | `ioredis ^6`                                                             |
 
@@ -143,7 +143,7 @@ In a multi-tenant SaaS architecture, Redis appears as the foundation of nearly a
 2. **`OnModuleInit`** — `ConnectionManager` creates `Redis()` and, unless `lazyConnect` is set, waits for `'ready'`. Registered Lua scripts are preloaded at `OnApplicationBootstrap` (skipped when `lazyConnect` is set).
 3. **Normal operation** — `CacheService` delegates to `ConnectionManager.getClient()`.
 4. **Events** (`connect`, `ready`, `error`, `close`, `reconnecting`, `end`) propagated to the `events.onEvent` callback.
-5. **`OnApplicationShutdown`** — runs after the HTTP server has stopped, so requests in flight keep their connection; `quit()` with `shutdownTimeoutMs`; if it exceeds, force `disconnect()`.
+5. **`OnApplicationShutdown`** — runs after the HTTP server has stopped, so requests in flight keep their connection; `quit()` with `shutdownTimeoutMs`; if it exceeds, force `disconnect()`. The Pub/Sub subscriber closes alongside the main client, so both together take about one `shutdownTimeoutMs`.
 
 ### 2.3 Client Multiplexing
 
@@ -251,29 +251,12 @@ dual-package hazard that fails only in the published artifact, never in the test
 ```json
 {
   "exports": {
-    ".": {
-      "import": { "types": "./dist/server/index.d.ts", "default": "./dist/server/index.mjs" },
-      "require": { "types": "./dist/server/index.d.cts", "default": "./dist/server/index.cjs" }
-    },
-    "./admin": {
-      "import": { "types": "./dist/admin/index.d.ts", "default": "./dist/admin/index.mjs" },
-      "require": { "types": "./dist/admin/index.d.cts", "default": "./dist/admin/index.cjs" }
-    },
-    "./shared": {
-      "import": { "types": "./dist/shared/index.d.ts", "default": "./dist/shared/index.mjs" },
-      "require": { "types": "./dist/shared/index.d.cts", "default": "./dist/shared/index.cjs" }
-    },
+    ".": { "types": "./dist/server/index.d.ts", "default": "./dist/server/index.mjs" },
+    "./admin": { "types": "./dist/admin/index.d.ts", "default": "./dist/admin/index.mjs" },
+    "./shared": { "types": "./dist/shared/index.d.ts", "default": "./dist/shared/index.mjs" },
     "./package.json": "./package.json"
   },
-  "main": "./dist/server/index.cjs",
-  "module": "./dist/server/index.mjs",
-  "types": "./dist/server/index.d.cts",
-  "typesVersions": {
-    "*": {
-      "shared": ["./dist/shared/index.d.cts"],
-      "admin": ["./dist/admin/index.d.cts"]
-    }
-  }
+  "types": "./dist/server/index.d.ts"
 }
 ```
 
@@ -1382,8 +1365,8 @@ Zero transitive deps; everything is peer.
 ```json
 {
   "peerDependencies": {
-    "@nestjs/common": "^11.0.16",
-    "@nestjs/core": "^11.1.18",
+    "@nestjs/common": "^12.6.0",
+    "@nestjs/core": "^12.6.0",
     "ioredis": "^6.0.0",
     "reflect-metadata": "^0.2.0"
   }
@@ -1394,26 +1377,26 @@ Zero transitive deps; everything is peer.
 > `peerDependenciesMeta.optional` block was removed. Marking the NestJS peers optional
 > broke server-subpath resolution in consumers (proven by the dogfood smoke test).
 
-| Peer               | Version    | Why                                                                      |
-| ------------------ | ---------- | ------------------------------------------------------------------------ |
-| `@nestjs/common`   | `^11.0.16` | Decorators (`@Injectable`, `@Inject`, `@Optional`, `@Global`), lifecycle |
-| `@nestjs/core`     | `^11.1.18` | NestJS runtime peer; not imported directly by library sources            |
-| `ioredis`          | `^6.0.0`   | Redis client with TLS, sentinel, cluster support                         |
-| `reflect-metadata` | `^0.2.0`   | NestJS decorators                                                        |
+| Peer               | Version   | Why                                                           |
+| ------------------ | --------- | ------------------------------------------------------------- |
+| `@nestjs/common`   | `^12.6.0` | Decorators, lifecycle                                         |
+| `@nestjs/core`     | `^12.6.0` | NestJS runtime peer; not imported directly by library sources |
+| `ioredis`          | `^6.0.0`  | Redis client with TLS, sentinel, cluster support              |
+| `reflect-metadata` | `^0.2.0`  | NestJS decorators                                             |
 
 `ioredis` is the only functional dep; the rest is standard for any NestJS project.
 
 ### 14.3 `devDependencies`
 
-- `ioredis-mock ^8` — unit tests without real Redis
+- `ioredis-mock ^9` — unit tests without real Redis
 - `testcontainers ^12` — e2e tests with real Redis
 
 ### 14.4 `engines` and `packageManager`
 
 ```json
 {
-  "packageManager": "pnpm@11.20.0",
-  "engines": { "node": ">=24.0.0" }
+  "packageManager": "pnpm@12.28.0",
+  "engines": { "node": ">=26.0.0" }
 }
 ```
 

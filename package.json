@@ -1,6 +1,6 @@
 {
   "name": "@bymax-one/nest-cache",
-  "version": "1.3.3",
+  "version": "1.4.0",
   "description": "Typed Redis cache for NestJS based on ioredis 6, with namespace strategy, Pub/Sub and Lua script management.",
   "author": "Bymax One <support@bymax.one>",
   "license": "MIT",
@@ -22,93 +22,36 @@
   ],
   "exports": {
     ".": {
-      "import": {
-        "types": "./dist/server/index.d.ts",
-        "default": "./dist/server/index.mjs"
-      },
-      "require": {
-        "types": "./dist/server/index.d.cts",
-        "default": "./dist/server/index.cjs"
-      }
+      "types": "./dist/server/index.d.ts",
+      "default": "./dist/server/index.mjs"
     },
     "./admin": {
-      "import": {
-        "types": "./dist/admin/index.d.ts",
-        "default": "./dist/admin/index.mjs"
-      },
-      "require": {
-        "types": "./dist/admin/index.d.cts",
-        "default": "./dist/admin/index.cjs"
-      }
+      "types": "./dist/admin/index.d.ts",
+      "default": "./dist/admin/index.mjs"
     },
     "./metrics": {
-      "import": {
-        "types": "./dist/metrics/index.d.ts",
-        "default": "./dist/metrics/index.mjs"
-      },
-      "require": {
-        "types": "./dist/metrics/index.d.cts",
-        "default": "./dist/metrics/index.cjs"
-      }
+      "types": "./dist/metrics/index.d.ts",
+      "default": "./dist/metrics/index.mjs"
     },
     "./observability": {
-      "import": {
-        "types": "./dist/observability/index.d.ts",
-        "default": "./dist/observability/index.mjs"
-      },
-      "require": {
-        "types": "./dist/observability/index.d.cts",
-        "default": "./dist/observability/index.cjs"
-      }
+      "types": "./dist/observability/index.d.ts",
+      "default": "./dist/observability/index.mjs"
     },
     "./idempotency": {
-      "import": {
-        "types": "./dist/idempotency/index.d.ts",
-        "default": "./dist/idempotency/index.mjs"
-      },
-      "require": {
-        "types": "./dist/idempotency/index.d.cts",
-        "default": "./dist/idempotency/index.cjs"
-      }
+      "types": "./dist/idempotency/index.d.ts",
+      "default": "./dist/idempotency/index.mjs"
     },
     "./shared": {
-      "import": {
-        "types": "./dist/shared/index.d.ts",
-        "default": "./dist/shared/index.mjs"
-      },
-      "require": {
-        "types": "./dist/shared/index.d.cts",
-        "default": "./dist/shared/index.cjs"
-      }
+      "types": "./dist/shared/index.d.ts",
+      "default": "./dist/shared/index.mjs"
     },
     "./package.json": "./package.json"
   },
-  "main": "./dist/server/index.cjs",
-  "module": "./dist/server/index.mjs",
-  "types": "./dist/server/index.d.cts",
-  "typesVersions": {
-    "*": {
-      "shared": [
-        "./dist/shared/index.d.cts"
-      ],
-      "admin": [
-        "./dist/admin/index.d.cts"
-      ],
-      "metrics": [
-        "./dist/metrics/index.d.cts"
-      ],
-      "observability": [
-        "./dist/observability/index.d.cts"
-      ],
-      "idempotency": [
-        "./dist/idempotency/index.d.cts"
-      ]
-    }
-  },
+  "types": "./dist/server/index.d.ts",
   "scripts": {
     "build": "pnpm clean && tsup && node scripts/strip-bundle-comments.mjs",
     "check:api": "node scripts/check-api-surface.mjs",
-    "check:exports": "attw --pack .",
+    "check:exports": "attw --pack . --profile esm-only",
     "check:mutants": "node scripts/check-mutation-directives.mjs",
     "check:file-length": "node scripts/check-file-length.mjs",
     "check:function-length": "node scripts/check-function-length.mjs",
@@ -128,13 +71,13 @@
     "prepublishOnly": "pnpm clean && pnpm typecheck && pnpm test:types && pnpm lint && pnpm check:mutants && pnpm check:function-length && pnpm check:admin-readonly && pnpm check:admin-types && pnpm test:cov:all && pnpm build && pnpm check:published",
     "release": "npm publish --provenance --access public",
     "size": "node scripts/check-dist-fresh.mjs --tarball-ok && node scripts/check-size.mjs",
-    "test": "jest",
+    "test": "NODE_OPTIONS=--experimental-vm-modules jest",
     "test:all": "pnpm test && pnpm test:e2e",
-    "test:cov": "jest --coverage",
-    "test:cov:all": "jest --config jest.coverage.config.ts --coverage",
-    "test:e2e": "jest --config jest.e2e.config.ts --runInBand",
+    "test:cov": "NODE_OPTIONS=--experimental-vm-modules jest --coverage",
+    "test:cov:all": "NODE_OPTIONS=--experimental-vm-modules jest --config jest.coverage.config.ts --coverage",
+    "test:e2e": "NODE_OPTIONS=--experimental-vm-modules jest --config jest.e2e.config.ts --runInBand",
     "test:types": "tsc --noEmit -p tsconfig.typetest.json",
-    "test:watch": "jest --watch",
+    "test:watch": "NODE_OPTIONS=--experimental-vm-modules jest --watch",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.server.json && tsc --noEmit -p tsconfig.e2e.json"
   },
   "lint-staged": {
@@ -147,65 +90,66 @@
     ]
   },
   "peerDependencies": {
-    "@bymax-one/nest-core": "^1.6.24",
-    "@nestjs/common": "^11.0.16",
-    "@nestjs/core": "^11.1.18",
+    "@bymax-one/nest-core": "^1.8.0",
+    "@nestjs/common": "^12.6.0",
+    "@nestjs/core": "^12.6.0",
+    "@prometheus-io/client": "^0.16.1",
     "ioredis": "^6.0.0",
-    "prom-client": "^15.0.0",
     "reflect-metadata": "^0.2.0"
   },
   "peerDependenciesMeta": {
     "@bymax-one/nest-core": {
       "optional": true
     },
-    "prom-client": {
+    "@prometheus-io/client": {
       "optional": true
     }
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
-    "@bymax-one/nest-core": "1.7.3",
-    "@bymax-one/nest-logger": "1.5.1",
-    "@commitlint/cli": "^21.2.1",
-    "@commitlint/config-conventional": "^21.2.0",
+    "@bymax-one/nest-core": "1.8.0",
+    "@bymax-one/nest-logger": "1.5.3",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^10.0.1",
     "@msgpack/msgpack": "3.1.3",
-    "@nestjs/common": "^11.1.20",
+    "@nestjs/common": "^12.6.3",
     "@nestjs/config": "12.1.1",
-    "@nestjs/core": "^11.1.20",
-    "@nestjs/terminus": "12.2.0",
-    "@nestjs/testing": "^11.1.20",
-    "@stryker-mutator/core": "^9",
-    "@stryker-mutator/jest-runner": "^9",
-    "@stryker-mutator/typescript-checker": "^9",
+    "@nestjs/core": "^12.6.3",
+    "@nestjs/terminus": "12.2.1",
+    "@nestjs/testing": "^12.6.3",
+    "@prometheus-io/client": "^0.16.1",
+    "@stryker-mutator/core": "^10.1.1",
+    "@stryker-mutator/jest-runner": "^10.1.1",
+    "@stryker-mutator/typescript-checker": "^10.1.1",
     "@types/jest": "^30.0.0",
-    "@types/node": "^24",
+    "@types/node": "^26.6.11",
     "@types/redis-errors": "^1.2.3",
-    "@typescript-eslint/eslint-plugin": "^8.59.3",
-    "@typescript-eslint/parser": "^8.59.3",
-    "eslint": "^10.9.1",
-    "eslint-config-prettier": "^10.1.8",
-    "eslint-import-resolver-typescript": "^4.4.5",
-    "eslint-plugin-import-x": "^4.18.1",
-    "eslint-plugin-prettier": "^5.5.5",
-    "eslint-plugin-security": "^4.0.0",
-    "globals": "^17.6.0",
+    "@typescript-eslint/eslint-plugin": "^8.75.0",
+    "@typescript-eslint/parser": "^8.75.0",
+    "@typescript/native": "npm:typescript@^7.0.2",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-import-resolver-typescript": "^4.4.6",
+    "eslint-plugin-import-x": "^4.19.0",
+    "eslint-plugin-prettier": "^5.5.7",
+    "eslint-plugin-security": "^4.2.1",
+    "globals": "^17.15.0",
     "husky": "^9.1.7",
     "ioredis": "^6.1.1",
     "ioredis-mock": "^9.0.0",
-    "jest": "^30.4.2",
-    "lint-staged": "^17.2.0",
-    "prettier": "^3.8.3",
-    "prom-client": "^15.1.3",
+    "jest": "^30.5.2",
+    "lint-staged": "^17.7.0",
+    "prettier": "^3.10.2",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.0",
-    "testcontainers": "^12.0.1",
-    "ts-jest": "^29.4.9",
+    "testcontainers": "^12.2.2",
+    "ts-jest": "^29.4.15",
     "ts-node": "^10.9.2",
     "tsup": "^9.0.0",
-    "typescript": "^5.9.3",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
     "valibot": "^1.6.0",
-    "zod": "^4.6.6"
+    "zod": "^4.6.7"
   },
   "keywords": [
     "cache",
@@ -218,9 +162,9 @@
     "pubsub",
     "lua"
   ],
-  "packageManager": "pnpm@11.20.0",
+  "packageManager": "pnpm@12.28.0",
   "engines": {
-    "node": ">=24.0.0"
+    "node": ">=26.0.0"
   },
   "publishConfig": {
     "access": "public",

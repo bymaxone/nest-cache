@@ -41,12 +41,16 @@ jobs:
       # shard 1 (one file, default-options.ts, which no shard count splits): 457 static mutants, 67 min;
       # shard 2 (46 files): 558 static mutants, 91% of the time, 125 min, projected 163 min; shard 3 (47
       # files): 391 static mutants, 70% of the time, projected 149 min, cancelled at 150 min with no report.
-      # 280 is 1.7 times 163 and stays under the 360 minutes GitHub-hosted jobs are allowed.
-      timeout-minutes: 280
+      # The runner restarts every 2 mutants (maxTestRunnerReuse), which the figures above do not include.
+      # 350 leaves the slowest shard its projected time with headroom and stays under the 360 minutes a
+      # GitHub-hosted job is allowed.
+      timeout-minutes: 350
       # A unit test the cold run did not run fails the job: it would never be held to killing a
       # mutant, and the score cannot notice. The tooling specs that reach no source are listed in
       # scripts/mutation-inventory.exempt.json.
       inventory: enforce
+      inventory-node-options: --experimental-vm-modules
+      node-version: '26'
       # Three shards of four workers each. A worker grows to several GiB over a long run, so the workers
       # of one shard must fit one runner. The count and the concurrency are passed here, not written
       # into stryker.config.json, which the per-push incremental job and local runs share.

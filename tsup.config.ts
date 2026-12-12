@@ -4,15 +4,13 @@ export default defineConfig([
   // Server entry (main) — NestJS module + ioredis integration
   {
     entry: { 'server/index': 'src/server/index.ts' },
-    format: ['esm', 'cjs'],
+    format: ['esm'],
     dts: true,
     tsconfig: 'tsconfig.build.json',
     outDir: 'dist',
-    outExtension: ({ format }) => ({
-      js: format === 'esm' ? '.mjs' : '.cjs'
-    }),
+    outExtension: () => ({ js: '.mjs' }),
     external: [/^@nestjs\//, 'reflect-metadata', 'ioredis'],
-    target: 'node24',
+    target: 'node26',
     clean: false,
     splitting: false,
     treeshake: true,
@@ -29,15 +27,13 @@ export default defineConfig([
   // same dual-package hazard the jest `moduleNameMapper` comment names.
   {
     entry: { 'admin/index': 'src/admin/index.ts' },
-    format: ['esm', 'cjs'],
+    format: ['esm'],
     dts: true,
     tsconfig: 'tsconfig.build.json',
     outDir: 'dist',
-    outExtension: ({ format }) => ({
-      js: format === 'esm' ? '.mjs' : '.cjs'
-    }),
+    outExtension: () => ({ js: '.mjs' }),
     external: [/^@nestjs\//, 'reflect-metadata', 'ioredis', '@bymax-one/nest-cache'],
-    target: 'node24',
+    target: 'node26',
     clean: false,
     splitting: false,
     treeshake: true,
@@ -45,27 +41,25 @@ export default defineConfig([
   },
   // Metrics entry — publishes the connection lifecycle on the application's registry.
   //
-  // `@bymax-one/nest-core` and `prom-client` are optional peers and EXTERNAL: this is the only entry
+  // `@bymax-one/nest-core` and `@prometheus-io/client` are optional peers and EXTERNAL: this is the only entry
   // that imports either, so a consumer that never imports it never loads them. `@bymax-one/nest-cache`
   // is external for the reason the admin entry gives: one copy of the types per install.
   {
     entry: { 'metrics/index': 'src/metrics/index.ts' },
-    format: ['esm', 'cjs'],
+    format: ['esm'],
     dts: true,
     tsconfig: 'tsconfig.build.json',
     outDir: 'dist',
-    outExtension: ({ format }) => ({
-      js: format === 'esm' ? '.mjs' : '.cjs'
-    }),
+    outExtension: () => ({ js: '.mjs' }),
     external: [
       /^@nestjs\//,
       'reflect-metadata',
       'ioredis',
       '@bymax-one/nest-cache',
       '@bymax-one/nest-core',
-      'prom-client'
+      '@prometheus-io/client'
     ],
-    target: 'node24',
+    target: 'node26',
     clean: false,
     splitting: false,
     treeshake: true,
@@ -75,26 +69,24 @@ export default defineConfig([
   // readiness indicator and the library's log events.
   //
   // Same externals as the metrics entry, for the same reasons: `@bymax-one/nest-core` and
-  // `prom-client` are optional peers that only this entry and `./metrics` import, and
+  // `@prometheus-io/client` are optional peers that only this entry and `./metrics` import, and
   // `@bymax-one/nest-cache` stays external so there is one copy of the server types per install.
   {
     entry: { 'observability/index': 'src/observability/index.ts' },
-    format: ['esm', 'cjs'],
+    format: ['esm'],
     dts: true,
     tsconfig: 'tsconfig.build.json',
     outDir: 'dist',
-    outExtension: ({ format }) => ({
-      js: format === 'esm' ? '.mjs' : '.cjs'
-    }),
+    outExtension: () => ({ js: '.mjs' }),
     external: [
       /^@nestjs\//,
       'reflect-metadata',
       'ioredis',
       '@bymax-one/nest-cache',
       '@bymax-one/nest-core',
-      'prom-client'
+      '@prometheus-io/client'
     ],
-    target: 'node24',
+    target: 'node26',
     clean: false,
     splitting: false,
     treeshake: true,
@@ -107,13 +99,11 @@ export default defineConfig([
   // external and imported for types only, so the bundle holds no runtime reference to it.
   {
     entry: { 'idempotency/index': 'src/idempotency/index.ts' },
-    format: ['esm', 'cjs'],
+    format: ['esm'],
     dts: true,
     tsconfig: 'tsconfig.build.json',
     outDir: 'dist',
-    outExtension: ({ format }) => ({
-      js: format === 'esm' ? '.mjs' : '.cjs'
-    }),
+    outExtension: () => ({ js: '.mjs' }),
     external: [
       /^@nestjs\//,
       'reflect-metadata',
@@ -121,7 +111,7 @@ export default defineConfig([
       '@bymax-one/nest-cache',
       '@bymax-one/nest-core'
     ],
-    target: 'node24',
+    target: 'node26',
     clean: false,
     splitting: false,
     treeshake: true,
@@ -130,14 +120,12 @@ export default defineConfig([
   // Shared entry — types + constants (zero deps)
   {
     entry: { 'shared/index': 'src/shared/index.ts' },
-    format: ['esm', 'cjs'],
+    format: ['esm'],
     dts: true,
     tsconfig: 'tsconfig.build.json',
     outDir: 'dist',
-    outExtension: ({ format }) => ({
-      js: format === 'esm' ? '.mjs' : '.cjs'
-    }),
-    target: 'node24',
+    outExtension: () => ({ js: '.mjs' }),
+    target: 'node26',
     clean: false,
     splitting: false,
     treeshake: true,

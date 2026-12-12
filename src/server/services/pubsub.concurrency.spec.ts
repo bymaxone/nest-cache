@@ -311,6 +311,30 @@ describe('PubSubService handler bounds', () => {
     expect(work.starts).toEqual([0])
   })
 
+  // Scenario: a drop opens a window and the application then has nothing else left to do.
+  // Rule: the timer of the window does not hold the process alive.
+  it('does not keep the process alive with the timer of a drop window', async () => {
+    const pubsub = await service({ pubsubMaxConcurrentHandlers: 1, pubsubMaxQueuedMessages: 0 })
+    const work = holdingHandler()
+    await pubsub.subscribe<number>('idle', work.handler)
+    const schedule = globalThis.setTimeout
+    const windows: NodeJS.Timeout[] = []
+    globalThis.setTimeout = ((...args: Parameters<typeof setTimeout>) => {
+      const timer = schedule(...args)
+      if (args[1] === 10_000) windows.push(timer)
+      return timer
+    }) as typeof setTimeout
+    try {
+      await pubsub.publish('idle', 0)
+      await pubsub.publish('idle', 1)
+      await tick()
+    } finally {
+      globalThis.setTimeout = schedule
+    }
+
+    expect(windows.map((timer) => timer.hasRef())).toEqual([false])
+  })
+
   describe('drop report', () => {
     beforeEach(() => {
       jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] })
@@ -355,6 +379,32 @@ describe('PubSubService handler bounds', () => {
       await pubsub.publish('flood', 0)
       await tick()
       expect(onEvent).toHaveBeenCalledTimes(3)
+    })
+
+    // Scenario: drops continue into the window after a summary.
+    // Rule: a summary opens the next window, so those drops are summed too and not reported one by one.
+    it('keeps summing the drops that continue after a summary', async () => {
+      const onEvent = jest.fn()
+      const pubsub = await service(
+        { pubsubMaxConcurrentHandlers: 1, pubsubMaxQueuedMessages: 0 },
+        { onEvent }
+      )
+      const work = holdingHandler()
+      await pubsub.subscribe<number>('steady', work.handler)
+      for (let n = 0; n < 3; n += 1) {
+        await pubsub.publish('steady', n)
+      }
+      await tick()
+      await jest.advanceTimersByTimeAsync(10_000)
+      expect(onEvent).toHaveBeenCalledTimes(2)
+
+      await pubsub.publish('steady', 3)
+      await pubsub.publish('steady', 4)
+      await tick()
+      expect(onEvent).toHaveBeenCalledTimes(2)
+
+      await jest.advanceTimersByTimeAsync(10_000)
+      expect(onEvent.mock.calls[2]?.[1]).toMatchObject({ channel: 'cc:steady', dropped: 2 })
     })
 
     // Scenario: shutdown while a drop window is open.

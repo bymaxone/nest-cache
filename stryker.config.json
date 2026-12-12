@@ -3,6 +3,7 @@
   "packageManager": "pnpm",
   "plugins": ["@stryker-mutator/jest-runner", "@stryker-mutator/typescript-checker"],
   "testRunner": "jest",
+  "testRunnerNodeArgs": ["--experimental-vm-modules"],
   "coverageAnalysis": "perTest",
   "jest": {
     "projectType": "custom",
@@ -16,13 +17,20 @@
   },
   "disableTypeChecks": "src/**/*.ts",
   "ignoreStatic": false,
-  "mutate": ["src/**/*.ts", "!src/**/*.spec.ts", "!src/**/*.test.ts", "!src/**/__tests__/**"],
+  "mutate": [
+    "src/**/*.ts",
+    "!src/**/*.spec.ts",
+    "!src/**/*.test.ts",
+    "!src/**/__tests__/**",
+    "!src/test-helpers/**"
+  ],
   "thresholds": {
     "high": 100,
     "low": 100,
     "break": 100
   },
   "concurrency": 4,
+  "maxTestRunnerReuse": 2,
   "timeoutMS": 30000,
   "incremental": true,
   "incrementalFile": "reports/stryker-incremental.json",

@@ -8,6 +8,8 @@ import { EventEmitter } from 'node:events'
 
 import {
   forgedThen,
+  plantForgingThen,
+  removeForgingThen,
   RealPromise,
   realThen,
   restoreBuiltins,
@@ -63,6 +65,19 @@ describe('ConnectionManager readiness under a swapped promise constructor', () =
 
     expect(outcome.settled).toBe('rejected')
     expect(redisInstances[0]?.disconnect).toHaveBeenCalled()
+  })
+
+  // Scenario: the client is already ready, so the readiness wait returns without a check of its own.
+  // Rule: the init still checks before the await whose outcome is its own, and refuses a planted `then`.
+  it('refuses the init of a ready client when a then is planted before its await', async () => {
+    const manager = new ConnectionManager(applyDefaults({ connection: { host: 'h' } }))
+    Object.assign(manager.getClient(), { status: 'ready' })
+
+    plantForgingThen()
+    const init = manager.onModuleInit()
+    removeForgingThen()
+
+    await expect(init).rejects.toMatchObject({ code: 'cache.invalid_options' })
   })
 
   // The readiness promise has a handler before the check can refuse; the `end` the release causes rejects it.

@@ -93,7 +93,7 @@ describe('Redis Cluster topology E2E (real cluster)', () => {
   let cache: CacheService
 
   beforeAll(async () => {
-    cluster = await startRedisCluster()
+    cluster = await startRedisCluster(7200)
     const cacheOptions = {
       mode: 'cluster' as const,
       cluster: {

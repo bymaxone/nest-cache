@@ -44,6 +44,26 @@
     "reason": "Runs scripts/strip-bundle-comments.mjs as a child process on fixture directories and imports nothing from src/, so it judges no mutant."
   },
   {
+    "file": "src/test-helpers-stay-private.spec.ts",
+    "reason": "Reads the text of src/ and package.json and imports nothing from src/, so no instrumented code is reachable from it and it judges no mutant."
+  },
+  {
+    "file": "src/test-helpers/forge-promise.spec.ts",
+    "reason": "Tests a file under src/test-helpers/, which is left out of the mutate set because nothing in it ships, so it judges no mutant."
+  },
+  {
+    "file": "src/test-helpers/ioredis-module.spec.ts",
+    "reason": "Tests a file under src/test-helpers/, which is left out of the mutate set because nothing in it ships, so it judges no mutant."
+  },
+  {
+    "file": "src/test-helpers/provider.helpers.spec.ts",
+    "reason": "Tests a file under src/test-helpers/, which is left out of the mutate set because nothing in it ships, so it judges no mutant."
+  },
+  {
+    "file": "src/test-helpers/self-signed-certificate.spec.ts",
+    "reason": "Tests a file under src/test-helpers/, which is left out of the mutate set because nothing in it ships, so it judges no mutant."
+  },
+  {
     "file": "src/test-helpers/unhandled-rejection-report.spec.ts",
     "reason": "Runs Jest as a child process under every Jest configuration on planted tests and imports nothing from src/, so it judges no mutant."
   }

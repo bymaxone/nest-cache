@@ -123,6 +123,22 @@ function refusingDriverOptions<T>(build: () => T): T {
   }
 }
 
+/**
+ * The two halves of a close handed to a manager, so that two clients close within one
+ * `shutdownTimeoutMs`. Nest 12 awaits the shutdown hooks one dependency level at a time, so a
+ * provider that depends on the manager and awaited its own close would delay the main client's by
+ * as long. {@link openHandover} is called when the application begins to shut down; a close given to
+ * {@link handOverClose} afterwards is awaited by the manager's shutdown hook together with its own.
+ * Neither is part of the package's API.
+ */
+export let openHandover: (manager: ConnectionManager) => void
+
+/**
+ * @returns `false` when the manager cannot take the close (no shutdown announced, its hook already
+ *   begun, or one already held): the caller then awaits it.
+ */
+export let handOverClose: (manager: ConnectionManager, closing: Promise<void>) => boolean
+
 /** The roles a managed client can play, surfaced in event payloads. */
 type ClientRole = 'main' | 'subscriber'
 
@@ -143,6 +159,26 @@ export class ConnectionManager implements OnModuleInit, OnApplicationShutdown {
    * closes: it keeps reconnecting and keeps the process alive.
    */
   #shutDown = false
+
+  /** Whether the application is shutting down and the shutdown hook, which awaits a handed close, is to run. */
+  #takesClose = false
+
+  /** The close of a client another provider owns, which the shutdown hook awaits with its own. */
+  #handedClose: Promise<void> | null = null
+
+  static {
+    openHandover = (manager): void => {
+      // The token may hold an application's substitute, which has no such field to write.
+      if (#takesClose in manager) manager.#takesClose = true
+    }
+    handOverClose = (manager, closing): boolean => {
+      if (!(#takesClose in manager) || !manager.#takesClose) return false
+      manager.#takesClose = false
+      ignoreRejection(closing)
+      manager.#handedClose = closing
+      return true
+    }
+  }
 
   /**
    * The error the boot wait failed with. That failure disconnected the client on purpose, and a
@@ -255,31 +291,33 @@ export class ConnectionManager implements OnModuleInit, OnApplicationShutdown {
    *
    * Runs on `onApplicationShutdown`, after Nest has stopped the HTTP server: the destroy
    * hooks run first, while requests are still in flight, and a client closed there fails
-   * every one of them.
+   * every one of them. A close the Pub/Sub service hands over runs meanwhile, and the
+   * hook ends when both have: it rejects when that one did.
    */
   async onApplicationShutdown(): Promise<void> {
     this.#shutDown = true
+    this.#takesClose = false
     const client = this.#client
-    if (!client) {
-      return
-    }
     try {
-      await pinned(
-        closeClient(client, this.options.shutdownTimeoutMs, () =>
-          // Graceful quit timed out or rejected: signal the forced teardown to the
-          // observability sink before severing the socket. Reuses the 'error' event
-          // (the CacheEventName union has no shutdown member) with a distinguishing
-          // `reason: 'forced_disconnect'` and no `error` string, so consumers can tell
-          // it apart from an ioredis socket error.
-          this.emit('error', {
-            role: 'main',
-            reason: 'forced_disconnect',
-            shutdownTimeoutMs: this.options.shutdownTimeoutMs
-          })
+      if (client) {
+        await pinned(
+          closeClient(client, this.options.shutdownTimeoutMs, () =>
+            // Graceful quit timed out or rejected: signal the forced teardown to the
+            // observability sink before severing the socket. Reuses the 'error' event
+            // (the CacheEventName union has no shutdown member) with a distinguishing
+            // `reason: 'forced_disconnect'` and no `error` string, so consumers can tell
+            // it apart from an ioredis socket error.
+            this.emit('error', {
+              role: 'main',
+              reason: 'forced_disconnect',
+              shutdownTimeoutMs: this.options.shutdownTimeoutMs
+            })
+          )
         )
-      )
+      }
     } finally {
       this.#client = null
+      await pinned(this.#handedClose)
     }
   }
 

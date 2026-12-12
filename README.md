@@ -18,7 +18,7 @@
   <a href="https://scorecard.dev/viewer/?uri=github.com/bymaxone/nest-cache"><img src="https://api.scorecard.dev/projects/github.com/bymaxone/nest-cache/badge?style=flat-square" alt="OpenSSF Scorecard" /></a>
   <a href="https://github.com/bymaxone/nest-cache/blob/main/LICENSE"><img src="https://img.shields.io/github/license/bymaxone/nest-cache?style=flat-square&colorA=000000&colorB=000000" alt="license" /></a>
   <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" /></a>
-  <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-24%2B-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js" /></a>
+  <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-26%2B-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js" /></a>
 </p>
 
 <p align="center">
@@ -87,14 +87,14 @@ so you control exact versions and the supply-chain surface stays minimal.
 
 One package, several entry points — import only what your app needs:
 
-| Subpath           | Import                                | Purpose                                                                                                                                             |                                     Dependencies                                      |
-| ----------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | :-----------------------------------------------------------------------------------: |
-| **Server**        | `@bymax-one/nest-cache`               | `BymaxCacheModule`, `CacheService`, `PubSubService`, `ScriptManagerService`, DI tokens, `CacheException`                                            |                        NestJS 11, ioredis 6, reflect-metadata                         |
-| **Admin**         | `@bymax-one/nest-cache/admin`         | Read-only administration — health, `INFO` statistics, keyspace listing, key inspection, value reveal                                                |                        NestJS 11, ioredis 6, the server entry                         |
-| **Metrics**       | `@bymax-one/nest-cache/metrics`       | Connection-lifecycle metrics on the application's `prom-client` registry, through `@bymax-one/nest-core`                                            | NestJS 11, the server entry, optional peers `@bymax-one/nest-core` and `prom-client`  |
-| **Observability** | `@bymax-one/nest-cache/observability` | Operation, Pub/Sub backlog and drop metrics, a readiness indicator and the library's log events, through `@bymax-one/nest-core` and the Nest logger | NestJS 11, the server entry, optional peers `@bymax-one/nest-core` and `prom-client`  |
-| **Idempotency**   | `@bymax-one/nest-cache/idempotency`   | `RedisIdempotencyStore`, a Redis store for HTTP idempotency keys that implements `IIdempotencyStore` of `@bymax-one/nest-core`                      | NestJS 11, ioredis 6, the server entry; `@bymax-one/nest-core` >= 1.6.24 (types only) |
-| **Shared**        | `@bymax-one/nest-cache/shared`        | Types + constants — `CACHE_ERROR_CODES`, `CacheEventName`, config types                                                                             |                                         None                                          |
+| Subpath           | Import                                | Purpose                                                                                                                                             |                                          Dependencies                                          |
+| ----------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------: |
+| **Server**        | `@bymax-one/nest-cache`               | `BymaxCacheModule`, `CacheService`, `PubSubService`, `ScriptManagerService`, DI tokens, `CacheException`                                            |                             NestJS 12, ioredis 6, reflect-metadata                             |
+| **Admin**         | `@bymax-one/nest-cache/admin`         | Read-only administration — health, `INFO` statistics, keyspace listing, key inspection, value reveal                                                |                             NestJS 12, ioredis 6, the server entry                             |
+| **Metrics**       | `@bymax-one/nest-cache/metrics`       | Connection-lifecycle metrics on the application's `@prometheus-io/client` registry, through `@bymax-one/nest-core`                                  | NestJS 12, the server entry, optional peers `@bymax-one/nest-core` and `@prometheus-io/client` |
+| **Observability** | `@bymax-one/nest-cache/observability` | Operation, Pub/Sub backlog and drop metrics, a readiness indicator and the library's log events, through `@bymax-one/nest-core` and the Nest logger | NestJS 12, the server entry, optional peers `@bymax-one/nest-core` and `@prometheus-io/client` |
+| **Idempotency**   | `@bymax-one/nest-cache/idempotency`   | `RedisIdempotencyStore`, a Redis store for HTTP idempotency keys that implements `IIdempotencyStore` of `@bymax-one/nest-core`                      |      NestJS 12, ioredis 6, the server entry; `@bymax-one/nest-core` `^1.8.0` (types only)      |
+| **Shared**        | `@bymax-one/nest-cache/shared`        | Types + constants — `CACHE_ERROR_CODES`, `CacheEventName`, config types                                                                             |                                              None                                              |
 
 ```
 shared (zero deps)
@@ -110,7 +110,7 @@ From `@bymax-one/nest-cache/metrics`: `CacheConnectionTally`, `CacheConnectionTa
 
 The main entry also exports `guardClient`, `settleWithin`, `awaitAll`, `absorbCall`, `onRejection`, `pinned` and the type `Settlement` at runtime. They are internal helpers and are not supported: they can change or disappear in any release.
 
-`/metrics` and `/observability` are the only entries that load `@bymax-one/nest-core` or `prom-client`, both optional peers: `.`, `/admin` and `/shared` never import either.
+`/metrics` and `/observability` are the only entries that load `@bymax-one/nest-core` or `@prometheus-io/client`, both optional peers: `.`, `/admin` and `/shared` never import either.
 
 The `/shared` subpath is safe to import in isomorphic code, test helpers, CLI scripts, or shared packages that must not pull in NestJS or ioredis.
 
@@ -137,6 +137,10 @@ yarn add @bymax-one/nest-cache ioredis
 > [!IMPORTANT]
 > `@nestjs/common`, `@nestjs/core`, and `reflect-metadata` are peer dependencies (already present in
 > any NestJS app). `ioredis` is the single functional peer — the Redis client itself.
+
+> [!IMPORTANT]
+> **Requirements:** Node.js 26 or later and NestJS 12.6 or later. The package ships ES modules only: load it with
+> `import`, or with `require()`, which Node.js 26 resolves to the same module.
 
 > [!NOTE]
 > **Known limit.** The type declarations of `ioredis` 6.1.0 import `redis-errors`, which ships no types, so a project that
@@ -608,10 +612,10 @@ export class HealthController {
 
 The readiness probe says whether the cache answers _now_. It cannot see a connection that drops and
 recovers between two probes, which is the failure worth seeing. `/metrics` counts the lifecycle
-events of each connection and reports whether each is ready, on the `prom-client` registry that
+events of each connection and reports whether each is ready, on the `@prometheus-io/client` registry that
 [`@bymax-one/nest-core`](https://www.npmjs.com/package/@bymax-one/nest-core) already serves, with
-nothing to wire beyond two providers. It needs `@bymax-one/nest-core` `^1.6.24` and `prom-client`
-`^15`, both optional peers.
+nothing to wire beyond two providers. It needs `@bymax-one/nest-core` `^1.8.0` and `@prometheus-io/client`
+`^0.16.1`, both optional peers.
 
 ```typescript
 import { BymaxCacheModule } from '@bymax-one/nest-cache'
@@ -656,7 +660,7 @@ export class ObservabilityModule {}
 
 `/observability` records what the cache does (every command and how it ended, the Pub/Sub backlog and
 its drops), answers the readiness endpoint, and writes the library's operational log events as
-objects through the Nest logger. It needs `@bymax-one/nest-core` `^1.6.24` and `prom-client` `^15`, both
+objects through the Nest logger. It needs `@bymax-one/nest-core` `^1.8.0` and `@prometheus-io/client` `^0.16.1`, both
 optional peers; nothing in it runs until you wire it.
 
 ```typescript
@@ -896,7 +900,7 @@ Every scan-based operation throws `UNSUPPORTED_IN_CLUSTER`, inherited from `Cach
 
 ## 🔁 Idempotency store (`/idempotency`)
 
-`RedisIdempotencyStore` implements `IIdempotencyStore` from `@bymax-one/nest-core`, so an application can keep the claims and answers of HTTP idempotency keys in the Redis it already uses for the cache. The subpath needs `@bymax-one/nest-core` >= 1.6.24, the first release that exports `./idempotency`, for the types; the runtime needs no core import, so the bundle holds no runtime reference to it. The optional peer range is `^1.6.24` for that reason, and one range covers every subpath, so `./metrics` and `./observability` ask for it too. You bind the store to core's token yourself:
+`RedisIdempotencyStore` implements `IIdempotencyStore` from `@bymax-one/nest-core`, so an application can keep the claims and answers of HTTP idempotency keys in the Redis it already uses for the cache. The subpath needs `@bymax-one/nest-core` `^1.8.0` for the types only, so the bundle holds no runtime reference to it. You bind the store to core's token yourself:
 
 ```ts
 import { BYMAX_IDEMPOTENCY_STORE } from '@bymax-one/nest-core/idempotency'
@@ -1069,13 +1073,13 @@ When integrating `@bymax-one/nest-cache` in production, verify each of the follo
 
 ## 🧱 Tech Stack
 
-[![NestJS](https://img.shields.io/badge/NestJS-11-E0234E?style=flat-square&logo=nestjs&logoColor=white)](https://nestjs.com)
+[![NestJS](https://img.shields.io/badge/NestJS-12-E0234E?style=flat-square&logo=nestjs&logoColor=white)](https://nestjs.com)
 [![ioredis](https://img.shields.io/badge/ioredis-6-DC382D?style=flat-square&logo=redis&logoColor=white)](https://github.com/redis/ioredis)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
-[![Node.js](https://img.shields.io/badge/Node.js-24-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org)
+[![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Node.js](https://img.shields.io/badge/Node.js-26-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org)
 [![Jest](https://img.shields.io/badge/Jest-30-C21325?style=flat-square&logo=jest)](https://jestjs.io)
 [![Stryker](https://img.shields.io/badge/Stryker-Mutation_Testing-red?style=flat-square)](https://stryker-mutator.io)
-[![pnpm](https://img.shields.io/badge/pnpm-11-F69220?style=flat-square&logo=pnpm&logoColor=white)](https://pnpm.io)
+[![pnpm](https://img.shields.io/badge/pnpm-12-F69220?style=flat-square&logo=pnpm&logoColor=white)](https://pnpm.io)
 [![tsup](https://img.shields.io/badge/tsup-9-orange?style=flat-square)](https://tsup.egoist.dev)
 
 ---

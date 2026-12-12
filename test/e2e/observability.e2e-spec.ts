@@ -4,13 +4,12 @@
  * A real action (a write, a read that hits, one that misses, a failing command) reaches the
  * observability through the module's `events` option; a scrape of the registry serves the samples,
  * the readiness indicator answers through the injected `CacheService`, the log events arrive as
- * objects, and no secret that went through the cache appears in any of them. The registration step
- * stands in for nest-core's discovery, which a jest CommonJS run cannot exercise; the markers that
- * discovery reads are asserted in the unit suite.
+ * objects, and no secret that went through the cache appears in any of them. The registration here is
+ * by hand; `shared-registry.e2e-spec.ts` leaves it to nest-core's discovery.
  */
 import { Module } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
-import { Registry } from 'prom-client'
+import { Registry } from '@prometheus-io/client'
 
 import { BymaxCacheModule, CacheService } from '@bymax-one/nest-cache'
 import {

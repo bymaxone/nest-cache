@@ -1,7 +1,7 @@
 /**
  * Public API of the `@bymax-one/nest-cache/metrics` subpath.
  *
- * Publishes the cache connections' lifecycle on the application's `prom-client` registry through
+ * Publishes the cache connections' lifecycle on the application's `@prometheus-io/client` registry through
  * `@bymax-one/nest-core`'s metrics contract. Both are optional peers, and this is the only entry that
  * loads either: `.`, `./admin` and `./shared` stay free of them.
  *

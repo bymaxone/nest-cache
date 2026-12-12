@@ -1,13 +1,13 @@
 /**
  * Unit tests for {@link CacheOperationMetrics}.
  *
- * Layer: observability. Runs the contributor against a real `prom-client` registry and reads what a
+ * Layer: observability. Runs the contributor against a real `@prometheus-io/client` registry and reads what a
  * scrape would serve: the names, the labels and the scrape behaviour are the tested contract, and a
  * cardinality test fails on any label value outside the closed sets.
  */
 import { BYMAX_METRICS_CONTRIBUTOR_METADATA } from '@bymax-one/nest-core/metrics'
 import { Test } from '@nestjs/testing'
-import { Registry } from 'prom-client'
+import { Registry } from '@prometheus-io/client'
 
 import { CacheObservability } from './cache-observability'
 import { CacheOperationMetrics } from './cache-operation-metrics'

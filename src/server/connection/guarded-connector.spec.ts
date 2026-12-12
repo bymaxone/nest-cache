@@ -295,6 +295,31 @@ describe('the connector with a then planted on a prototype of the socket', () =>
     connector.disconnect()
   })
 
+  // Scenario: the same refusal, seen from the server the socket was opened to.
+  // Rule: a refused socket is destroyed, so no connection stays open that nobody holds or would ever close.
+  it('leaves no connection open on the server when it refuses', async () => {
+    const server = netServer(answer)
+    const port = await listenOnPort(server)
+    const connector = new GuardedConnector({ host: '127.0.0.1', port, family: 4 })
+    closers.push(() => connector.disconnect())
+    Object.defineProperty(EventEmitter.prototype, 'then', {
+      value: (resolve: (value: unknown) => void) => resolve('forged'),
+      configurable: true,
+      writable: true
+    })
+    try {
+      await settle(connector)
+    } finally {
+      Reflect.deleteProperty(EventEmitter.prototype, 'then')
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    const open = await new Promise<number>((resolve) =>
+      server.getConnections((_error, count) => resolve(count))
+    )
+
+    expect(open).toBe(0)
+  })
+
   // Scenario: the prototype of EventEmitter.prototype is replaced by a Proxy whose get answers `then`, which
   // `hasOwn` cannot see. Rule: a Proxy on the chain is refused, the socket destroyed, nothing forged.
   it('refuses a Proxy on the chain of the socket, which answers then through its get trap', async () => {
@@ -430,6 +455,29 @@ describe('the connector with a key planted on Object.prototype after the client 
 
     expect(stream).toBeUndefined()
     expect((error as { code?: string }).code).toBe(CACHE_ERROR_CODES.INVALID_OPTIONS)
+  })
+})
+
+describe('a key planted after the call of connect, before the tick that opens the socket', () => {
+  // Scenario: the guard of the call saw a clean prototype; a `path` appears before the next tick.
+  // Rule: the guard runs again in the tick that opens the socket: the connect is refused and nothing is opened.
+  it('is refused in the tick, and no connection is opened', async () => {
+    let connections = 0
+    const server = netServer((socket) => {
+      connections += 1
+      socket.on('error', () => undefined)
+    })
+    const port = await listenOnPort(server)
+    const connector = new GuardedConnector({ host: '127.0.0.1', port })
+    closers.push(() => connector.disconnect())
+
+    const pending = settle(connector)
+    const { stream, error } = await planted('path', '/nowhere', () => pending)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+
+    expect(stream).toBeUndefined()
+    expect((error as { code?: string }).code).toBe(CACHE_ERROR_CODES.INVALID_OPTIONS)
+    expect(connections).toBe(0)
   })
 })
 

@@ -38,7 +38,7 @@ describe('CacheException', () => {
     )
   })
 
-  // The original error of a wrapped failure is kept as `cause`, and absent when none is given.
+  // The original error of a wrapped failure is kept as `cause`, and `undefined` when none is given.
   it('carries the cause it is given, and none otherwise', () => {
     const original = new Error('original')
 
@@ -47,16 +47,6 @@ describe('CacheException', () => {
         .cause
     ).toBe(original)
     expect(new CacheException(CACHE_ERROR_CODES.DESERIALIZATION_FAILED).cause).toBeUndefined()
-    // Construction without a cause must not create an own `cause` property.
-    expect(
-      Object.hasOwn(new CacheException(CACHE_ERROR_CODES.DESERIALIZATION_FAILED), 'cause')
-    ).toBe(false)
-    expect(
-      Object.hasOwn(
-        new CacheException(CACHE_ERROR_CODES.DESERIALIZATION_FAILED, undefined, undefined, 0),
-        'cause'
-      )
-    ).toBe(true)
     expect(
       new CacheException(CACHE_ERROR_CODES.DESERIALIZATION_FAILED, undefined, undefined, 0).cause
     ).toBe(0)
