@@ -118,7 +118,7 @@ describe('shutdown of the main client and the subscriber together', () => {
     expect(closed).toBe(true)
   })
 
-  /** With no subscription there is nothing to hand over, and the main client closes as before. */
+  /** With no subscription there is nothing to hand over, and the main client closes on its own. */
   it('closes the main client when nothing subscribed', async () => {
     const app = await boot(false)
 
