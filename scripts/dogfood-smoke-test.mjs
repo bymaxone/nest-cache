@@ -45,8 +45,6 @@ const EXPECTED_DIST_FILES = [
   'dist/shared/index.d.ts',
   'dist/admin/index.mjs',
   'dist/admin/index.d.ts',
-  'dist/metrics/index.mjs',
-  'dist/metrics/index.d.ts',
   'dist/observability/index.mjs',
   'dist/observability/index.d.ts',
   'dist/idempotency/index.mjs',
@@ -122,9 +120,9 @@ for (const name of EXPECTED_SHARED_EXPORTS) {
   }
 }
 
-// ── 4. Optional peers stay out of every entry but `./metrics` and `./observability` ──
+// ── 4. Optional peers stay out of every entry but `./observability` ──
 
-section('4. Optional peers load only through ./metrics and ./observability')
+section('4. Optional peers load only through ./observability')
 const OPTIONAL_PEERS = ['@bymax-one/nest-core', '@prometheus-io/client']
 // A resolve hook records every specifier the loader is asked for, so the check holds for the
 // entry's whole import graph rather than for its top-level imports.
@@ -137,7 +135,7 @@ const required = createRequire(process.cwd() + '/probe.cjs')(process.argv[1])
 if (Object.keys(imported).join() !== Object.keys(required).join()) process.exit(6)
 process.stdout.write(JSON.stringify([...seen]))
 `
-for (const entry of ['server', 'admin', 'shared', 'metrics', 'observability', 'idempotency']) {
+for (const entry of ['server', 'admin', 'shared', 'observability', 'idempotency']) {
   // The package imports itself by name, so the `exports` map resolves each subpath as it would
   // for a consumer.
   const specifier = entry === 'server' ? '@bymax-one/nest-cache' : `@bymax-one/nest-cache/${entry}`
@@ -152,7 +150,7 @@ for (const entry of ['server', 'admin', 'shared', 'metrics', 'observability', 'i
   const loaded = OPTIONAL_PEERS.filter((peer) =>
     JSON.parse(run.stdout).some((id) => id === peer || id.startsWith(`${peer}/`))
   )
-  const expected = entry === 'metrics' || entry === 'observability' ? OPTIONAL_PEERS : []
+  const expected = entry === 'observability' ? OPTIONAL_PEERS : []
   if (JSON.stringify(loaded) === JSON.stringify(expected)) {
     pass(`${entry} loads ${loaded.length === 0 ? 'neither optional peer' : 'both optional peers'}`)
   } else {

@@ -1,7 +1,7 @@
 /**
  * Tally of cache connection lifecycle events per role.
  *
- * Layer: metrics, with no dependency on a metrics backend. It owns the semantics a backend must not
+ * Layer: observability, with no dependency on a metrics backend. It owns the semantics a backend must not
  * re-derive: which role an event belongs to, which events move a connection's readiness, and what may
  * become a label. `BymaxCacheModule` runs two connections, the main client and a dedicated subscriber
  * minted on the first subscribe, and both emit the same six events, told apart only by `data.role`.

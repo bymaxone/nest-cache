@@ -1,6 +1,6 @@
 {
   "name": "@bymax-one/nest-cache",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Typed Redis cache for NestJS based on ioredis 6, with namespace strategy, Pub/Sub and Lua script management.",
   "author": "Bymax One <support@bymax.one>",
   "license": "MIT",
@@ -28,10 +28,6 @@
     "./admin": {
       "types": "./dist/admin/index.d.ts",
       "default": "./dist/admin/index.mjs"
-    },
-    "./metrics": {
-      "types": "./dist/metrics/index.d.ts",
-      "default": "./dist/metrics/index.mjs"
     },
     "./observability": {
       "types": "./dist/observability/index.d.ts",

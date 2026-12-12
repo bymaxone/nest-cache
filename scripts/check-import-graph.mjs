@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url'
 /** The ways a bundle names a package. */
 const SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(?\s*|(?:\b|_)require\s*\(\s*)(['"])([^'"\n]+)\1/g
 
-/** The optional peers only the metrics and observability entries may load. */
+/** The optional peers only the observability entry may load. */
 const PEERS = ['@bymax-one/nest-core', '@prometheus-io/client']
 
 /** Entries that must not load a peer. */
@@ -46,7 +46,7 @@ const isPackage = (specifier, name) => specifier === name || specifier.startsWit
  */
 export function importGraphProblems(distDir) {
   const problems = []
-  const entries = ['server', 'admin', 'shared', 'metrics', 'observability', 'idempotency']
+  const entries = ['server', 'admin', 'shared', 'observability', 'idempotency']
   for (const entry of entries) {
     const file = join(distDir, entry, 'index.mjs')
     if (!existsSync(file)) {

@@ -131,7 +131,7 @@ jobs:
         run: pnpm build
       - name: Verify build output integrity
         run: |
-          for subpath in server admin metrics observability idempotency shared; do
+          for subpath in server admin observability idempotency shared; do
             for ext in mjs d.ts; do
               if [ ! -f "dist/$subpath/index.$ext" ]; then
                 echo "Missing dist/$subpath/index.$ext"

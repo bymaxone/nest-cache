@@ -1,7 +1,7 @@
 /**
  * Unit tests for {@link CacheConnectionMetrics}.
  *
- * Layer: metrics. Runs the contributor against a real `@prometheus-io/client` registry and reads what a scrape
+ * Layer: observability. Runs the contributor against a real `@prometheus-io/client` registry and reads what a scrape
  * would serve, so the metric names, the label sets and the scrape behaviour are the tested contract.
  */
 import { Test } from '@nestjs/testing'

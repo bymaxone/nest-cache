@@ -13,13 +13,11 @@ import { register, Registry } from '@prometheus-io/client'
 import { BymaxCacheModule } from '@bymax-one/nest-cache'
 import {
   CACHE_CONNECTION_TALLY,
-  CACHE_READY_METRIC,
-  CacheConnectionMetrics,
-  CacheConnectionTally
-} from '@bymax-one/nest-cache/metrics'
-import {
   CACHE_OBSERVABILITY,
   CACHE_OPERATIONS_METRIC,
+  CACHE_READY_METRIC,
+  CacheConnectionMetrics,
+  CacheConnectionTally,
   CacheObservability,
   CacheOperationMetrics,
   combineCacheEvents

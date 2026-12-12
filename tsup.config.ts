@@ -39,38 +39,13 @@ export default defineConfig([
     treeshake: true,
     sourcemap: false
   },
-  // Metrics entry — publishes the connection lifecycle on the application's registry.
+  // Observability entry — connection lifecycle, operations, Pub/Sub backlog and drops on the
+  // application's registry, a readiness indicator and the library's log events.
   //
-  // `@bymax-one/nest-core` and `@prometheus-io/client` are optional peers and EXTERNAL: this is the only entry
-  // that imports either, so a consumer that never imports it never loads them. `@bymax-one/nest-cache`
-  // is external for the reason the admin entry gives: one copy of the types per install.
-  {
-    entry: { 'metrics/index': 'src/metrics/index.ts' },
-    format: ['esm'],
-    dts: true,
-    tsconfig: 'tsconfig.build.json',
-    outDir: 'dist',
-    outExtension: () => ({ js: '.mjs' }),
-    external: [
-      /^@nestjs\//,
-      'reflect-metadata',
-      'ioredis',
-      '@bymax-one/nest-cache',
-      '@bymax-one/nest-core',
-      '@prometheus-io/client'
-    ],
-    target: 'node26',
-    clean: false,
-    splitting: false,
-    treeshake: true,
-    sourcemap: false
-  },
-  // Observability entry — operations, Pub/Sub backlog and drops on the application's registry, a
-  // readiness indicator and the library's log events.
-  //
-  // Same externals as the metrics entry, for the same reasons: `@bymax-one/nest-core` and
-  // `@prometheus-io/client` are optional peers that only this entry and `./metrics` import, and
-  // `@bymax-one/nest-cache` stays external so there is one copy of the server types per install.
+  // `@bymax-one/nest-core` and `@prometheus-io/client` are optional peers and EXTERNAL: this is the only
+  // entry that imports either, so a consumer that never imports it never loads them.
+  // `@bymax-one/nest-cache` is external for the reason the admin entry gives: one copy of the types per
+  // install.
   {
     entry: { 'observability/index': 'src/observability/index.ts' },
     format: ['esm'],

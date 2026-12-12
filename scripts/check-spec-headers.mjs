@@ -23,7 +23,6 @@ const LAYER_MARKER = /(?:\bLayer:|@layer)\s+([A-Za-z-]+)/i
 export const LAYERS = [
   'server',
   'admin',
-  'metrics',
   'observability',
   'idempotency',
   'shared',

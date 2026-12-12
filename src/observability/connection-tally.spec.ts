@@ -1,7 +1,7 @@
 /**
  * Unit tests for {@link CacheConnectionTally}.
  *
- * Layer: metrics. The tally owns the semantics a metrics backend must not re-derive: which role an
+ * Layer: observability. The tally owns the semantics a metrics backend must not re-derive: which role an
  * event belongs to, which events move a connection's readiness, and what may become a label.
  */
 import { CacheConnectionTally } from './connection-tally'

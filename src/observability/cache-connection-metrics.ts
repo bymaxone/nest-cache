@@ -1,7 +1,7 @@
 /**
  * Publishes the cache connections' lifecycle to the application's metrics registry.
  *
- * Layer: metrics, an optional subpath. The readiness probe reports whether the cache answers now; it
+ * Layer: observability, an optional subpath. The readiness probe reports whether the cache answers now; it
  * cannot see a connection that drops and recovers between two probes, which is the failure worth
  * seeing. The reconnect count makes flapping visible, and means something only as a rate over time,
  * hence a counter.

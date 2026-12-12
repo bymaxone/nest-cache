@@ -7,6 +7,22 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-12
+
+**Breaking: the `./metrics` entry is removed.** Everything it exported is now exported by `./observability`, under the same names. The metrics keep their names, types, help texts and labels.
+
+### Removed
+
+- The `@bymax-one/nest-cache/metrics` subpath. There is no alias for it.
+
+### Changed
+
+- `./observability` also exports `CacheConnectionTally`, the type `CacheConnectionTallyOptions`, `CacheConnectionMetrics`, the token `CACHE_CONNECTION_TALLY` and the metric names `CACHE_EVENTS_METRIC` and `CACHE_READY_METRIC`.
+
+#### Apply to a derived backend
+
+1. Replace `from '@bymax-one/nest-cache/metrics'` with `from '@bymax-one/nest-cache/observability'`. Nothing else changes: the names, the wiring and the optional peers are the same.
+
 ## [1.4.0] - 2026-12-11
 
 **Breaking: this release supports the newest platform only.** The change is in where the package runs, how it is loaded and which metrics client it uses: no declaration differs from 1.3.3 (the server's `.d.ts` differs only in doc comments), and every `.mjs` bundle is byte for byte the one of 1.3.3 except three. `metrics` and `observability` differ in one line each, the import of the metrics client, and `server` differs only in the exception and shutdown changes noted below.
@@ -1369,7 +1385,8 @@ type or export moved.
 - Published with npm OIDC provenance — no long-lived tokens
 - Zero direct runtime dependencies (`dependencies: {}`) — `ioredis` and NestJS via peer deps
 
-[Unreleased]: https://github.com/bymaxone/nest-cache/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-cache/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/bymaxone/nest-cache/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/bymaxone/nest-cache/compare/v1.3.3...v1.4.0
 [1.3.3]: https://github.com/bymaxone/nest-cache/compare/v1.3.2...v1.3.3
 [1.3.2]: https://github.com/bymaxone/nest-cache/compare/v1.3.1...v1.3.2

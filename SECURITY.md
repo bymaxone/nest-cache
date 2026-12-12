@@ -91,7 +91,7 @@ The guard on built-ins compares them when it checks, and the library reads them 
 uses them afterwards, so a replacement that hands the check the original and a later read something
 else is not caught. Some are not compared at all and are read live: `setTimeout`, `clearTimeout`,
 `Map`, `Boolean`, and `process.env`, which the production guard of `flushNamespace` reads on every
-call on purpose. The `./admin`, `./metrics` and `./observability` entry points run no check of their
+call on purpose. The `./admin` and `./observability` entry points run no check of their
 own, and what they read is read live as well. Each is a known
 limit.
 

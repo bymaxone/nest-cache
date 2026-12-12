@@ -1,5 +1,5 @@
 /**
- * End-to-end test of `@bymax-one/nest-cache/metrics` inside a booted application.
+ * End-to-end test of `@bymax-one/nest-cache/observability` inside a booted application.
  *
  * The cache module's own connection events reach the tally through the `events` option, the
  * contributor resolves it through its token, and a scrape of the registry serves the series. The
@@ -13,7 +13,7 @@ import {
   CACHE_READY_METRIC,
   CacheConnectionMetrics,
   CacheConnectionTally
-} from '@bymax-one/nest-cache/metrics'
+} from '@bymax-one/nest-cache/observability'
 import { Module } from '@nestjs/common'
 
 import { Registry } from '@prometheus-io/client'
