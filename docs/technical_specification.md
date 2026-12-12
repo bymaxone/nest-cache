@@ -78,14 +78,14 @@ In a multi-tenant SaaS architecture, Redis appears as the foundation of nearly a
 
 ### 1.4 Distribution Model
 
-| Aspect               | Detail                                                      |
-| -------------------- | ----------------------------------------------------------- |
-| Registry             | Public npm (`@bymax-one/nest-cache`)                        |
-| License              | MIT                                                         |
-| Runtime              | Node.js 26+                                                 |
-| Framework            | NestJS 12.6+                                                |
-| Subpaths             | `.` + `./admin` + `./observability` (optional) + `./shared` |
-| Main peer dependency | `ioredis ^6`                                                |
+| Aspect               | Detail                               |
+| -------------------- | ------------------------------------ |
+| Registry             | Public npm (`@bymax-one/nest-cache`) |
+| License              | MIT                                  |
+| Runtime              | Node.js 26+                          |
+| Framework            | NestJS 12.6+                         |
+| Subpaths             | See `exports` in `package.json`      |
+| Main peer dependency | `ioredis ^6`                         |
 
 ### 1.5 Design Principles
 
@@ -237,12 +237,12 @@ The `subscriber` is created on the first call to `subscribe`/`psubscribe`, built
 
 ### 3.2 Subpath Exports
 
-| Subpath           | Entry point                    | Description                              | Peer deps                                                           |
-| ----------------- | ------------------------------ | ---------------------------------------- | ------------------------------------------------------------------- |
-| `.` (server)      | `dist/server/index.mjs`        | Dynamic module, services                 | `@nestjs/common`, `ioredis`                                         |
-| `./admin`         | `dist/admin/index.mjs`         | Read-only administration surface         | `@nestjs/common`, `ioredis`, `.` entry                              |
-| `./observability` | `dist/observability/index.mjs` | Metrics, readiness indicator, log events | `.` entry, optional `@bymax-one/nest-core`, `@prometheus-io/client` |
-| `./shared`        | `dist/shared/index.mjs`        | Types, constants, error codes            | None                                                                |
+| Subpath           | Entry point                    | Description                              | Peer deps                                                                             |
+| ----------------- | ------------------------------ | ---------------------------------------- | ------------------------------------------------------------------------------------- |
+| `.` (server)      | `dist/server/index.mjs`        | Dynamic module, services                 | `@nestjs/common`, `ioredis`                                                           |
+| `./admin`         | `dist/admin/index.mjs`         | Read-only administration surface         | `@nestjs/common`, `ioredis`, `.` entry                                                |
+| `./observability` | `dist/observability/index.mjs` | Metrics, readiness indicator, log events | `@nestjs/common`, `.` entry, optional `@bymax-one/nest-core`, `@prometheus-io/client` |
+| `./shared`        | `dist/shared/index.mjs`        | Types, constants, error codes            | None                                                                                  |
 
 `./admin` treats `@bymax-one/nest-cache` as **external** in its tsup entry and imports it by
 package specifier. Bundling the server modules into it would give the admin bundle its own
