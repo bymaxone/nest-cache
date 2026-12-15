@@ -42,6 +42,9 @@ import type {
 import { readKeyTtl, readKeyType, readSizeBytes } from '../utils/read-replies'
 import { scanUpTo } from '../utils/read-scan'
 
+/** Matches an unpaired UTF-16 surrogate and nothing else: a pair and U+FFFD do not match. */
+const UNPAIRED_SURROGATE = /\p{Cs}/u
+
 /** The cursor Redis uses to mean "iteration finished". */
 const SCAN_END_CURSOR = '0'
 
@@ -258,7 +261,7 @@ export class CacheAdminService {
    * @param scopeId - The scope a caller named.
    * @param key - The key, which must belong to that scope.
    * @returns The key's type, remaining life, and whether its value may be read.
-   * @throws {CacheException} `SCOPE_NOT_FOUND` or `KEY_NOT_IN_SCOPE`.
+   * @throws {CacheException} `INVALID_KEY`, `SCOPE_NOT_FOUND` or `KEY_NOT_IN_SCOPE`.
    */
   async describeKey(scopeId: string, key: string): Promise<KeyDetail> {
     const scope = this.resolve(scopeId, key)
@@ -280,7 +283,7 @@ export class CacheAdminService {
    * @param scopeId - The scope a caller named.
    * @param key - The key, which must belong to that scope.
    * @returns The value, a refusal carrying the scope's `origin`, or `missing`.
-   * @throws {CacheException} `SCOPE_NOT_FOUND` or `KEY_NOT_IN_SCOPE`.
+   * @throws {CacheException} `INVALID_KEY`, `SCOPE_NOT_FOUND` or `KEY_NOT_IN_SCOPE`.
    */
   async revealValue(scopeId: string, key: string): Promise<RevealResult> {
     const scope = this.resolve(scopeId, key)
@@ -327,9 +330,14 @@ export class CacheAdminService {
    * @param scopeId - The scope a caller named.
    * @param key - The key a caller named.
    * @returns The resolved scope.
-   * @throws {CacheException} `SCOPE_NOT_FOUND` or `KEY_NOT_IN_SCOPE`.
+   * @throws {CacheException} `INVALID_KEY`, `SCOPE_NOT_FOUND` or `KEY_NOT_IN_SCOPE`.
    */
   private resolve(scopeId: string, key: string): CacheScope {
+    // Redis stores an unpaired surrogate as U+FFFD, so such a key would be read as another key and
+    // could slip past a deny scope written with a literal U+FFFD. The key is not echoed.
+    if (UNPAIRED_SURROGATE.test(key)) {
+      throw new CacheException(CACHE_ERROR_CODES.INVALID_KEY, { reason: 'ill_formed_key' })
+    }
     const scope = findScope(this.options.scopes, scopeId)
     if (!isKeyInScope(scope.pattern, key)) {
       throw new CacheException(CACHE_ERROR_CODES.KEY_NOT_IN_SCOPE, { scopeId: scope.id, key })

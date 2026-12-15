@@ -23,6 +23,25 @@ import {
   unmatchableUnits
 } from './key-escape'
 
+/** A UTF-16 code unit that no code point pairs it with: a high or a low surrogate on its own. */
+const UNPAIRED_SURROGATE = /\p{Cs}/u
+
+/**
+ * Refuses a string that is not well-formed UTF-16.
+ *
+ * ioredis writes a key as UTF-8, where every unpaired surrogate becomes U+FFFD, so `u\uD800`,
+ * `u\uDC00` and a well-formed `u\uFFFD` would name one Redis key. The refusal carries a fixed reason
+ * and no part of the input.
+ */
+const assertWellFormed = (
+  value: string,
+  reason: 'ill_formed_id' | 'ill_formed_prefix' | 'ill_formed_key' | 'ill_formed_pattern'
+): void => {
+  if (UNPAIRED_SURROGATE.test(value)) {
+    throw new CacheException(CACHE_ERROR_CODES.INVALID_KEY, { reason })
+  }
+}
+
 /**
  * Composes Redis keys following `{namespace}{separator}{prefix}{separator}{id}`.
  *
@@ -64,10 +83,12 @@ export class KeyBuilder {
    * @param prefix - The entity-group prefix (e.g. `'users'`).
    * @param id - The entity id.
    * @returns `{namespace}{sep}{prefix}{sep}{id}`, with the parts escaped under `'strict'`.
-   * @throws {CacheException} `INVALID_KEY` when `prefix` or `id` is empty.
+   * @throws {CacheException} `INVALID_KEY` when `prefix` or `id` is empty, or holds an unpaired
+   *   surrogate; run an arbitrary string through {@link KeyBuilder.escapePart} first.
    */
   build(prefix: string, id: string): string {
     this.assertParts(prefix, id)
+    assertWellFormed(id, 'ill_formed_id')
     return this.strict
       ? this.compose(escapeKeyPart(prefix, this.prefixEscapes), escapeKeyPart(id, this.partEscapes))
       : this.compose(prefix, id)
@@ -82,10 +103,12 @@ export class KeyBuilder {
    * @param prefix - The entity-group prefix.
    * @param id - The entity id.
    * @returns `{namespace}{sep}{prefix}{sep}{id}`, unescaped.
-   * @throws {CacheException} `INVALID_KEY` when `prefix` or `id` is empty.
+   * @throws {CacheException} `INVALID_KEY` when `prefix` or `id` is empty, or holds an unpaired
+   *   surrogate; run an arbitrary string through {@link KeyBuilder.escapePart} first.
    */
   buildLegacy(prefix: string, id: string): string {
     this.assertParts(prefix, id)
+    assertWellFormed(id, 'ill_formed_id')
     return this.compose(prefix, id)
   }
 
@@ -104,11 +127,14 @@ export class KeyBuilder {
    * @param prefix - The entity-group prefix.
    * @param pattern - The glob for the id segment, e.g. `'*'`.
    * @returns `{namespace}{sep}{prefix}{sep}{pattern}`.
-   * @throws {CacheException} `INVALID_KEY` when `prefix` or `pattern` is empty, or under `'strict'`
+   * @throws {CacheException} `INVALID_KEY` when `prefix` or `pattern` is empty, when either holds an
+   *   unpaired surrogate (UTF-8 turns it into U+FFFD, so the glob would match the keys of an id
+   *   holding that character; glob metacharacters are ASCII, so no glob is lost), or under `'strict'`
    *   when `pattern` holds a character of the separator.
    */
   buildPattern(prefix: string, pattern: string): string {
     this.assertParts(prefix, pattern)
+    assertWellFormed(pattern, 'ill_formed_pattern')
     if (!this.strict) {
       return this.compose(prefix, pattern)
     }
@@ -225,12 +251,13 @@ export class KeyBuilder {
    *
    * @param keyWithoutNamespace - The bare key to namespace.
    * @returns `{namespace}{sep}{keyWithoutNamespace}`.
-   * @throws {CacheException} `INVALID_KEY` when the key is empty.
+   * @throws {CacheException} `INVALID_KEY` when the key is empty or holds an unpaired surrogate.
    */
   applyNamespace(keyWithoutNamespace: string): string {
     if (!keyWithoutNamespace) {
       throw new CacheException(CACHE_ERROR_CODES.INVALID_KEY, { reason: 'empty_key' })
     }
+    assertWellFormed(keyWithoutNamespace, 'ill_formed_key')
     return `${this.namespace}${this.separator}${keyWithoutNamespace}`
   }
 
@@ -244,7 +271,11 @@ export class KeyBuilder {
     return `${this.namespace}${this.separator}`
   }
 
-  /** Rejects an empty prefix or id, either of which would collapse the key structure. */
+  /**
+   * Rejects an empty prefix or id, either of which would collapse the key structure, and a prefix
+   * that is not well-formed UTF-16. The id is checked by the callers that treat it as an id: a
+   * pattern is a glob over stored ids, not an id.
+   */
   private assertParts(prefix: string, id: string): void {
     if (!prefix) {
       throw new CacheException(CACHE_ERROR_CODES.INVALID_KEY, { reason: 'empty_prefix' })
@@ -252,6 +283,7 @@ export class KeyBuilder {
     if (!id) {
       throw new CacheException(CACHE_ERROR_CODES.INVALID_KEY, { reason: 'empty_id' })
     }
+    assertWellFormed(prefix, 'ill_formed_prefix')
   }
 
   /** Joins the namespace and two already-final parts. */

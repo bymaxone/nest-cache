@@ -63,7 +63,7 @@ const ROOT = pkg.root
 // `mset` runs in and the reporting of its failures) and the refusal of an `eval` with more keys and
 // arguments than a call can carry.
 //
-// The admin budget (5 977 B, measured 5 947) is far smaller than the server's because the admin entry does NOT
+// The admin budget (6 103 B, measured 6 073) is far smaller than the server's because the admin entry does NOT
 // bundle one: `@bymax-one/nest-cache` is external in the admin tsup entry, so the subpath imports
 // the package rather than inlining a second copy of `CacheService` and the DI tokens. That is a
 // correctness requirement, not a size trick: duplicated class objects would make
@@ -88,8 +88,8 @@ const ROOT = pkg.root
 // The idempotency entry (2 206 B, measured 2 180) is the three Lua scripts, the stored-record decoder with its
 // bounds, the refusals of arguments before a write, and the store class; it imports the server entry by package name, so the main entry carries none of it.
 const BUDGETS = [
-  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 23_268 },
-  { name: 'admin (administration surface)', path: 'dist/admin/index.mjs', brotli: 5_977 },
+  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 23_381 },
+  { name: 'admin (administration surface)', path: 'dist/admin/index.mjs', brotli: 6_103 },
   {
     name: 'observability (operations, health, logs)',
     path: 'dist/observability/index.mjs',

@@ -7,8 +7,6 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 ## [Unreleased]
 
-## [1.5.0] - 2026-12-12
-
 **Breaking: the `./metrics` entry is removed.** Everything it exported is now exported by `./observability`, under the same names. The metrics keep their names, types, help texts and labels.
 
 ### Removed
@@ -22,6 +20,23 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 #### Apply to a derived backend
 
 1. Replace `from '@bymax-one/nest-cache/metrics'` with `from '@bymax-one/nest-cache/observability'`. Nothing else changes: the names, the wiring and the optional peers are the same.
+
+## [1.5.0] - 2026-12-15
+
+### Security
+
+- Hardening: a `prefix`, an `id` or a script key that is not well-formed UTF-16 is refused at the shared key boundary. Redis writes a key as UTF-8, where every unpaired surrogate becomes U+FFFD, so `u\uD800`, `u\uDC00` and a well-formed `u\uFFFD` named one key. No advisory. The `./admin` subpath applies the same rule to the key a caller names, so `describeKey` and `revealValue` cannot reach a key a deny scope written with U+FFFD withholds.
+
+### Changed
+
+- `KeyBuilder.build`, `buildLegacy` and `applyNamespace` throw `CacheException` `INVALID_KEY` (reason `ill_formed_prefix`, `ill_formed_id` or `ill_formed_key`) for an unpaired surrogate, under `keyEscaping: 'legacy'` and `'strict'`. `buildPattern` refuses an ill-formed `prefix` and an ill-formed `pattern` (reason `ill_formed_pattern`), because the server turns the unpaired surrogate into U+FFFD and the glob would match, and let a sweep delete, the keys of an id holding U+FFFD; glob metacharacters are ASCII, so no glob is lost. A well-formed U+FFFD and well-formed surrogate pairs are still accepted. Under `'strict'` an unpaired surrogate used to be escaped to a `%uXXXX` token and accepted; it is now refused (DEC-322: newly refused input).
+- `CacheAdminService.describeKey` and `revealValue` throw `INVALID_KEY` (reason `ill_formed_key`) for a key holding an unpaired surrogate, before the scope test. Such a key was accepted and sent to Redis as U+FFFD.
+- A scope `pattern` holding an unpaired surrogate throws `INVALID_SCOPE` at boot (`must be well-formed UTF-16`), for an allow scope and a deny scope alike. Redis reads the surrogate as U+FFFD, so for a deny scope such a pattern would have named another region than the string comparison does.
+
+#### Apply to a derived backend
+
+1. Find ids that can hold an unpaired surrogate (text cut at a UTF-16 unit, input from a lossy decoder). Pass them through `KeyBuilder.escapePart` before `build`, or reject them at your own boundary.
+2. Keys already stored stay where they are. Under `'legacy'` an unpaired surrogate was written as U+FFFD, so read those keys with the well-formed id. Under `'strict'` it was written as a `%uXXXX` token, and `build` no longer produces that key (`escapePart` output is escaped again, so its `%` becomes `%25`). Only a call that does not escape, such as `applyNamespace` on a script key or a channel, can still name it: rename those entries with the raw client, or let them expire.
 
 ## [1.4.0] - 2026-12-11
 
