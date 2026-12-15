@@ -7,6 +7,8 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-15
+
 **Breaking: the `./metrics` entry is removed.** Everything it exported is now exported by `./observability`, under the same names. The metrics keep their names, types, help texts and labels.
 
 ### Removed
@@ -1400,7 +1402,8 @@ type or export moved.
 - Published with npm OIDC provenance — no long-lived tokens
 - Zero direct runtime dependencies (`dependencies: {}`) — `ioredis` and NestJS via peer deps
 
-[Unreleased]: https://github.com/bymaxone/nest-cache/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-cache/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/bymaxone/nest-cache/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/bymaxone/nest-cache/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/bymaxone/nest-cache/compare/v1.3.3...v1.4.0
 [1.3.3]: https://github.com/bymaxone/nest-cache/compare/v1.3.2...v1.3.3
