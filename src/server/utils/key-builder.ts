@@ -35,7 +35,7 @@ const UNPAIRED_SURROGATE = /\p{Cs}/u
  */
 const assertWellFormed = (
   value: string,
-  reason: 'ill_formed_id' | 'ill_formed_prefix' | 'ill_formed_key'
+  reason: 'ill_formed_id' | 'ill_formed_prefix' | 'ill_formed_key' | 'ill_formed_pattern'
 ): void => {
   if (UNPAIRED_SURROGATE.test(value)) {
     throw new CacheException(CACHE_ERROR_CODES.INVALID_KEY, { reason })
@@ -127,12 +127,14 @@ export class KeyBuilder {
    * @param prefix - The entity-group prefix.
    * @param pattern - The glob for the id segment, e.g. `'*'`.
    * @returns `{namespace}{sep}{prefix}{sep}{pattern}`.
-   * @throws {CacheException} `INVALID_KEY` when `prefix` or `pattern` is empty, when `prefix` holds an
-   *   unpaired surrogate, or under `'strict'`
+   * @throws {CacheException} `INVALID_KEY` when `prefix` or `pattern` is empty, when either holds an
+   *   unpaired surrogate (UTF-8 turns it into U+FFFD, so the glob would match the keys of an id
+   *   holding that character; glob metacharacters are ASCII, so no glob is lost), or under `'strict'`
    *   when `pattern` holds a character of the separator.
    */
   buildPattern(prefix: string, pattern: string): string {
     this.assertParts(prefix, pattern)
+    assertWellFormed(pattern, 'ill_formed_pattern')
     if (!this.strict) {
       return this.compose(prefix, pattern)
     }

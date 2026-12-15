@@ -13,7 +13,7 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 ### Changed
 
-- `KeyBuilder.build`, `buildLegacy` and `applyNamespace` throw `CacheException` `INVALID_KEY` (reason `ill_formed_prefix`, `ill_formed_id` or `ill_formed_key`) for an unpaired surrogate, under `keyEscaping: 'legacy'` and `'strict'`, so every `CacheService`, `PubSubService` and idempotency call that takes such an id is refused. `buildPattern` refuses an ill-formed `prefix` only; a glob pattern is not an id. A well-formed U+FFFD and well-formed surrogate pairs are still accepted. Under `'strict'` an unpaired surrogate used to be escaped to a `%uXXXX` token and accepted; it is now refused (DEC-322: newly refused input).
+- `KeyBuilder.build`, `buildLegacy` and `applyNamespace` throw `CacheException` `INVALID_KEY` (reason `ill_formed_prefix`, `ill_formed_id` or `ill_formed_key`) for an unpaired surrogate, under `keyEscaping: 'legacy'` and `'strict'`, so every `CacheService`, `PubSubService` and idempotency call that takes such an id is refused. `buildPattern` refuses an ill-formed `prefix` and an ill-formed `pattern` (reason `ill_formed_pattern`), because the server turns the unpaired surrogate into U+FFFD and the glob would match, and let a sweep delete, the keys of an id holding U+FFFD; glob metacharacters are ASCII, so no glob is lost. A well-formed U+FFFD and well-formed surrogate pairs are still accepted. Under `'strict'` an unpaired surrogate used to be escaped to a `%uXXXX` token and accepted; it is now refused (DEC-322: newly refused input).
 
 #### Apply to a derived backend
 

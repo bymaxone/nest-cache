@@ -124,9 +124,18 @@ describe.each(MODES)('KeyBuilder well-formed UTF-16 under keyEscaping: %s', (mod
       })
     })
 
-    // Rule: the pattern is a glob over stored ids, not an id; it is passed through as before.
-    it('still passes a pattern holding a lone surrogate through', () => {
-      expect(() => builder.buildPattern('users', '\uD83D*')).not.toThrow()
+    // Rule: a pattern is refused too. UTF-8 turns a lone surrogate into U+FFFD, so `u\uD800*` would
+    // match, and let a sweep delete, the keys of an id holding a well-formed U+FFFD. Glob
+    // metacharacters are ASCII, so the refusal costs a glob nothing.
+    it.each(ILL_FORMED)('refuses the pattern %j', (pattern) => {
+      expect(thrownBy(() => builder.buildPattern('users', `u${pattern}*`)).details).toEqual({
+        reason: 'ill_formed_pattern'
+      })
+    })
+
+    it('accepts a pattern holding U+FFFD or a surrogate pair', () => {
+      expect(() => builder.buildPattern('users', 'u\uFFFD*')).not.toThrow()
+      expect(() => builder.buildPattern('users', 'u\u{1F600}*')).not.toThrow()
     })
   })
 

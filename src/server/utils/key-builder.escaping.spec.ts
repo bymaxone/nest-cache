@@ -131,13 +131,21 @@ describe('KeyBuilder key escaping', () => {
       )
     })
 
-    // ioredis writes a key as UTF-8, where a lone surrogate becomes U+FFFD, and a stored U+FFFD is not
-    // a separator unit, so a pattern holding a lone surrogate can match: it is never refused for one.
-    it('does not refuse a lone surrogate of an astral separator', () => {
+    // A lone surrogate of an astral separator is not refused as a separator character: it is refused
+    // as ill-formed UTF-16, like any lone surrogate in a pattern (ioredis writes it as U+FFFD, which
+    // would match the keys of an id holding U+FFFD). The whole separator is a well-formed pattern.
+    it('refuses a lone surrogate of an astral separator as ill-formed, not as a separator', () => {
       const builder = makeStrict({ keySeparator: '\u{1F600}' })
 
-      expect(builder.buildPattern('users', '\uD83D')).toBe('app\u{1F600}users\u{1F600}\uD83D')
-      expect(builder.buildPattern('users', '*\uDE00*')).toBe('app\u{1F600}users\u{1F600}*\uDE00*')
+      for (const pattern of ['\uD83D', '*\uDE00*']) {
+        let caught: unknown
+        try {
+          builder.buildPattern('users', pattern)
+        } catch (error) {
+          caught = error
+        }
+        expect((caught as CacheException).details).toEqual({ reason: 'ill_formed_pattern' })
+      }
     })
 
     // A separator character that is also a character of an escape token (a digit, A-F, u) is spelled

@@ -140,6 +140,27 @@ describe.each(['legacy', 'strict'] as const)('CacheService well-formed ids under
         reason: 'ill_formed_prefix'
       })
     })
+
+    // Rule: a pattern is refused too, and the keys it would have matched through U+FFFD stay.
+    it('refuses an ill-formed pattern on keys() and scan() and touches nothing', async () => {
+      await cache.set('users', 'u\uFFFD1', 'v')
+
+      await expect(reasonOf(() => cache.keys('users', `u${LONE_HIGH}*`))).resolves.toEqual({
+        reason: 'ill_formed_pattern'
+      })
+      await expect(
+        reasonOf(() =>
+          (async (): Promise<void> => {
+            for await (const key of cache.scan('users', `u${LONE_LOW}*`)) {
+              void key
+            }
+          })()
+        )
+      ).resolves.toEqual({
+        reason: 'ill_formed_pattern'
+      })
+      await expect(cache.keys('users', 'u\uFFFD*')).resolves.toHaveLength(1)
+    })
   })
 
   describe('eval', () => {
