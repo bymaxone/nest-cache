@@ -7,6 +7,8 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-15
+
 ### Security
 
 - Hardening: a `prefix`, an `id` or a script key that is not well-formed UTF-16 is refused at the shared key boundary. Redis writes a key as UTF-8, where every unpaired surrogate becomes U+FFFD, so `u\uD800`, `u\uDC00` and a well-formed `u\uFFFD` named one key. No advisory. The `./admin` subpath applies the same rule to the key a caller names, so `describeKey` and `revealValue` cannot reach a key a deny scope written with U+FFFD withholds.
@@ -1384,7 +1386,8 @@ type or export moved.
 - Published with npm OIDC provenance — no long-lived tokens
 - Zero direct runtime dependencies (`dependencies: {}`) — `ioredis` and NestJS via peer deps
 
-[Unreleased]: https://github.com/bymaxone/nest-cache/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-cache/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/bymaxone/nest-cache/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/bymaxone/nest-cache/compare/v1.3.3...v1.4.0
 [1.3.3]: https://github.com/bymaxone/nest-cache/compare/v1.3.2...v1.3.3
 [1.3.2]: https://github.com/bymaxone/nest-cache/compare/v1.3.1...v1.3.2
