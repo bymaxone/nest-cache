@@ -858,7 +858,7 @@ With defaults `namespace = 'app'` and `separator = ':'`:
 app:users:550e8400-e29b-41d4-a716-446655440000
 ```
 
-The namespace and the separator are validated at registration (§4.6). Under `keyEscaping: 'legacy'` (the default) `prefix` and `id` are joined as given and validated only for emptiness (§7.5). Under `'strict'` each is escaped first, so no two distinct `(prefix, id)` tuples share a key: `%`, every separator character, glob metacharacters (`*`, `?`, `[`, `\`) in the prefix and unpaired surrogates become `%XX` (ASCII) or `%uXXXX` tokens, and a part holding none of them is unchanged.
+The namespace and the separator are validated at registration (§4.6). Under `keyEscaping: 'legacy'` (the default) `prefix` and `id` are joined as given and validated only for emptiness (§7.5). Under `'strict'` each is escaped first, so no two distinct `(prefix, id)` tuples share a key: `%`, every separator character, glob metacharacters (`*`, `?`, `[`, `\`) in the prefix become `%XX` (ASCII) or `%uXXXX` tokens, and a part holding none of them is unchanged. In both modes a prefix, an id or a script key that is not well-formed UTF-16 is refused with `INVALID_KEY` (reason `ill_formed_prefix`, `ill_formed_id` or `ill_formed_key`), because Redis writes a key as UTF-8, where each unpaired surrogate becomes U+FFFD and distinct ids would share a key; `escapePart` turns any string into a well-formed part.
 
 ### 7.2 Implementation — `KeyBuilder`
 

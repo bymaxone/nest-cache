@@ -53,6 +53,12 @@ const PARTS: readonly string[] = ((): string[] => {
   return [...parts]
 })()
 
+/**
+ * The parts `build` accepts: `build` refuses an unpaired surrogate, so the composition properties
+ * range over the well-formed ones. `escapePart` still takes every part and is enumerated over all.
+ */
+const WELL_FORMED_PARTS: readonly string[] = PARTS.filter((part) => !/\p{Cs}/u.test(part))
+
 describe('KeyBuilder key escaping', () => {
   describe('keyEscaping: legacy (the default)', () => {
     // The default composes the plain join: a host that sets nothing gets the keys it already has.
@@ -396,8 +402,8 @@ describe('KeyBuilder key escaping', () => {
           const builder = makeStrict({ keySeparator: separator })
           const seen = new Map<string, string>()
 
-          for (const prefix of PARTS) {
-            for (const id of PARTS) {
+          for (const prefix of WELL_FORMED_PARTS) {
+            for (const id of WELL_FORMED_PARTS) {
               const key = builder.build(prefix, id)
               const tuple = JSON.stringify([prefix, id])
               const previous = seen.get(key)
@@ -409,15 +415,15 @@ describe('KeyBuilder key escaping', () => {
               expect(Buffer.from(key, 'utf8').toString('utf8')).toBe(key)
             }
           }
-          expect(seen.size).toBe(PARTS.length * PARTS.length)
+          expect(seen.size).toBe(WELL_FORMED_PARTS.length * WELL_FORMED_PARTS.length)
         })
 
         // The decoder inverts the composition for every tuple, lone surrogates included.
         it('parse returns the exact tuple for every composed key', () => {
           const builder = makeStrict({ keySeparator: separator })
 
-          for (const prefix of PARTS) {
-            for (const id of PARTS) {
+          for (const prefix of WELL_FORMED_PARTS) {
+            for (const id of WELL_FORMED_PARTS) {
               expect(builder.parse(builder.build(prefix, id))).toEqual({ prefix, id })
             }
           }

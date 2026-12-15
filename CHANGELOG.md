@@ -7,6 +7,19 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 ## [Unreleased]
 
+### Security
+
+- Hardening: a `prefix`, an `id` or a script key that is not well-formed UTF-16 is refused at the shared key boundary. Redis writes a key as UTF-8, where every unpaired surrogate becomes U+FFFD, so `u\uD800`, `u\uDC00` and a well-formed `u\uFFFD` named one key, and an id that feeds a hash or a Redis key could collide with another. No advisory.
+
+### Changed
+
+- `KeyBuilder.build`, `buildLegacy` and `applyNamespace` throw `CacheException` `INVALID_KEY` (reason `ill_formed_prefix`, `ill_formed_id` or `ill_formed_key`) for an unpaired surrogate, under `keyEscaping: 'legacy'` and `'strict'`, so every `CacheService`, `PubSubService` and idempotency call that takes such an id is refused. `buildPattern` refuses an ill-formed `prefix` only; a glob pattern is not an id. A well-formed U+FFFD and well-formed surrogate pairs are still accepted. Under `'strict'` an unpaired surrogate used to be escaped to a `%uXXXX` token and accepted; it is now refused (DEC-322: newly refused input).
+
+#### Apply to a derived backend
+
+1. Find ids that can hold an unpaired surrogate (text cut at a UTF-16 unit, input from a lossy decoder). Pass them through `KeyBuilder.escapePart` before `build`, or reject them at your own boundary.
+2. Keys already stored stay where they are. Under `'legacy'` an unpaired surrogate was written as U+FFFD, so read those keys with the well-formed id; under `'strict'` it was written as a `%uXXXX` token, which `escapePart` still produces.
+
 ## [1.4.0] - 2026-12-11
 
 **Breaking: this release supports the newest platform only.** The change is in where the package runs, how it is loaded and which metrics client it uses: no declaration differs from 1.3.3 (the server's `.d.ts` differs only in doc comments), and every `.mjs` bundle is byte for byte the one of 1.3.3 except three. `metrics` and `observability` differ in one line each, the import of the metrics client, and `server` differs only in the exception and shutdown changes noted below.
