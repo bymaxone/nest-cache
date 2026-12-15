@@ -14,7 +14,6 @@ const README = readFileSync(join(ROOT, 'README.md'), 'utf8')
 const ENTRIES = [
   'src/server/index.ts',
   'src/admin/index.ts',
-  'src/metrics/index.ts',
   'src/observability/index.ts',
   'src/idempotency/index.ts',
   'src/shared/index.ts'

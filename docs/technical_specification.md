@@ -78,14 +78,14 @@ In a multi-tenant SaaS architecture, Redis appears as the foundation of nearly a
 
 ### 1.4 Distribution Model
 
-| Aspect               | Detail                                                                   |
-| -------------------- | ------------------------------------------------------------------------ |
-| Registry             | Public npm (`@bymax-one/nest-cache`)                                     |
-| License              | MIT                                                                      |
-| Runtime              | Node.js 26+                                                              |
-| Framework            | NestJS 12.6+                                                             |
-| Subpaths             | `.` (server) + `./admin` (administration) + `./shared` (types/constants) |
-| Main peer dependency | `ioredis ^6`                                                             |
+| Aspect               | Detail                               |
+| -------------------- | ------------------------------------ |
+| Registry             | Public npm (`@bymax-one/nest-cache`) |
+| License              | MIT                                  |
+| Runtime              | Node.js 26+                          |
+| Framework            | NestJS 12.6+                         |
+| Subpaths             | See `exports` in `package.json`      |
+| Main peer dependency | `ioredis ^6`                         |
 
 ### 1.5 Design Principles
 
@@ -221,6 +221,7 @@ The `subscriber` is created on the first call to `subscribe`/`psubscribe`, built
 │   │   ├── services/                       # cache-status.service, cache-admin.service
 │   │   ├── types/                          # health, stats, keyspace types
 │   │   └── utils/                          # parse-info, read-replies
+│   ├── observability/                      # Subpath './observability' (optional peers)
 │   └── shared/                             # Subpath './shared' (zero deps)
 │       ├── index.ts
 │       ├── types/
@@ -236,11 +237,12 @@ The `subscriber` is created on the first call to `subscribe`/`psubscribe`, built
 
 ### 3.2 Subpath Exports
 
-| Subpath      | Entry point             | Description                      | Peer deps                              |
-| ------------ | ----------------------- | -------------------------------- | -------------------------------------- |
-| `.` (server) | `dist/server/index.mjs` | Dynamic module, services         | `@nestjs/common`, `ioredis`            |
-| `./admin`    | `dist/admin/index.mjs`  | Read-only administration surface | `@nestjs/common`, `ioredis`, `.` entry |
-| `./shared`   | `dist/shared/index.mjs` | Types, constants, error codes    | None                                   |
+| Subpath           | Entry point                    | Description                              | Peer deps                                                                             |
+| ----------------- | ------------------------------ | ---------------------------------------- | ------------------------------------------------------------------------------------- |
+| `.` (server)      | `dist/server/index.mjs`        | Dynamic module, services                 | `@nestjs/common`, `ioredis`                                                           |
+| `./admin`         | `dist/admin/index.mjs`         | Read-only administration surface         | `@nestjs/common`, `ioredis`, `.` entry                                                |
+| `./observability` | `dist/observability/index.mjs` | Metrics, readiness indicator, log events | `@nestjs/common`, `.` entry, optional `@bymax-one/nest-core`, `@prometheus-io/client` |
+| `./shared`        | `dist/shared/index.mjs`        | Types, constants, error codes            | None                                                                                  |
 
 `./admin` treats `@bymax-one/nest-cache` as **external** in its tsup entry and imports it by
 package specifier. Bundling the server modules into it would give the admin bundle its own
@@ -858,7 +860,7 @@ With defaults `namespace = 'app'` and `separator = ':'`:
 app:users:550e8400-e29b-41d4-a716-446655440000
 ```
 
-The namespace and the separator are validated at registration (§4.6). Under `keyEscaping: 'legacy'` (the default) `prefix` and `id` are joined as given and validated only for emptiness and well-formed UTF-16 (§7.5). Under `'strict'` each is escaped first, so no two distinct `(prefix, id)` tuples share a key: `%`, every separator character, glob metacharacters (`*`, `?`, `[`, `\`) in the prefix become `%XX` (ASCII) or `%uXXXX` tokens, and a part holding none of them is unchanged. In both modes a prefix, an id, a scan or keys pattern or a script key that is not well-formed UTF-16 is refused with `INVALID_KEY` (reason `ill_formed_prefix`, `ill_formed_id`, `ill_formed_pattern` or `ill_formed_key`), because Redis writes a key as UTF-8, where each unpaired surrogate becomes U+FFFD and distinct ids would share a key; `escapePart` turns any string into a well-formed part.
+The namespace and the separator are validated at registration (§4.6). Under `keyEscaping: 'legacy'` (the default) `prefix` and `id` are joined as given and validated only for emptiness and well-formed UTF-16. Under `'strict'` each is escaped first, so no two distinct `(prefix, id)` tuples share a key: `%`, every separator character, glob metacharacters (`*`, `?`, `[`, `\`) in the prefix become `%XX` (ASCII) or `%uXXXX` tokens, and a part holding none of them is unchanged. In both modes a prefix, an id, a scan or keys pattern or a script key that is not well-formed UTF-16 is refused with `INVALID_KEY`, because Redis writes a key as UTF-8, where each unpaired surrogate becomes U+FFFD and distinct ids would share a key; `escapePart` turns any string into a well-formed part.
 
 ### 7.2 Implementation — `KeyBuilder`
 

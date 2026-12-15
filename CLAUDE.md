@@ -3,7 +3,7 @@
 > **Type:** npm public library (NOT an application)
 > **Package:** `@bymax-one/nest-cache` — typed Redis cache for NestJS based on ioredis 6, with namespace strategy, Pub/Sub and Lua script management
 > **Runtime:** Node.js 26+ | ESM only | Zero direct dependencies (functionality via peer deps)
-> **Status:** v1.4.0 — 100% coverage, 100% mutation score. Ships the `./admin` subpath (read-only administration) and the optional `./metrics` and `./observability` subpaths; the namespace is rejected when it carries a Redis glob metacharacter, because `flushNamespace` builds a destructive match pattern from it. See [docs/mutation_testing_results.md](./docs/mutation_testing_results.md).
+> **Status:** v1.5.0 — 100% coverage, 100% mutation score. Ships the `./admin` subpath (read-only administration) and the optional `./observability` subpath; the namespace is rejected when it carries a Redis glob metacharacter, because `flushNamespace` builds a destructive match pattern from it. See [docs/mutation_testing_results.md](./docs/mutation_testing_results.md).
 
 ---
 
@@ -59,13 +59,12 @@
 
 ## Subpaths
 
-| Subpath           | Purpose                                                         | Peer Deps                                                                                   |
-| ----------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `.` (server)      | NestJS module + cache services                                  | NestJS 12, ioredis 6, reflect-metadata                                                      |
-| `./admin`         | Read-only administration (health, INFO, keyspace)               | NestJS 12, ioredis 6, the server entry                                                      |
-| `./metrics`       | Connection-lifecycle metrics on the app's registry              | NestJS 12, the server entry, optional peers `@bymax-one/nest-core`, `@prometheus-io/client` |
-| `./observability` | Operation/backlog/drop metrics, readiness indicator, log events | Same as `./metrics`                                                                         |
-| `./shared`        | Types + constants (zero deps)                                   | None                                                                                        |
+| Subpath           | Purpose                                                               | Peer Deps                                                                                   |
+| ----------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `.` (server)      | NestJS module + cache services                                        | NestJS 12, ioredis 6, reflect-metadata                                                      |
+| `./admin`         | Read-only administration (health, INFO, keyspace)                     | NestJS 12, ioredis 6, the server entry                                                      |
+| `./observability` | Connection/operation/backlog metrics, readiness indicator, log events | NestJS 12, the server entry, optional peers `@bymax-one/nest-core`, `@prometheus-io/client` |
+| `./shared`        | Types + constants (zero deps)                                         | None                                                                                        |
 
 **`./admin` rules.** Privileged and deliberately separate — never fold it into `.`.
 Its sources import the server surface by **package specifier** (`@bymax-one/nest-cache`),

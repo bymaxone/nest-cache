@@ -7,6 +7,20 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 ## [Unreleased]
 
+**Breaking: the `./metrics` entry is removed.** Everything it exported is now exported by `./observability`, under the same names. The metrics keep their names, types, help texts and labels.
+
+### Removed
+
+- The `@bymax-one/nest-cache/metrics` subpath. There is no alias for it.
+
+### Changed
+
+- `./observability` also exports `CacheConnectionTally`, the type `CacheConnectionTallyOptions`, `CacheConnectionMetrics`, the token `CACHE_CONNECTION_TALLY` and the metric names `CACHE_EVENTS_METRIC` and `CACHE_READY_METRIC`.
+
+#### Apply to a derived backend
+
+1. Replace `from '@bymax-one/nest-cache/metrics'` with `from '@bymax-one/nest-cache/observability'`. Nothing else changes: the names, the wiring and the optional peers are the same.
+
 ## [1.5.0] - 2026-12-15
 
 ### Security

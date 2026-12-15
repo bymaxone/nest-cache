@@ -29,10 +29,6 @@
       "types": "./dist/admin/index.d.ts",
       "default": "./dist/admin/index.mjs"
     },
-    "./metrics": {
-      "types": "./dist/metrics/index.d.ts",
-      "default": "./dist/metrics/index.mjs"
-    },
     "./observability": {
       "types": "./dist/observability/index.d.ts",
       "default": "./dist/observability/index.mjs"

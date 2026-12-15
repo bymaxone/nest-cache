@@ -7,6 +7,21 @@
  */
 import type { CacheOperationName, CacheOperationOutcome } from '@bymax-one/nest-cache/shared'
 
+/** Counter of connection lifecycle events, labelled by role and event. */
+export const CACHE_EVENTS_METRIC = 'bymax_cache_connection_events_total'
+
+/** Gauge of whether each connection is currently ready, labelled by role. */
+export const CACHE_READY_METRIC = 'bymax_cache_connection_ready'
+
+/** Label naming which connection an observation belongs to. */
+export const ROLE_LABEL = 'role'
+
+/** Label naming the lifecycle event on the counter. */
+export const EVENT_LABEL = 'event'
+
+/** Injection token for the {@link CacheConnectionTally} the contributor publishes. */
+export const CACHE_CONNECTION_TALLY = Symbol('CACHE_CONNECTION_TALLY')
+
 /** Counter of cache commands, labelled by command and how it ended. */
 export const CACHE_OPERATIONS_METRIC = 'bymax_cache_operations_total'
 

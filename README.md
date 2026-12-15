@@ -87,30 +87,29 @@ so you control exact versions and the supply-chain surface stays minimal.
 
 One package, several entry points — import only what your app needs:
 
-| Subpath           | Import                                | Purpose                                                                                                                                             |                                          Dependencies                                          |
-| ----------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------: |
-| **Server**        | `@bymax-one/nest-cache`               | `BymaxCacheModule`, `CacheService`, `PubSubService`, `ScriptManagerService`, DI tokens, `CacheException`                                            |                             NestJS 12, ioredis 6, reflect-metadata                             |
-| **Admin**         | `@bymax-one/nest-cache/admin`         | Read-only administration — health, `INFO` statistics, keyspace listing, key inspection, value reveal                                                |                             NestJS 12, ioredis 6, the server entry                             |
-| **Metrics**       | `@bymax-one/nest-cache/metrics`       | Connection-lifecycle metrics on the application's `@prometheus-io/client` registry, through `@bymax-one/nest-core`                                  | NestJS 12, the server entry, optional peers `@bymax-one/nest-core` and `@prometheus-io/client` |
-| **Observability** | `@bymax-one/nest-cache/observability` | Operation, Pub/Sub backlog and drop metrics, a readiness indicator and the library's log events, through `@bymax-one/nest-core` and the Nest logger | NestJS 12, the server entry, optional peers `@bymax-one/nest-core` and `@prometheus-io/client` |
-| **Idempotency**   | `@bymax-one/nest-cache/idempotency`   | `RedisIdempotencyStore`, a Redis store for HTTP idempotency keys that implements `IIdempotencyStore` of `@bymax-one/nest-core`                      |      NestJS 12, ioredis 6, the server entry; `@bymax-one/nest-core` `^1.8.0` (types only)      |
-| **Shared**        | `@bymax-one/nest-cache/shared`        | Types + constants — `CACHE_ERROR_CODES`, `CacheEventName`, config types                                                                             |                                              None                                              |
+| Subpath           | Import                                | Purpose                                                                                                                                                                   |                                          Dependencies                                          |
+| ----------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------: |
+| **Server**        | `@bymax-one/nest-cache`               | `BymaxCacheModule`, `CacheService`, `PubSubService`, `ScriptManagerService`, DI tokens, `CacheException`                                                                  |                             NestJS 12, ioredis 6, reflect-metadata                             |
+| **Admin**         | `@bymax-one/nest-cache/admin`         | Read-only administration — health, `INFO` statistics, keyspace listing, key inspection, value reveal                                                                      |                             NestJS 12, ioredis 6, the server entry                             |
+| **Observability** | `@bymax-one/nest-cache/observability` | Connection-lifecycle, operation, Pub/Sub backlog and drop metrics, a readiness indicator and the library's log events, through `@bymax-one/nest-core` and the Nest logger | NestJS 12, the server entry, optional peers `@bymax-one/nest-core` and `@prometheus-io/client` |
+| **Idempotency**   | `@bymax-one/nest-cache/idempotency`   | `RedisIdempotencyStore`, a Redis store for HTTP idempotency keys that implements `IIdempotencyStore` of `@bymax-one/nest-core`                                            |      NestJS 12, ioredis 6, the server entry; `@bymax-one/nest-core` `^1.8.0` (types only)      |
+| **Shared**        | `@bymax-one/nest-cache/shared`        | Types + constants — `CACHE_ERROR_CODES`, `CacheEventName`, config types                                                                                                   |                                              None                                              |
 
 ```
 shared (zero deps)
      ↑
   server  ←  admin
      ↑
-          metrics, observability
+          observability
 ```
 
 `/admin` is a **privileged** surface and is kept out of the main entry on purpose: importing it is a greppable, reviewable act, a consumer who never wires it cannot resolve a reveal service from DI by accident, and it never lands in the main bundle.
 
-From `@bymax-one/nest-cache/metrics`: `CacheConnectionTally`, `CacheConnectionTallyOptions`, `CacheConnectionMetrics`, the token `CACHE_CONNECTION_TALLY` and the metric names `CACHE_EVENTS_METRIC` and `CACHE_READY_METRIC`. From `@bymax-one/nest-cache/observability`: `CacheObservability`, `CacheObservabilityOptions`, `CacheObservabilityLogger`, `CacheOperationMetrics`, `CacheHealthIndicator`, `CACHE_HEALTH_INDICATOR_NAME`, `combineCacheEvents`, the token `CACHE_OBSERVABILITY`, the log codes `CACHE_LOG_EVENTS` and the metric names `CACHE_OPERATIONS_METRIC`, `CACHE_PUBSUB_QUEUED_METRIC` and `CACHE_PUBSUB_DROPPED_METRIC`.
+From `@bymax-one/nest-cache/observability`: `CacheConnectionTally`, `CacheConnectionTallyOptions`, `CacheConnectionMetrics`, `CacheObservability`, `CacheObservabilityOptions`, `CacheObservabilityLogger`, `CacheOperationMetrics`, `CacheHealthIndicator`, `CACHE_HEALTH_INDICATOR_NAME`, `combineCacheEvents`, the tokens `CACHE_CONNECTION_TALLY` and `CACHE_OBSERVABILITY`, the log codes `CACHE_LOG_EVENTS` and the metric names `CACHE_EVENTS_METRIC`, `CACHE_READY_METRIC`, `CACHE_OPERATIONS_METRIC`, `CACHE_PUBSUB_QUEUED_METRIC` and `CACHE_PUBSUB_DROPPED_METRIC`.
 
 The main entry also exports `guardClient`, `settleWithin`, `awaitAll`, `absorbCall`, `onRejection`, `pinned` and the type `Settlement` at runtime. They are internal helpers and are not supported: they can change or disappear in any release.
 
-`/metrics` and `/observability` are the only entries that load `@bymax-one/nest-core` or `@prometheus-io/client`, both optional peers: `.`, `/admin` and `/shared` never import either.
+`/observability` and `/idempotency` use `@bymax-one/nest-core`; only `/observability` loads it or `@prometheus-io/client` at runtime, both optional peers: `.`, `/admin` and `/shared` never import either.
 
 The `/shared` subpath is safe to import in isomorphic code, test helpers, CLI scripts, or shared packages that must not pull in NestJS or ioredis.
 
@@ -608,10 +607,10 @@ export class HealthController {
 
 ---
 
-## 📊 Connection metrics (`/metrics`)
+## 📊 Connection metrics
 
 The readiness probe says whether the cache answers _now_. It cannot see a connection that drops and
-recovers between two probes, which is the failure worth seeing. `/metrics` counts the lifecycle
+recovers between two probes, which is the failure worth seeing. `/observability` counts the lifecycle
 events of each connection and reports whether each is ready, on the `@prometheus-io/client` registry that
 [`@bymax-one/nest-core`](https://www.npmjs.com/package/@bymax-one/nest-core) already serves, with
 nothing to wire beyond two providers. It needs `@bymax-one/nest-core` `^1.8.0` and `@prometheus-io/client`
@@ -623,7 +622,7 @@ import {
   CACHE_CONNECTION_TALLY,
   CacheConnectionMetrics,
   CacheConnectionTally
-} from '@bymax-one/nest-cache/metrics'
+} from '@bymax-one/nest-cache/observability'
 
 const tally = new CacheConnectionTally()
 
@@ -688,7 +687,7 @@ const observability = new CacheObservability()
 export class ObservabilityModule {}
 ```
 
-The module takes one `events`; to use this with the [connection metrics](#-connection-metrics-metrics)
+The module takes one `events`; to use this with the [connection metrics](#-connection-metrics)
 or your own callbacks, pass `combineCacheEvents(tally.events, observability.events, yours)`. Every
 bag is called, in order, and one that throws or rejects does not hide the event from the others.
 
