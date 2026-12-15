@@ -15,6 +15,7 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 - `KeyBuilder.build`, `buildLegacy` and `applyNamespace` throw `CacheException` `INVALID_KEY` (reason `ill_formed_prefix`, `ill_formed_id` or `ill_formed_key`) for an unpaired surrogate, under `keyEscaping: 'legacy'` and `'strict'`. `buildPattern` refuses an ill-formed `prefix` and an ill-formed `pattern` (reason `ill_formed_pattern`), because the server turns the unpaired surrogate into U+FFFD and the glob would match, and let a sweep delete, the keys of an id holding U+FFFD; glob metacharacters are ASCII, so no glob is lost. A well-formed U+FFFD and well-formed surrogate pairs are still accepted. Under `'strict'` an unpaired surrogate used to be escaped to a `%uXXXX` token and accepted; it is now refused (DEC-322: newly refused input).
 - `CacheAdminService.describeKey` and `revealValue` throw `INVALID_KEY` (reason `ill_formed_key`) for a key holding an unpaired surrogate, before the scope test. Such a key was accepted and sent to Redis as U+FFFD.
+- A scope `pattern` holding an unpaired surrogate throws `INVALID_SCOPE` at boot (`must be well-formed UTF-16`), for an allow scope and a deny scope alike. Redis reads the surrogate as U+FFFD, so for a deny scope such a pattern would have named another region than the string comparison does.
 
 #### Apply to a derived backend
 
