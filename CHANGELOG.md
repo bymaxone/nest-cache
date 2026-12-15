@@ -9,11 +9,11 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 ### Security
 
-- Hardening: a `prefix`, an `id` or a script key that is not well-formed UTF-16 is refused at the shared key boundary. Redis writes a key as UTF-8, where every unpaired surrogate becomes U+FFFD, so `u\uD800`, `u\uDC00` and a well-formed `u\uFFFD` named one key, and an id that feeds a hash or a Redis key could collide with another. No advisory.
+- Hardening: a `prefix`, an `id` or a script key that is not well-formed UTF-16 is refused at the shared key boundary. Redis writes a key as UTF-8, where every unpaired surrogate becomes U+FFFD, so `u\uD800`, `u\uDC00` and a well-formed `u\uFFFD` named one key. No advisory.
 
 ### Changed
 
-- `KeyBuilder.build`, `buildLegacy` and `applyNamespace` throw `CacheException` `INVALID_KEY` (reason `ill_formed_prefix`, `ill_formed_id` or `ill_formed_key`) for an unpaired surrogate, under `keyEscaping: 'legacy'` and `'strict'`, so every `CacheService`, `PubSubService` and idempotency call that takes such an id is refused. `buildPattern` refuses an ill-formed `prefix` and an ill-formed `pattern` (reason `ill_formed_pattern`), because the server turns the unpaired surrogate into U+FFFD and the glob would match, and let a sweep delete, the keys of an id holding U+FFFD; glob metacharacters are ASCII, so no glob is lost. A well-formed U+FFFD and well-formed surrogate pairs are still accepted. Under `'strict'` an unpaired surrogate used to be escaped to a `%uXXXX` token and accepted; it is now refused (DEC-322: newly refused input).
+- `KeyBuilder.build`, `buildLegacy` and `applyNamespace` throw `CacheException` `INVALID_KEY` (reason `ill_formed_prefix`, `ill_formed_id` or `ill_formed_key`) for an unpaired surrogate, under `keyEscaping: 'legacy'` and `'strict'`. `buildPattern` refuses an ill-formed `prefix` and an ill-formed `pattern` (reason `ill_formed_pattern`), because the server turns the unpaired surrogate into U+FFFD and the glob would match, and let a sweep delete, the keys of an id holding U+FFFD; glob metacharacters are ASCII, so no glob is lost. A well-formed U+FFFD and well-formed surrogate pairs are still accepted. Under `'strict'` an unpaired surrogate used to be escaped to a `%uXXXX` token and accepted; it is now refused (DEC-322: newly refused input).
 
 #### Apply to a derived backend
 
