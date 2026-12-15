@@ -1711,7 +1711,7 @@ interface CacheScope {
 ```
 
 - `pattern` must match `^[^*?[\\]+\*?$`: at least one literal character, no glob metacharacter (`* ? [ \`) except a single trailing `*`. Key membership is therefore exact by construction (`isKeyInScope`); do not relax it, because a matcher more permissive than the server's is a silent cross-scope leak.
-- An empty scope list, an empty field, a duplicate `id` or a malformed `pattern` throws `INVALID_SCOPE`. An unknown id throws `SCOPE_NOT_FOUND`; a key outside the named scope throws `KEY_NOT_IN_SCOPE`.
+- An empty scope list, an empty field, a duplicate `id` or a malformed `pattern` throws `INVALID_SCOPE`. An unknown id throws `SCOPE_NOT_FOUND`; a key outside the named scope throws `KEY_NOT_IN_SCOPE`. A key holding an unpaired surrogate throws `INVALID_KEY` before either check, because Redis would read it as another key.
 - Scopes are frozen at wiring.
 
 ### 18.3 Services
