@@ -51,7 +51,7 @@ describe('CacheAdminService refuses ill-formed UTF-16 keys', () => {
   it.each([
     ['U+FFFD', 'app:u�'],
     ['a surrogate pair', `app:u${PAIR}`]
-  ])('still describes a key holding %s', async (_name, key) => {
+  ])('describes a key holding %s', async (_name, key) => {
     const detail = await build(new FakeReader()).describeKey('cache', key)
 
     expect(detail).toMatchObject({ key, scopeId: 'cache' })

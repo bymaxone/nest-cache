@@ -85,9 +85,9 @@ describe.each(MODES)('KeyBuilder well-formed UTF-16 under keyEscaping: %s', (mod
       }
     )
 
-    // Rule: the point of the refusal. The three ids no longer reach one key: two are refused, and
-    // the third is the only one that stays.
-    it('leaves one of the three ids that shared a key on the wire', () => {
+    // Rule: of the ids `u\uD800`, `u\uFFFD` and `u\uDC00`, which the server would store under one
+    // key, only the well-formed `u\uFFFD` is accepted, so at most one id names that key.
+    it('accepts only the well-formed id of the three that the server stores as one key', () => {
       const outcomes = ['u\uD800', 'u�', 'u\uDC00'].map((id) => {
         try {
           return builder.build('users', id)
@@ -155,7 +155,7 @@ describe.each(MODES)('KeyBuilder well-formed UTF-16 under keyEscaping: %s', (mod
       }
     )
 
-    // Rule: the empty-key refusal is unchanged and still comes first.
+    // Rule: an empty key is refused with its own reason, before the well-formedness check.
     it('keeps the empty-key reason', () => {
       expect(thrownBy(() => builder.applyNamespace('')).details).toEqual({ reason: 'empty_key' })
     })

@@ -55,7 +55,7 @@ const PARTS: readonly string[] = ((): string[] => {
 
 /**
  * The parts `build` accepts: `build` refuses an unpaired surrogate, so the composition properties
- * range over the well-formed ones. `escapePart` still takes every part and is enumerated over all.
+ * range over the well-formed ones. `escapePart` takes every part and is enumerated over all.
  */
 const WELL_FORMED_PARTS: readonly string[] = PARTS.filter((part) => !/\p{Cs}/u.test(part))
 
