@@ -18,7 +18,7 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 #### Apply to a derived backend
 
 1. Find ids that can hold an unpaired surrogate (text cut at a UTF-16 unit, input from a lossy decoder). Pass them through `KeyBuilder.escapePart` before `build`, or reject them at your own boundary.
-2. Keys already stored stay where they are. Under `'legacy'` an unpaired surrogate was written as U+FFFD, so read those keys with the well-formed id; under `'strict'` it was written as a `%uXXXX` token, which `escapePart` still produces.
+2. Keys already stored stay where they are. Under `'legacy'` an unpaired surrogate was written as U+FFFD, so read those keys with the well-formed id. Under `'strict'` it was written as a `%uXXXX` token, and no call of this package builds that key any more (`escapePart` output is escaped again by `build`, so its `%` becomes `%25`): rename those entries with the raw client, or let them expire.
 
 ## [1.4.0] - 2026-12-11
 
