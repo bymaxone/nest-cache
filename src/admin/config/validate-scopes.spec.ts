@@ -62,6 +62,35 @@ describe('validateScopes', () => {
     }
   )
 
+  // A pattern holding an unpaired surrogate, for an allow scope and for a deny scope.
+  // Rule: refused at boot with INVALID_SCOPE. Redis reads the surrogate as U+FFFD, so the pattern
+  // would name a different region than the string comparison does; for a deny scope that is
+  // wider access. The details give the option and the type, never the pattern.
+  it.each([
+    ['an allow scope', true, 'app:u\uD800*'],
+    ['an allow scope, exact key', true, 'app:\uDC00'],
+    ['a deny scope', false, 'auth:u\uD800*'],
+    ['a deny scope, exact key', false, 'auth:\uDC00']
+  ])('rejects an unpaired surrogate in %s', (_name, isReadable, pattern) => {
+    expectCode(
+      () => validateScopes([scope({ isReadable, pattern })]),
+      CACHE_ERROR_CODES.INVALID_SCOPE,
+      {
+        reason: 'scopes[0].pattern must be well-formed UTF-16',
+        option: 'scopes[0].pattern',
+        received: 'a string'
+      }
+    )
+  })
+
+  // Rule: U+FFFD itself and a surrogate pair are well-formed, so they stay accepted.
+  it.each([['app:u\uFFFD*'], ['app:\uD83D\uDE00*']])(
+    'accepts the well-formed pattern %j',
+    (pattern) => {
+      expect(() => validateScopes([scope({ pattern })])).not.toThrow()
+    }
+  )
+
   // One literal character before the `*` is enough. The library cannot judge
   // whether a prefix is narrow ENOUGH for a deployment, only that the pattern
   // resolves to a decidable region.

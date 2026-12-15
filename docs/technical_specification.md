@@ -858,7 +858,7 @@ With defaults `namespace = 'app'` and `separator = ':'`:
 app:users:550e8400-e29b-41d4-a716-446655440000
 ```
 
-The namespace and the separator are validated at registration (§4.6). Under `keyEscaping: 'legacy'` (the default) `prefix` and `id` are joined as given and validated only for emptiness (§7.5). Under `'strict'` each is escaped first, so no two distinct `(prefix, id)` tuples share a key: `%`, every separator character, glob metacharacters (`*`, `?`, `[`, `\`) in the prefix and unpaired surrogates become `%XX` (ASCII) or `%uXXXX` tokens, and a part holding none of them is unchanged.
+The namespace and the separator are validated at registration (§4.6). Under `keyEscaping: 'legacy'` (the default) `prefix` and `id` are joined as given and validated only for emptiness and well-formed UTF-16 (§7.5). Under `'strict'` each is escaped first, so no two distinct `(prefix, id)` tuples share a key: `%`, every separator character, glob metacharacters (`*`, `?`, `[`, `\`) in the prefix become `%XX` (ASCII) or `%uXXXX` tokens, and a part holding none of them is unchanged. In both modes a prefix, an id, a scan or keys pattern or a script key that is not well-formed UTF-16 is refused with `INVALID_KEY` (reason `ill_formed_prefix`, `ill_formed_id`, `ill_formed_pattern` or `ill_formed_key`), because Redis writes a key as UTF-8, where each unpaired surrogate becomes U+FFFD and distinct ids would share a key; `escapePart` turns any string into a well-formed part.
 
 ### 7.2 Implementation — `KeyBuilder`
 
@@ -1711,7 +1711,7 @@ interface CacheScope {
 ```
 
 - `pattern` must match `^[^*?[\\]+\*?$`: at least one literal character, no glob metacharacter (`* ? [ \`) except a single trailing `*`. Key membership is therefore exact by construction (`isKeyInScope`); do not relax it, because a matcher more permissive than the server's is a silent cross-scope leak.
-- An empty scope list, an empty field, a duplicate `id` or a malformed `pattern` throws `INVALID_SCOPE`. An unknown id throws `SCOPE_NOT_FOUND`; a key outside the named scope throws `KEY_NOT_IN_SCOPE`.
+- An empty scope list, an empty field, a duplicate `id`, a malformed `pattern` or a `pattern` holding an unpaired surrogate throws `INVALID_SCOPE`. An unknown id throws `SCOPE_NOT_FOUND`; a key outside the named scope throws `KEY_NOT_IN_SCOPE`. A key holding an unpaired surrogate throws `INVALID_KEY` before either check, because Redis would read it as another key.
 - Scopes are frozen at wiring.
 
 ### 18.3 Services

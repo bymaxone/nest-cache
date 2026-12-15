@@ -35,6 +35,9 @@ import { refuseAdminOption } from './refuse-scope-option'
  */
 const SCOPE_PATTERN_SHAPE = /^[^*?[\\]+\*?$/
 
+/** Matches an unpaired UTF-16 surrogate and nothing else: a pair and U+FFFD do not match. */
+const UNPAIRED_SURROGATE = /\p{Cs}/u
+
 /** The scope fields that must carry text, checked in a stable order. */
 const REQUIRED_FIELDS = ['id', 'label', 'pattern', 'origin']
 
@@ -97,6 +100,25 @@ function readField(scope: CacheScope, field: (typeof REQUIRED_FIELDS)[number]): 
 }
 
 /**
+ * Refuses a scope pattern that is not a literal prefix, or that holds an unpaired surrogate.
+ *
+ * Redis reads an unpaired surrogate as U+FFFD, so such a pattern would name another region than the
+ * string comparison does; for a deny scope that is wider access.
+ *
+ * @param at - The scope's position, as the host writes it (`scopes[1]`).
+ * @param pattern - The declared pattern.
+ * @throws {CacheException} `INVALID_SCOPE`.
+ */
+function assertPattern(at: string, pattern: string): void {
+  if (!SCOPE_PATTERN_SHAPE.test(pattern)) {
+    refuseAdminOption(`${at}.pattern`, 'must be a literal prefix optionally followed by *', pattern)
+  }
+  if (UNPAIRED_SURROGATE.test(pattern)) {
+    refuseAdminOption(`${at}.pattern`, 'must be well-formed UTF-16', pattern)
+  }
+}
+
+/**
  * Validates an administration scope allowlist and returns a frozen copy.
  *
  * Every rule here closes a way the allowlist could authorise more than it
@@ -109,7 +131,7 @@ function readField(scope: CacheScope, field: (typeof REQUIRED_FIELDS)[number]): 
  * @returns A frozen list of frozen scopes, in declaration order.
  * @throws {CacheException} `INVALID_SCOPE` when the list is not a non-empty array, a scope is not an
  *   object, a required field is not a non-empty string, an id repeats, or a pattern has no literal
- *   prefix. The details name the option by its position and the type received, never the value.
+ *   prefix or holds an unpaired surrogate. The details name the option by its position and the type received, never the value.
  *
  * @deprecated Implementation helper; will leave the public surface in 2.0.0. Do not depend on it.
  */
@@ -142,13 +164,7 @@ export function validateScopes(scopes: readonly CacheScope[]): readonly CacheSco
     if (first !== -1) {
       refuseAdminOption(`${at}.id`, `duplicates scopes[${first}].id`, scope.id)
     }
-    if (!SCOPE_PATTERN_SHAPE.test(scope.pattern)) {
-      refuseAdminOption(
-        `${at}.pattern`,
-        'must be a literal prefix optionally followed by *',
-        scope.pattern
-      )
-    }
+    assertPattern(at, scope.pattern)
     seen.push(scope.id)
     validated.push(
       Object.freeze({
