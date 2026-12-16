@@ -5,7 +5,7 @@
  * limiter's digest and is used as given, never hashed again.
  *
  * The store decides nothing when Redis fails: it rejects, and the limiter's fail mode answers. Every
- * call goes through `CacheService.eval`, so it is reported to `events.onOperation` as `eval`.
+ * call goes through `CacheService.eval`, so a hit is reported to `events.onOperation` as `rateLimitHit` and a clear as `rateLimitClear`.
  *
  * Layer: rate-limit, the adapter that implements core's store port.
  */
@@ -19,7 +19,7 @@ import {
   KeyBuilder,
   ScriptManagerService
 } from '@bymax-one/nest-cache'
-import type { CacheErrorCode } from '@bymax-one/nest-cache'
+import type { CacheErrorCode, CacheEvalOperation } from '@bymax-one/nest-cache'
 
 import { RATE_LIMIT_KEY_PREFIX } from './rate-limit-scope'
 import {
@@ -106,7 +106,7 @@ export class RedisRateLimitStore implements IRateLimitStore {
 
   /**
    * @param cache - Runs the two scripts by name, reloading one when the server lost it, and reports
-   *   each run to `events.onOperation` as `eval`.
+   *   a hit to `events.onOperation` as `rateLimitHit` and a clear as `rateLimitClear`.
    * @param scripts - Registers the two scripts.
    * @param keys - Checks the namespace; `cache` applies it to the keys.
    * @throws {CacheException} `INVALID_OPTIONS` when the namespace holds `{` or `}`: Redis Cluster
@@ -130,7 +130,11 @@ export class RedisRateLimitStore implements IRateLimitStore {
     assertRange('windowMs', windowMs, 1)
     assertRange('limit', limit, 1)
     assertRange('blockMs', blockMs, 0)
-    const reply = await this.run(RATE_LIMIT_HIT_SCRIPT, key, [windowMs, blockMs, limit])
+    const reply = await this.run('rateLimitHit', RATE_LIMIT_HIT_SCRIPT, key, [
+      windowMs,
+      blockMs,
+      limit
+    ])
     if (!isHitReply(reply)) throw unexpected()
     const [hits, resetMs, blocked, blockResetMs] = reply
     return { hits, resetMs, isBlocked: blocked === 1, blockResetMs }
@@ -139,20 +143,21 @@ export class RedisRateLimitStore implements IRateLimitStore {
   /** @inheritdoc */
   async clear(key: string): Promise<boolean> {
     assertDigest(key)
-    const reply = await this.run(RATE_LIMIT_CLEAR_SCRIPT, key, [])
+    const reply = await this.run('rateLimitClear', RATE_LIMIT_CLEAR_SCRIPT, key, [])
     if (!isCount(reply)) throw unexpected()
     return reply > 0
   }
 
   /** Runs one script on the two keys of a digest; a rejection is scrubbed before it leaves. */
   private async run(
+    operation: CacheEvalOperation,
     script: string,
     digest: string,
     args: ReadonlyArray<string | number>
   ): Promise<unknown> {
     const base = `${RATE_LIMIT_KEY_PREFIX}:{${digest}}`
     try {
-      return await this.cache.eval(script, [`${base}:h`, `${base}:b`], args)
+      return await this.cache.eval(script, [`${base}:h`, `${base}:b`], args, operation)
     } catch (error) {
       throw scrubbed(error)
     }

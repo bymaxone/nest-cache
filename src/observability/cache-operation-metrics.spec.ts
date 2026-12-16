@@ -122,7 +122,14 @@ describe('CacheOperationMetrics', () => {
     const text = await registry.metrics()
     const samples = text.split('\n').filter((line) => line.startsWith(CACHE_OPERATIONS_METRIC))
 
-    expect(names).toHaveLength(31)
+    expect(names).toHaveLength(33)
+    for (const name of names) {
+      for (const outcome of outcomes) {
+        expect(samples).toContainEqual(
+          expect.stringContaining(`{operation="${name}",outcome="${outcome}"}`)
+        )
+      }
+    }
     expect(samples).toHaveLength(names.length * outcomes.length)
     for (const line of samples) {
       const match = /\{operation="([^"]*)",outcome="([^"]*)"\}/.exec(line)

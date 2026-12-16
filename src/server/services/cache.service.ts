@@ -21,6 +21,7 @@ import { Inject, Injectable, Optional } from '@nestjs/common'
 import type { ChainableCommander, Cluster, Redis } from 'ioredis'
 
 import type {
+  CacheEvalOperation,
   CacheOperationName,
   CacheOperationOutcome
 } from '../../shared/types/cache-event.types'
@@ -679,6 +680,9 @@ export class CacheService extends CacheCollectionCommands {
    *   or `ScriptManagerService.register`).
    * @param keys - `KEYS[]` (bare; namespaced here before execution).
    * @param args - `ARGV[]` for the script.
+   * @param operation - The operation this call reports to `events.onOperation`; `eval` when
+   *   omitted. For store implementers, such as the `./rate-limit` store. A host that passes a
+   *   rate-limit name for its own scripts reports them as rate-limit operations.
    * @returns The script's return value, typed `unknown` (Redis Lua is dynamic).
    * @throws {CacheException} `SCRIPT_REGISTRY_MISSING` when no script manager is
    *   wired (the module always wires one; this guards manual instantiations).
@@ -692,9 +696,10 @@ export class CacheService extends CacheCollectionCommands {
   async eval(
     scriptName: string,
     keys: readonly string[],
-    args: ReadonlyArray<string | number>
+    args: ReadonlyArray<string | number>,
+    operation: CacheEvalOperation = 'eval'
   ): Promise<unknown> {
-    return await this.track('eval', async () => {
+    return await this.track(operation, async () => {
       if (!this.scriptRegistry) {
         throw new CacheException(CACHE_ERROR_CODES.SCRIPT_REGISTRY_MISSING)
       }

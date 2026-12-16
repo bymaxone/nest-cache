@@ -14,7 +14,8 @@ export type CacheConnectionStatus = 'connecting' | 'ready' | 'reconnecting' | 'c
 /**
  * The cache commands a `CacheService` method runs, one name per method, reported through
  * `ICacheEvents.onOperation`. The set is closed: `pipeline()` and `getClient()` hand out the raw
- * client and run no command of their own, so they are not in it.
+ * client and run no command of their own, so they are not in it. `rateLimitHit` and `rateLimitClear`
+ * are the two runs of the `./rate-limit` store, reported in place of `eval`.
  */
 export type CacheOperationName =
   | 'get'
@@ -45,9 +46,17 @@ export type CacheOperationName =
   | 'scan'
   | 'flushNamespace'
   | 'eval'
+  | 'rateLimitHit'
+  | 'rateLimitClear'
   | 'isHealthy'
   | 'ping'
   | 'info'
+
+/** The names a script run is reported under: `eval`, or one of the library's own store runs. */
+export type CacheEvalOperation = Extract<
+  CacheOperationName,
+  'eval' | 'rateLimitHit' | 'rateLimitClear'
+>
 
 /**
  * How a cache command ended: `hit` or `miss` for a read that can find nothing, `ok` for any other

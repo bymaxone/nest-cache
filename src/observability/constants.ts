@@ -73,6 +73,8 @@ export const CACHE_OPERATION_NAMES: Readonly<Record<CacheOperationName, 0>> = {
   scan: 0,
   flushNamespace: 0,
   eval: 0,
+  rateLimitHit: 0,
+  rateLimitClear: 0,
   isHealthy: 0,
   ping: 0,
   info: 0

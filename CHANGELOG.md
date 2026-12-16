@@ -9,16 +9,18 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 ### Added
 
-- The `@bymax-one/nest-cache/rate-limit` subpath: `RedisRateLimitStore`, a Redis store that implements `IRateLimitStore` of `@bymax-one/nest-core`, with `rateLimitScope`, `RATE_LIMIT_KEY_PREFIX`, `RATE_LIMIT_SCOPE_ID` and `RATE_LIMIT_HIT_SCRIPT`. `hit` is one atomic script over a counter key and a block key that share a Redis Cluster hash tag; a block lasts `max(blockMs, time left in the window)`; a counter that lost its expiry gets one on its next hit; `clear` removes both keys. The store runs on `CacheService.eval`, so every `hit` and `clear` is reported to `events.onOperation` as `eval`. The constructor refuses a namespace that contains `{` or `}` with `cache.invalid_options`. The subpath holds no runtime reference to `@bymax-one/nest-core`.
+- The `@bymax-one/nest-cache/rate-limit` subpath: `RedisRateLimitStore`, a Redis store that implements `IRateLimitStore` of `@bymax-one/nest-core`, with `rateLimitScope`, `RATE_LIMIT_KEY_PREFIX`, `RATE_LIMIT_SCOPE_ID` and `RATE_LIMIT_HIT_SCRIPT`. `hit` is one atomic script over a counter key and a block key that share a Redis Cluster hash tag; a block lasts `max(blockMs, time left in the window)`; a counter that lost its expiry gets one on its next hit; `clear` removes both keys. The store runs on `CacheService.eval` and reports a hit to `events.onOperation` as `rateLimitHit` and a clear as `rateLimitClear`. The constructor refuses a namespace that contains `{` or `}` with `cache.invalid_options`. The subpath holds no runtime reference to `@bymax-one/nest-core`.
 
 ### Changed
 
+- `CacheOperationName`, the closed set of names `events.onOperation` receives, gains `rateLimitHit` and `rateLimitClear`, and `CacheService.eval` takes an optional fourth argument, `operation`, of the new type `CacheEvalOperation` (`'eval'`, the default, or one of the two new names). The `./rate-limit` store passes its own name, so its runs are no longer reported as `eval`; a dashboard or alert that counted the store's calls under `eval` now finds them under `rateLimitHit` and `rateLimitClear`, and `bymax_cache_operations_total` gains the two `operation` label values.
 - The peer range of `@bymax-one/nest-core` is now `^1.8.4` (was `^1.8.0`), because the rate-limit port first ships in 1.8.4. The cost falls on `./idempotency` users who are on core 1.8.0 to 1.8.3: their install now reports an unmet peer until they move to 1.8.4 or later. The `./idempotency` code is unchanged.
 
 #### Apply to a consumer
 
 1. Use `./rate-limit` only if you want the Redis rate-limit store: bind `RedisRateLimitStore` to `BYMAX_RATE_LIMIT_STORE` as the README shows. Nothing changes if you do not.
-2. If you use `./idempotency` on `@bymax-one/nest-core` 1.8.0 to 1.8.3, upgrade core to 1.8.4 or later.
+2. If you switch over `CacheOperationName` exhaustively, add the two new members. If you graph or alert on `events.onOperation` or `bymax_cache_operations_total` with `operation="eval"`, add the two new names to that query to keep counting the rate-limit store.
+3. If you use `./idempotency` on `@bymax-one/nest-core` 1.8.0 to 1.8.3, upgrade core to 1.8.4 or later.
 
 ## [1.6.0] - 2026-12-15
 

@@ -456,6 +456,8 @@ scripts: [{ name: 'compareAndSet', lua: '...' }]
 const ok = await cache.eval('compareAndSet', ['lock:job'], [expected, next])
 ```
 
+A store implementer can pass a fourth argument, `operation` (a `CacheEvalOperation`), to report the run to `events.onOperation` under its own name instead of `eval`; the `./rate-limit` store reports `rateLimitHit` and `rateLimitClear`. The names are a closed set, so an application script is always `eval`.
+
 ---
 
 ## 🔁 Custom Serializer
@@ -1015,7 +1017,7 @@ How it stores and answers:
 - `windowMs` and `limit` must be integers from 1 to 2,147,483,647 and `blockMs` an integer from 0 to 2,147,483,647; the key must be 64 lower-case hexadecimal characters. Anything else is refused with `cache.invalid_options` before a command is sent.
 - The namespace must not contain `{` or `}`: the constructor refuses it with `cache.invalid_options`, because a brace there would change the hash tag.
 - Every failure rejects; the store never answers "allowed" on a doubtful reply. What the request then gets follows core's `failMode`: `'open'` lets it through and `'closed'` answers 503. An outage and a timeout reject with the connection and script errors the rest of the library uses, and the `cause` is replaced by the reply code alone, or `driver error`. Nothing from the key appears in an error.
-- Each call runs through `CacheService.eval`, so `events.onOperation` receives `eval` (with `ok` or `error`) for every `hit` and `clear`; the two are not told apart.
+- `events.onOperation` receives `rateLimitHit` for every `hit` and `rateLimitClear` for every `clear`, each with `ok` or `error`, so a rate-limit call is told apart from any other script run. Neither is reported as `eval`.
 - The subpath also exports `RATE_LIMIT_HIT_SCRIPT` (the name of the registered count script), `RATE_LIMIT_KEY_PREFIX` (`rl`) and `RATE_LIMIT_SCOPE_ID` (`rate-limit`).
 - `rateLimitScope(keyBuilder)` returns a `CacheScope` for `./admin` that lists the counters and blocks (read-only; the keys are digests and the values are counts).
 
@@ -1185,7 +1187,7 @@ From `@bymax-one/nest-cache`:
 | `ReadOptions`, `ReadValidator`, `StandardSchemaLike`, `StandardSchemaResult`                    | The `validate` option of a read and the Standard Schema shape it accepts (see Validating what you read)                                 |
 | `RedisKey`                                                                                      | The ioredis key type, re-exported                                                                                                       |
 
-From `@bymax-one/nest-cache/shared` (also re-exported from the main entry): `CACHE_EVENT_NAMES`, `CacheEventName`, `CacheConnectionStatus`, `CacheErrorCode`, `CacheNamespace`, `CacheKeyPrefix`, `SerializableValue`, `CacheOperationName` and `CacheOperationOutcome`.
+From `@bymax-one/nest-cache/shared` (also re-exported from the main entry): `CACHE_EVENT_NAMES`, `CacheEventName`, `CacheConnectionStatus`, `CacheErrorCode`, `CacheNamespace`, `CacheKeyPrefix`, `SerializableValue`, `CacheOperationName`, `CacheEvalOperation` and `CacheOperationOutcome`.
 
 From `@bymax-one/nest-cache/admin`: `BymaxCacheAdminModuleOptions` and `BymaxCacheAdminModuleAsyncOptions` (the Options table above), `CacheScope`, `ListKeysOptions`, the result types `CacheHealth`, `CacheConfig`, `CacheMode`, `RedisStats`, `KeyspacePage`, `KeyEntry`, `KeyDetail`, `KeyTtl`, `RevealResult` and `RevealedValue`, the token `BYMAX_CACHE_ADMIN_OPTIONS`, the probe types `CacheProbe`, `CacheProbeUp`, `CacheProbeDegraded`, `CacheProbeDown` and `CacheProbeFailure` (the three states of a `PING`: answered in time, answered slowly, did not answer, and why), the `INFO` field types `BgsaveStatus`, `MaxMemory` and `ReplicationRole`, `AdminReadCommand` (the read commands `IRedisReader.call` may send), and the defaults `DEFAULT_DEGRADED_ABOVE_MS`, `DEFAULT_PROBE_TIMEOUT_MS`, `DEFAULT_SCAN_LIMIT`, `DEFAULT_COMMAND_BATCH_LIMIT`, `DEFAULT_REVEAL_LIMIT` and `DEFAULT_REVEAL_STRING_LIMIT`.
 
