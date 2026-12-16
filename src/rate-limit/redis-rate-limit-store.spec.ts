@@ -148,6 +148,10 @@ describe('RedisRateLimitStore', () => {
         refusal()
       } catch (error) {
         expect((error as CacheException).code).toBe(CACHE_ERROR_CODES.INVALID_OPTIONS)
+        expect((error as CacheException).details).toEqual({
+          option: 'namespace',
+          reason: expect.stringMatching(/\S/)
+        })
       }
       expect(fake.register).not.toHaveBeenCalled()
     })
@@ -187,10 +191,12 @@ describe('RedisRateLimitStore', () => {
       const error = await rejection(store.hit(DIGEST, 60_000, 5, 1_000))
 
       expect(error.code).toBe(CACHE_ERROR_CODES.SCRIPT_EXECUTION_FAILED)
+      expect(error.details).toEqual({ reason: 'reply_invalid' })
     })
 
     it.each([
       ['key', ['A'.repeat(64), 60_000, 5, 0]],
+      ['key', [`x${'a'.repeat(64)}`, 60_000, 5, 0]],
       ['key', ['a'.repeat(63), 60_000, 5, 0]],
       ['key', [`${'a'.repeat(63)}}`, 60_000, 5, 0]],
       ['key', [`${'a'.repeat(63)}{`, 60_000, 5, 0]],
@@ -216,7 +222,7 @@ describe('RedisRateLimitStore', () => {
       )
 
       expect(error.code).toBe(CACHE_ERROR_CODES.INVALID_OPTIONS)
-      expect(error.details).toEqual({ option, reason: expect.any(String) })
+      expect(error.details).toEqual({ option, reason: expect.stringMatching(/\S/) })
       expect(evaluate).not.toHaveBeenCalled()
     })
 
@@ -252,6 +258,7 @@ describe('RedisRateLimitStore', () => {
       const error = await rejection(store.clear(DIGEST))
 
       expect(error.code).toBe(CACHE_ERROR_CODES.SCRIPT_EXECUTION_FAILED)
+      expect(error.details).toEqual({ reason: 'reply_invalid' })
     })
 
     it('refuses a key that is not a digest before any command', async () => {
@@ -345,6 +352,20 @@ describe('RedisRateLimitStore', () => {
     it('names a driver error without a reply code as such', async () => {
       const fake = fakeScripts()
       fake.evaluate.mockRejectedValueOnce(new Error('socket hang up'))
+      const store = new RedisRateLimitStore(
+        fake.cache,
+        fake.scripts,
+        new KeyBuilder(applyDefaults({ connection: { host: 'h' } }))
+      )
+
+      const error = await rejection(store.hit(DIGEST, 1_000, 1, 0))
+
+      expect((error.cause as Error).message).toBe('driver error')
+    })
+
+    it('reads a reply code only at the start of the message', async () => {
+      const fake = fakeScripts()
+      fake.evaluate.mockRejectedValueOnce(new Error('socket ABORT happened'))
       const store = new RedisRateLimitStore(
         fake.cache,
         fake.scripts,
