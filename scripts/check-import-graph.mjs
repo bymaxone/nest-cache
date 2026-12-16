@@ -27,7 +27,7 @@ const SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(?\s*|(?:\b|_)require\s*\(\s*)(['"])
 const PEERS = ['@bymax-one/nest-core', '@prometheus-io/client']
 
 /** Entries that must not load a peer. */
-const PEER_FREE = ['server', 'admin', 'shared', 'idempotency']
+const PEER_FREE = ['server', 'admin', 'shared', 'idempotency', 'rate-limit']
 
 /**
  * Whether a specifier names a package or one of its subpaths.
@@ -46,7 +46,7 @@ const isPackage = (specifier, name) => specifier === name || specifier.startsWit
  */
 export function importGraphProblems(distDir) {
   const problems = []
-  const entries = ['server', 'admin', 'shared', 'observability', 'idempotency']
+  const entries = ['server', 'admin', 'shared', 'observability', 'idempotency', 'rate-limit']
   for (const entry of entries) {
     const file = join(distDir, entry, 'index.mjs')
     if (!existsSync(file)) {

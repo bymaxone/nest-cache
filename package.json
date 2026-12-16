@@ -37,6 +37,10 @@
       "types": "./dist/idempotency/index.d.ts",
       "default": "./dist/idempotency/index.mjs"
     },
+    "./rate-limit": {
+      "types": "./dist/rate-limit/index.d.ts",
+      "default": "./dist/rate-limit/index.mjs"
+    },
     "./shared": {
       "types": "./dist/shared/index.d.ts",
       "default": "./dist/shared/index.mjs"
@@ -86,7 +90,7 @@
     ]
   },
   "peerDependencies": {
-    "@bymax-one/nest-core": "^1.8.0",
+    "@bymax-one/nest-core": "^1.8.4",
     "@nestjs/common": "^12.6.0",
     "@nestjs/core": "^12.6.0",
     "@prometheus-io/client": "^0.16.1",
@@ -103,7 +107,7 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
-    "@bymax-one/nest-core": "1.8.0",
+    "@bymax-one/nest-core": "1.8.4",
     "@bymax-one/nest-logger": "1.5.3",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",

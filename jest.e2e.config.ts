@@ -21,7 +21,8 @@ const config: Config = {
     '^@bymax-one/nest-cache/shared$': '<rootDir>/../../src/shared/index.ts',
     '^@bymax-one/nest-cache/admin$': '<rootDir>/../../src/admin/index.ts',
     '^@bymax-one/nest-cache/observability$': '<rootDir>/../../src/observability/index.ts',
-    '^@bymax-one/nest-cache/idempotency$': '<rootDir>/../../src/idempotency/index.ts'
+    '^@bymax-one/nest-cache/idempotency$': '<rootDir>/../../src/idempotency/index.ts',
+    '^@bymax-one/nest-cache/rate-limit$': '<rootDir>/../../src/rate-limit/index.ts'
   },
   transform: {
     '^.+\\.ts$': [

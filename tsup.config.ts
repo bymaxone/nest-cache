@@ -92,6 +92,31 @@ export default defineConfig([
     treeshake: true,
     sourcemap: false
   },
+  // Rate-limit entry — a Redis store for the rate limiter of `@bymax-one/nest-core`.
+  //
+  // `@bymax-one/nest-cache` is external for the reason the admin entry gives (one copy of
+  // `ScriptManagerService`, `KeyBuilder` and the error types per install). `@bymax-one/nest-core` is
+  // external and imported for types only, so the bundle holds no runtime reference to it.
+  {
+    entry: { 'rate-limit/index': 'src/rate-limit/index.ts' },
+    format: ['esm'],
+    dts: true,
+    tsconfig: 'tsconfig.build.json',
+    outDir: 'dist',
+    outExtension: () => ({ js: '.mjs' }),
+    external: [
+      /^@nestjs\//,
+      'reflect-metadata',
+      'ioredis',
+      '@bymax-one/nest-cache',
+      '@bymax-one/nest-core'
+    ],
+    target: 'node26',
+    clean: false,
+    splitting: false,
+    treeshake: true,
+    sourcemap: false
+  },
   // Shared entry — types + constants (zero deps)
   {
     entry: { 'shared/index': 'src/shared/index.ts' },
