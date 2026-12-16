@@ -113,8 +113,8 @@ export class RedisRateLimitStore implements IRateLimitStore {
    *   would take it as the hash tag and put every counter in one slot.
    */
   constructor(
-    @Inject(CacheService) private readonly cache: CacheService,
-    @Inject(ScriptManagerService) scripts: ScriptManagerService,
+    @Inject(CacheService) private readonly cache: Pick<CacheService, 'eval'>,
+    @Inject(ScriptManagerService) scripts: Pick<ScriptManagerService, 'register'>,
     @Inject(KeyBuilder) keys: KeyBuilder
   ) {
     if (/[{}]/.test(keys.applyNamespace(`${RATE_LIMIT_KEY_PREFIX}:`))) {

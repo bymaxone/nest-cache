@@ -29,8 +29,8 @@ const MARK = 'QZVKXMARK'
 
 /** A script manager that records its calls and answers what the test queued. */
 function fakeScripts(...replies: unknown[]): {
-  cache: CacheService
-  scripts: ScriptManagerService
+  cache: Pick<CacheService, 'eval'>
+  scripts: Pick<ScriptManagerService, 'register'>
   register: jest.Mock
   evaluate: jest.Mock
 } {
@@ -38,8 +38,8 @@ function fakeScripts(...replies: unknown[]): {
   const evaluate = jest.fn()
   for (const reply of replies) evaluate.mockResolvedValueOnce(reply)
   return {
-    cache: { eval: evaluate } as unknown as CacheService,
-    scripts: { register } as unknown as ScriptManagerService,
+    cache: { eval: evaluate },
+    scripts: { register },
     register,
     evaluate
   }
