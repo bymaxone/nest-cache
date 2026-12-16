@@ -1017,7 +1017,7 @@ How it stores and answers:
 - `windowMs` and `limit` must be integers from 1 to 2,147,483,647 and `blockMs` an integer from 0 to 2,147,483,647; the key must be 64 lower-case hexadecimal characters. Anything else is refused with `cache.invalid_options` before a command is sent.
 - The namespace must not contain `{` or `}`: the constructor refuses it with `cache.invalid_options`, because a brace there would change the hash tag.
 - Every failure rejects; the store never answers "allowed" on a doubtful reply. What the request then gets follows core's `failMode`: `'open'` lets it through and `'closed'` answers 503. An outage and a timeout reject with the connection and script errors the rest of the library uses, and the `cause` is replaced by the reply code alone, or `driver error`. Nothing from the key appears in an error.
-- `events.onOperation` receives `rateLimitHit` for every `hit` and `rateLimitClear` for every `clear`, each with `ok` or `error`, so a rate-limit call is told apart from any other script run. Neither is reported as `eval`.
+- `events.onOperation` receives `rateLimitHit` for a `hit` and `rateLimitClear` for a `clear` that reaches Redis (an argument refused beforehand reports nothing), each with `ok` or `error`, so a rate-limit call is told apart from any other script run. Neither is reported as `eval`.
 - The subpath also exports `RATE_LIMIT_HIT_SCRIPT` (the name of the registered count script), `RATE_LIMIT_KEY_PREFIX` (`rl`) and `RATE_LIMIT_SCOPE_ID` (`rate-limit`).
 - `rateLimitScope(keyBuilder)` returns a `CacheScope` for `./admin` that lists the counters and blocks (read-only; the keys are digests and the values are counts).
 
