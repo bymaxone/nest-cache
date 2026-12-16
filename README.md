@@ -990,7 +990,7 @@ DI tokens are `Symbol`s (`BYMAX_CACHE_OPTIONS`, `BYMAX_CACHE_CONNECTION`, `BYMAX
 
 ## 🚦 Rate-limit store (`/rate-limit`)
 
-`RedisRateLimitStore` implements `IRateLimitStore` from `@bymax-one/nest-core`, so a rate limiter can keep its counters and blocks in the Redis the application already uses for the cache. It is a **store**, not a limiter: the policy (which key, what window, what limit) stays in core's guard. The subpath needs `@bymax-one/nest-core` `^1.8.4` for the types only, so the bundle holds no runtime reference to it. You bind the store to core's token yourself:
+`RedisRateLimitStore` implements `IRateLimitStore` from `@bymax-one/nest-core`, so a rate limiter can keep its counters and blocks in the Redis the application already uses for the cache. It is a **store**, not a limiter: it holds counters and blocks and decides no policy. The subpath needs `@bymax-one/nest-core` `^1.8.4` for the types only, so the bundle holds no runtime reference to it. You bind the store to core's token yourself:
 
 ```ts
 import { BYMAX_RATE_LIMIT_STORE } from '@bymax-one/nest-core/rate-limit'
@@ -1008,14 +1008,14 @@ export class RateLimitModule {}
 
 How it stores and answers:
 
-- A limiter key is two keys under `<namespace>:rl:{<key>}:h` (the counter) and `<namespace>:rl:{<key>}:b` (the block marker). The key arrives already hashed (64 lower-case hexadecimal characters, a SHA-256) and is not hashed again. The braces are a Redis Cluster hash tag: both keys land in one slot, so one script touches both on a cluster.
+- A limiter key is two keys under `<namespace>:rl:{<key>}:h` (the counter) and `<namespace>:rl:{<key>}:b` (the block marker). The key arrives already hashed (64 lower-case hexadecimal characters) and is not hashed again. The braces are a Redis Cluster hash tag: both keys land in one slot, so one script touches both on a cluster.
 - `hit` is one atomic script. The first hit of a window opens it for `windowMs`; later hits count inside it and never move its end. Hit number `limit` is allowed and the next is refused (`isBlocked: true`). With `blockMs > 0`, a refusal also sets a block that lasts `max(blockMs, time left in the window)`. While a block holds, a hit counts nothing and extends nothing, and answers the block's remaining time in `blockResetMs`. With `blockMs` of `0` a refused key is allowed again when its window ends.
 - A counter that has lost its expiry (a `SET` over it, a restore) gets one on its next hit, so a limit cannot become permanent.
 - `clear` removes the counter and the block in one script and answers whether anything was removed.
 - `windowMs` and `limit` must be integers from 1 to 2,147,483,647 and `blockMs` an integer from 0 to 2,147,483,647; the key must be 64 lower-case hexadecimal characters. Anything else is refused with `cache.invalid_options` before a command is sent.
 - The namespace must not contain `{` or `}`: the constructor refuses it with `cache.invalid_options`, because a brace there would change the hash tag.
-- Every failure rejects, so a caller that fails closed never allows a request on a doubtful answer. An outage and a timeout reject with the connection and script errors the rest of the library uses, and the `cause` is replaced as in the idempotency store (the reply code alone, or `driver error`). Nothing from the key appears in an error.
-- Each call runs through `CacheService.eval`, so `events.onOperation` receives `eval` (with `ok` or `error`) for every `hit` and `clear`; the two are not told apart. `./idempotency` reports nothing.
+- Every failure rejects, so a caller that fails closed never allows a request on a doubtful answer. An outage and a timeout reject with the connection and script errors the rest of the library uses, and the `cause` is replaced by the reply code alone, or `driver error`. Nothing from the key appears in an error.
+- Each call runs through `CacheService.eval`, so `events.onOperation` receives `eval` (with `ok` or `error`) for every `hit` and `clear`; the two are not told apart.
 - The subpath also exports `RATE_LIMIT_HIT_SCRIPT` (the name of the registered count script), `RATE_LIMIT_KEY_PREFIX` (`rl`) and `RATE_LIMIT_SCOPE_ID` (`rate-limit`).
 - `rateLimitScope(keyBuilder)` returns a `CacheScope` for `./admin` that lists the counters and blocks (read-only; the keys are digests and the values are counts).
 
@@ -1228,7 +1228,7 @@ All errors are instances of `CacheException` and carry a stable `code` string fr
 
 Reliable atomic primitives are in scope; opinionated policies are not. By design, the following are out of scope:
 
-- ❌ **A rate limiter** — the policy lives in `@bymax-one/nest-core`; this package supplies only the Redis store behind it (see Rate-limit store)
+- ❌ **A rate limiter** — this package supplies only the Redis store behind one (see Rate-limit store)
 - ❌ **Distributed locks** — `setNx` + a release script covers the common case
 - ❌ **BullMQ wiring** — [`@bymax-one/nest-queue`](https://github.com/bymaxone/nest-queue) takes this module's `ConnectionManager` client instead (its Mode A, standalone)
 - ❌ **Cache-aside / read-through patterns** — that policy belongs in your repositories, not in the client
