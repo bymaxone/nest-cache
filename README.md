@@ -1030,6 +1030,27 @@ Durability limits, the same as for any Redis-backed counter:
 
 ---
 
+## 🧭 Capabilities (`BymaxCoreModule`)
+
+`BymaxCacheModule` registers `CacheCapabilitiesContributor`, so a host that runs `BymaxCoreModule` with
+`capabilities: { enabled: true }` learns what this package provides. `@bymax-one/nest-core` is not a
+dependency of this package: the contract is declared locally and a spec holds it to the real one.
+
+The list is closed and always reported. Each name is enabled or not from the options, and none is public:
+
+| Name             | Enabled when           |
+| ---------------- | ---------------------- |
+| `cache`          | always                 |
+| `cache.cluster`  | `mode` is `'cluster'`  |
+| `cache.sentinel` | `mode` is `'sentinel'` |
+| `cache.events`   | `events` is set        |
+
+The `./admin`, `./observability`, `./rate-limit` and `./idempotency` subpaths are imported by the host and
+not configured through the module, so the root cannot observe them and does not report them. `BYMAX_CACHE_CAPABILITIES`
+exports the names.
+
+---
+
 ## 🔐 Security Model
 
 A cache sits between your application and every value it has ever computed, so the security posture is about two things: one tenant's data never being reachable from another tenant's key, and a hostile or corrupt payload never being handed back as a valid object.

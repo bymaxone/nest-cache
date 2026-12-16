@@ -8,6 +8,12 @@
 
 // Module
 export { BymaxCacheModule } from './bymax-cache.module'
+export { BYMAX_CACHE_CAPABILITIES, CacheCapabilitiesContributor } from './bymax-cache.capabilities'
+export type {
+  CacheCapabilityContribution,
+  CacheCapabilityContributor,
+  CacheCapabilityEntry
+} from './bymax-cache.capabilities'
 
 // Services / managers
 export { ConnectionManager } from './connection/connection.manager'

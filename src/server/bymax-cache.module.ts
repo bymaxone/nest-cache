@@ -16,6 +16,7 @@
 import { Module } from '@nestjs/common'
 import type { DynamicModule, Provider } from '@nestjs/common'
 
+import { CacheCapabilitiesContributor } from './bymax-cache.capabilities'
 import {
   BYMAX_CACHE_CONNECTION,
   BYMAX_CACHE_EVENTS,
@@ -163,6 +164,7 @@ export class BymaxCacheModule extends ConfigurableModuleClass {
       CacheService,
       PubSubService,
       ScriptManagerService,
+      CacheCapabilitiesContributor,
       { provide: BYMAX_CACHE_KEY_BUILDER, useExisting: KeyBuilder },
       { provide: BYMAX_CACHE_SCRIPT_REGISTRY, useExisting: ScriptManagerService },
       { provide: BYMAX_CACHE_CONNECTION, useExisting: ConnectionManager }

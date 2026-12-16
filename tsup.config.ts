@@ -1,10 +1,14 @@
 import { defineConfig } from 'tsup'
 
+import manifest from './package.json' with { type: 'json' }
+
 export default defineConfig([
   // Server entry (main) — NestJS module + ioredis integration
   {
     entry: { 'server/index': 'src/server/index.ts' },
     format: ['esm'],
+    // The package's own version, written in at build time: the contributor never reads a file at run time.
+    define: { __PACKAGE_VERSION__: JSON.stringify(manifest.version) },
     dts: true,
     tsconfig: 'tsconfig.build.json',
     outDir: 'dist',

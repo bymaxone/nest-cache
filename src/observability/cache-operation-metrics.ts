@@ -3,7 +3,7 @@
  *
  * Layer: observability, an optional subpath. Marked as a contributor, so `BymaxCoreModule` calls it
  * at bootstrap with the registry the scrape endpoint serves. Every label value comes from a closed
- * set (31 command names, four outcomes), so no series can be minted by a key, a tenant or an error.
+ * set (33 command names, four outcomes), so no series can be minted by a key, a tenant or an error.
  */
 import { BymaxMetricsContributor } from '@bymax-one/nest-core/metrics'
 import type { IMetricsContributor, MetricsRegistry } from '@bymax-one/nest-core/metrics'

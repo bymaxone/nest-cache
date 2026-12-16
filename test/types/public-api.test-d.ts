@@ -17,6 +17,7 @@ import type {
   IScriptDefinition,
   CacheException,
   CacheErrorCode,
+  CacheEvalOperation,
   Unsubscribe
 } from '@bymax-one/nest-cache'
 import { BymaxCacheModule } from '@bymax-one/nest-cache'
@@ -67,6 +68,13 @@ type _Eval = Expect<Equal<ReturnType<typeof cache.eval>, Promise<unknown>>>
 // `eval` keys/args are readonly; args accept `string | number`.
 type _EvalKeys = Expect<Equal<Parameters<typeof cache.eval>[1], readonly string[]>>
 type _EvalArgs = Expect<Equal<Parameters<typeof cache.eval>[2], ReadonlyArray<string | number>>>
+// The optional 4th parameter names the operation the run is reported under.
+type _EvalOperation = Expect<
+  Equal<Parameters<typeof cache.eval>[3], CacheEvalOperation | undefined>
+>
+type _EvalOperationNames = Expect<
+  Equal<CacheEvalOperation, 'eval' | 'rateLimitHit' | 'rateLimitClear'>
+>
 // `scan` is a non-blocking async iterable of namespaced keys.
 type _Scan = Expect<Equal<ReturnType<typeof cache.scan>, AsyncIterable<string>>>
 // `pipeline` exposes the raw ioredis chainable commander.
