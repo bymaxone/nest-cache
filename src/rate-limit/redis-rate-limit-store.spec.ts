@@ -114,7 +114,8 @@ describe('RedisRateLimitStore', () => {
       expect(evaluate).toHaveBeenCalledWith(
         RATE_LIMIT_HIT_SCRIPT,
         [`rl:{${DIGEST}}:h`, `rl:{${DIGEST}}:b`],
-        [60_000, 1_000, 5]
+        [60_000, 1_000, 5],
+        'rateLimitHit'
       )
     })
 
@@ -251,7 +252,8 @@ describe('RedisRateLimitStore', () => {
       expect(evaluate).toHaveBeenCalledWith(
         RATE_LIMIT_CLEAR_SCRIPT,
         [`rl:{${DIGEST}}:h`, `rl:{${DIGEST}}:b`],
-        []
+        [],
+        'rateLimitClear'
       )
     })
 
@@ -403,8 +405,8 @@ describe('RedisRateLimitStore', () => {
     })
   })
 
-  // Both calls run through CacheService.eval, which reports each run as 'eval'; a failure reports 'error'.
-  it('reports each call to events.onOperation as eval', async () => {
+  // Each call reports its own name, never 'eval', so a host can tell a hit from a clear and from any other script.
+  it('reports a hit as rateLimitHit and a clear as rateLimitClear', async () => {
     const { store, evalsha, onOperation } = realStack({})
     evalsha.mockResolvedValueOnce([1, 1_000, 0, 0]).mockResolvedValueOnce(1)
 
@@ -412,8 +414,8 @@ describe('RedisRateLimitStore', () => {
     await store.clear(DIGEST)
 
     expect(onOperation).toHaveBeenCalledTimes(2)
-    expect(onOperation).toHaveBeenNthCalledWith(1, 'eval', 'ok')
-    expect(onOperation).toHaveBeenNthCalledWith(2, 'eval', 'ok')
+    expect(onOperation).toHaveBeenNthCalledWith(1, 'rateLimitHit', 'ok')
+    expect(onOperation).toHaveBeenNthCalledWith(2, 'rateLimitClear', 'ok')
   })
 })
 

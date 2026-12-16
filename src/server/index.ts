@@ -87,6 +87,7 @@ export type { Redis, RedisKey } from 'ioredis'
 export { CACHE_EVENT_NAMES } from '../shared'
 export type {
   CacheConnectionStatus,
+  CacheEvalOperation,
   CacheEventName,
   CacheOperationName,
   CacheOperationOutcome,

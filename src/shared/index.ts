@@ -9,6 +9,7 @@
 export type {
   CacheConnectionStatus,
   CacheEventName,
+  CacheEvalOperation,
   CacheOperationName,
   CacheOperationOutcome
 } from './types/cache-event.types'

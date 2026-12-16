@@ -216,4 +216,28 @@ describe('CacheService operation outcomes', () => {
 
     expect(reported).toEqual([['eval', 'error']])
   })
+
+  // Scenario: a library store runs its script under its own name.
+  // Rule: the run is reported under that name, completed or failed, and under 'eval' otherwise.
+  it.each(['rateLimitHit', 'rateLimitClear'] as const)(
+    'reports a run named %s as that name',
+    async (name) => {
+      await cache.eval('s', ['k'], [], name)
+
+      expect(reported).toEqual([[name, 'ok']])
+    }
+  )
+
+  it('reports a failed run under the name it was given', async () => {
+    const options = applyDefaults({
+      connection: { host: 'h' },
+      namespace: 'ops',
+      events: { onOperation: (operation, outcome) => void reported.push([operation, outcome]) }
+    })
+    const bare = new CacheService(options, connection, new KeyBuilder(options))
+
+    await expect(bare.eval('s', ['k'], [], 'rateLimitHit')).rejects.toBeDefined()
+
+    expect(reported).toEqual([['rateLimitHit', 'error']])
+  })
 })

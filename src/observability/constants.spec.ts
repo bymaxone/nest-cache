@@ -73,6 +73,8 @@ describe('CACHE_OPERATION_NAMES and CACHE_OPERATION_OUTCOMES', () => {
       'scan',
       'flushNamespace',
       'eval',
+      'rateLimitHit',
+      'rateLimitClear',
       'isHealthy',
       'ping',
       'info'
