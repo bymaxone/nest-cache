@@ -5,6 +5,8 @@
  *
  * Layer: rate-limit.
  */
+import { Redis } from 'ioredis'
+
 import { applyDefaults } from '../server/config/default-options'
 import { ConnectionManager } from '../server/connection/connection.manager'
 import { CACHE_ERROR_CODES } from '../server/errors/cache-error-codes'
@@ -22,7 +24,6 @@ import {
 import { RedisRateLimitStore } from './redis-rate-limit-store'
 
 import type { BymaxCacheModuleOptions } from '../server/interfaces/cache-module-options.interface'
-import type { Redis } from 'ioredis'
 
 const DIGEST = 'a'.repeat(64)
 const MARK = 'QZVKXMARK'
@@ -58,7 +59,7 @@ function build(
 /** The store over the real services and a mocked client, as `BymaxCacheModule` wires them. */
 function realStack(options: Partial<BymaxCacheModuleOptions>): {
   store: RedisRateLimitStore
-  evalsha: jest.Mock
+  evalsha: jest.SpyInstance
   onOperation: jest.Mock
 } {
   const onOperation = jest.fn()
@@ -68,10 +69,11 @@ function realStack(options: Partial<BymaxCacheModuleOptions>): {
     events: { onOperation }
   })
   const connection = new ConnectionManager(resolved, resolved.events)
-  const evalsha = jest.fn().mockResolvedValue([1, 1_000, 0, 0])
-  const client = { script: jest.fn().mockResolvedValue('sha'), evalsha }
-  // tsc rejects this two-method partial as a `Redis` (hundreds of members missing), hence the cast.
-  jest.spyOn(connection, 'getClient').mockReturnValue(client as unknown as Redis)
+  // A real client that never connects: only the two commands the scripts use are replaced.
+  const client = new Redis({ lazyConnect: true })
+  jest.spyOn(client, 'script').mockResolvedValue('sha')
+  const evalsha = jest.spyOn(client, 'evalsha').mockResolvedValue([1, 1_000, 0, 0])
+  jest.spyOn(connection, 'getClient').mockReturnValue(client)
   const keys = new KeyBuilder(resolved)
   const manager = new ScriptManagerService(resolved, connection)
   const cache = new CacheService(resolved, connection, keys, undefined, manager)
