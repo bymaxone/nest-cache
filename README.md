@@ -1047,7 +1047,7 @@ The list is closed and always reported. Each name is enabled or not from the opt
 
 The `./admin`, `./observability`, `./rate-limit` and `./idempotency` subpaths are imported by the host and
 not configured through the module, so the root cannot observe them and does not report them. `BYMAX_CACHE_CAPABILITIES`
-exports the names.
+exports the names, and `CacheCapabilityEntry`, `CacheCapabilityContribution` and `CacheCapabilityContributor` type the contribution.
 
 ---
 
