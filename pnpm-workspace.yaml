@@ -24,12 +24,14 @@ allowBuilds:
   protobufjs: false
   ssh2: false
 
-# Forced versions for vulnerable transitive dev dependencies. These live here and
-# NOT in package.json: pnpm 11 does not read the `pnpm` field of package.json, so an
-# override placed there warns and has no effect.
+# This organisation's own package, installed the day it is released: the release-age gate
+# would otherwise refuse the one version the rate-limit subpath is built and tested against.
 minimumReleaseAgeExclude:
   - '@bymax-one/nest-core@1.8.4'
 
+# Forced versions for vulnerable transitive dev dependencies. These live here and
+# NOT in package.json: pnpm 11 does not read the `pnpm` field of package.json, so an
+# override placed there warns and has no effect.
 overrides:
   # GHSA-3g3m-2fjr-6pw4 (glob >= 9 < 14.0.2) and GHSA-g3hv-75wg-m249 (minimatch >= 7 < 11.0.1).
   # Reached only through test, mutation and lint tooling (jest, stryker, typescript-eslint, testcontainers).

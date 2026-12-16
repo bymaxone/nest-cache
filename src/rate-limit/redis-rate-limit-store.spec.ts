@@ -70,6 +70,7 @@ function realStack(options: Partial<BymaxCacheModuleOptions>): {
   const connection = new ConnectionManager(resolved, resolved.events)
   const evalsha = jest.fn().mockResolvedValue([1, 1_000, 0, 0])
   const client = { script: jest.fn().mockResolvedValue('sha'), evalsha }
+  // tsc rejects this two-method partial as a `Redis` (hundreds of members missing), hence the cast.
   jest.spyOn(connection, 'getClient').mockReturnValue(client as unknown as Redis)
   const keys = new KeyBuilder(resolved)
   const manager = new ScriptManagerService(resolved, connection)
