@@ -25,6 +25,7 @@ export const LAYERS = [
   'admin',
   'observability',
   'idempotency',
+  'rate-limit',
   'shared',
   'test',
   'tests',

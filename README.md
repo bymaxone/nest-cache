@@ -92,7 +92,8 @@ One package, several entry points — import only what your app needs:
 | **Server**        | `@bymax-one/nest-cache`               | `BymaxCacheModule`, `CacheService`, `PubSubService`, `ScriptManagerService`, DI tokens, `CacheException`                                                                  |                             NestJS 12, ioredis 6, reflect-metadata                             |
 | **Admin**         | `@bymax-one/nest-cache/admin`         | Read-only administration — health, `INFO` statistics, keyspace listing, key inspection, value reveal                                                                      |                             NestJS 12, ioredis 6, the server entry                             |
 | **Observability** | `@bymax-one/nest-cache/observability` | Connection-lifecycle, operation, Pub/Sub backlog and drop metrics, a readiness indicator and the library's log events, through `@bymax-one/nest-core` and the Nest logger | NestJS 12, the server entry, optional peers `@bymax-one/nest-core` and `@prometheus-io/client` |
-| **Idempotency**   | `@bymax-one/nest-cache/idempotency`   | `RedisIdempotencyStore`, a Redis store for HTTP idempotency keys that implements `IIdempotencyStore` of `@bymax-one/nest-core`                                            |      NestJS 12, ioredis 6, the server entry; `@bymax-one/nest-core` `^1.8.0` (types only)      |
+| **Idempotency**   | `@bymax-one/nest-cache/idempotency`   | `RedisIdempotencyStore`, a Redis store for HTTP idempotency keys that implements `IIdempotencyStore` of `@bymax-one/nest-core`                                            |      NestJS 12, ioredis 6, the server entry; `@bymax-one/nest-core` `^1.8.4` (types only)      |
+| **Rate limit**    | `@bymax-one/nest-cache/rate-limit`    | `RedisRateLimitStore`, a Redis store for rate-limit counters and blocks that implements `IRateLimitStore` of `@bymax-one/nest-core`                                       |      NestJS 12, ioredis 6, the server entry; `@bymax-one/nest-core` `^1.8.4` (types only)      |
 | **Shared**        | `@bymax-one/nest-cache/shared`        | Types + constants — `CACHE_ERROR_CODES`, `CacheEventName`, config types                                                                                                   |                                              None                                              |
 
 ```
@@ -613,7 +614,7 @@ The readiness probe says whether the cache answers _now_. It cannot see a connec
 recovers between two probes, which is the failure worth seeing. `/observability` counts the lifecycle
 events of each connection and reports whether each is ready, on the `@prometheus-io/client` registry that
 [`@bymax-one/nest-core`](https://www.npmjs.com/package/@bymax-one/nest-core) already serves, with
-nothing to wire beyond two providers. It needs `@bymax-one/nest-core` `^1.8.0` and `@prometheus-io/client`
+nothing to wire beyond two providers. It needs `@bymax-one/nest-core` `^1.8.4` and `@prometheus-io/client`
 `^0.16.1`, both optional peers.
 
 ```typescript
@@ -659,7 +660,7 @@ export class ObservabilityModule {}
 
 `/observability` records what the cache does (every command and how it ended, the Pub/Sub backlog and
 its drops), answers the readiness endpoint, and writes the library's operational log events as
-objects through the Nest logger. It needs `@bymax-one/nest-core` `^1.8.0` and `@prometheus-io/client` `^0.16.1`, both
+objects through the Nest logger. It needs `@bymax-one/nest-core` `^1.8.4` and `@prometheus-io/client` `^0.16.1`, both
 optional peers; nothing in it runs until you wire it.
 
 ```typescript
@@ -899,7 +900,7 @@ Every scan-based operation throws `UNSUPPORTED_IN_CLUSTER`, inherited from `Cach
 
 ## 🔁 Idempotency store (`/idempotency`)
 
-`RedisIdempotencyStore` implements `IIdempotencyStore` from `@bymax-one/nest-core`, so an application can keep the claims and answers of HTTP idempotency keys in the Redis it already uses for the cache. The subpath needs `@bymax-one/nest-core` `^1.8.0` for the types only, so the bundle holds no runtime reference to it. You bind the store to core's token yourself:
+`RedisIdempotencyStore` implements `IIdempotencyStore` from `@bymax-one/nest-core`, so an application can keep the claims and answers of HTTP idempotency keys in the Redis it already uses for the cache. The subpath needs `@bymax-one/nest-core` `^1.8.4` for the types only, so the bundle holds no runtime reference to it. You bind the store to core's token yourself:
 
 ```ts
 import { BYMAX_IDEMPOTENCY_STORE } from '@bymax-one/nest-core/idempotency'
@@ -984,6 +985,45 @@ The package runs **inside** your NestJS application as a dynamic module, not as 
 Both consumer-facing contracts are optional: omit `serializer` and you get `JsonSerializer`; omit `events.onEvent` and connection events are simply not forwarded anywhere.
 
 DI tokens are `Symbol`s (`BYMAX_CACHE_OPTIONS`, `BYMAX_CACHE_CONNECTION`, `BYMAX_CACHE_SCRIPT_REGISTRY`, `BYMAX_CACHE_EVENTS`, `BYMAX_CACHE_SERIALIZER`, `BYMAX_CACHE_KEY_BUILDER`); all providers are singletons. The module is built with `ConfigurableModuleBuilder` and registers globally by default via the `isGlobal` extra (which sets `DynamicModule.global`) — there is no `@Global()` decorator.
+
+---
+
+## 🚦 Rate-limit store (`/rate-limit`)
+
+`RedisRateLimitStore` implements `IRateLimitStore` from `@bymax-one/nest-core`, so a rate limiter can keep its counters and blocks in the Redis the application already uses for the cache. It is a **store**, not a limiter: it holds counters and blocks and decides no policy. The subpath needs `@bymax-one/nest-core` `^1.8.4` for the types only, so the bundle holds no runtime reference to it. You bind the store to core's token yourself:
+
+```ts
+import { BYMAX_RATE_LIMIT_STORE } from '@bymax-one/nest-core/rate-limit'
+import { RedisRateLimitStore } from '@bymax-one/nest-cache/rate-limit'
+
+@Module({
+  providers: [
+    RedisRateLimitStore,
+    { provide: BYMAX_RATE_LIMIT_STORE, useExisting: RedisRateLimitStore }
+  ],
+  exports: [BYMAX_RATE_LIMIT_STORE]
+})
+export class RateLimitModule {}
+```
+
+How it stores and answers:
+
+- A limiter key is two keys under `<namespace>:rl:{<key>}:h` (the counter) and `<namespace>:rl:{<key>}:b` (the block marker). The key arrives already hashed (64 lower-case hexadecimal characters) and is not hashed again. The braces are a Redis Cluster hash tag: both keys land in one slot, so one script touches both on a cluster.
+- `hit` is one atomic script. The first hit of a window opens it for `windowMs`; later hits count inside it and never move its end. Hit number `limit` is allowed and the next is refused (`isBlocked: true`). With `blockMs > 0`, a refusal also sets a block that lasts `max(blockMs, time left in the window)`. While a block holds, a hit counts nothing and extends nothing, and answers the block's remaining time in `blockResetMs`. With `blockMs` of `0` a refused key is allowed again when its window ends.
+- A counter that has lost its expiry (a `SET` over it, a restore) gets one on its next hit, so a limit cannot become permanent.
+- `clear` removes the counter and the block in one script and answers whether anything was removed.
+- `windowMs` and `limit` must be integers from 1 to 2,147,483,647 and `blockMs` an integer from 0 to 2,147,483,647; the key must be 64 lower-case hexadecimal characters. Anything else is refused with `cache.invalid_options` before a command is sent.
+- The namespace must not contain `{` or `}`: the constructor refuses it with `cache.invalid_options`, because a brace there would change the hash tag.
+- Every failure rejects; the store never answers "allowed" on a doubtful reply. What the request then gets follows core's `failMode`: `'open'` lets it through and `'closed'` answers 503. An outage and a timeout reject with the connection and script errors the rest of the library uses, and the `cause` is replaced by the reply code alone, or `driver error`. Nothing from the key appears in an error.
+- Each call runs through `CacheService.eval`, so `events.onOperation` receives `eval` (with `ok` or `error`) for every `hit` and `clear`; the two are not told apart.
+- The subpath also exports `RATE_LIMIT_HIT_SCRIPT` (the name of the registered count script), `RATE_LIMIT_KEY_PREFIX` (`rl`) and `RATE_LIMIT_SCOPE_ID` (`rate-limit`).
+- `rateLimitScope(keyBuilder)` returns a `CacheScope` for `./admin` that lists the counters and blocks (read-only; the keys are digests and the values are counts).
+
+Durability limits, the same as for any Redis-backed counter:
+
+- An eviction policy other than `noeviction` can drop a counter or a block under memory pressure, which lets a limited key through.
+- `FLUSHDB`, `FLUSHALL` and `CacheService.flushNamespace()` reset every limit, because the keys live in the namespace.
+- A failover with asynchronous replication can lose hits the old primary acknowledged.
 
 ---
 
@@ -1188,7 +1228,7 @@ All errors are instances of `CacheException` and carry a stable `code` string fr
 
 Reliable atomic primitives are in scope; opinionated policies are not. By design, the following are out of scope:
 
-- ❌ **Rate limiting** — compose `incr` + `expire` or a custom Lua script
+- ❌ **A rate limiter** — this package supplies only the Redis store behind one (see Rate-limit store)
 - ❌ **Distributed locks** — `setNx` + a release script covers the common case
 - ❌ **BullMQ wiring** — [`@bymax-one/nest-queue`](https://github.com/bymaxone/nest-queue) takes this module's `ConnectionManager` client instead (its Mode A, standalone)
 - ❌ **Cache-aside / read-through patterns** — that policy belongs in your repositories, not in the client

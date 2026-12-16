@@ -16,6 +16,7 @@ const ENTRIES = [
   'src/admin/index.ts',
   'src/observability/index.ts',
   'src/idempotency/index.ts',
+  'src/rate-limit/index.ts',
   'src/shared/index.ts'
 ] as const
 
@@ -60,5 +61,15 @@ describe('README idempotency wiring', () => {
 
     expect(example).toContain('export class IdempotencyModule {}')
     expect(example).toContain('exports: [BYMAX_IDEMPOTENCY_STORE]')
+  })
+})
+
+describe('README rate-limit wiring', () => {
+  it('exports the store token from the example module', () => {
+    const section = README.slice(README.indexOf('Rate-limit store (`/rate-limit`)'))
+    const example = /```ts\n([\s\S]*?)```/.exec(section)?.[1] ?? ''
+
+    expect(example).toContain('export class RateLimitModule {}')
+    expect(example).toContain('exports: [BYMAX_RATE_LIMIT_STORE]')
   })
 })

@@ -87,6 +87,8 @@ const ROOT = pkg.root
 // and its metrics contributor; the main entry imports neither `@bymax-one/nest-core` nor `@prometheus-io/client`.
 // The idempotency entry (2 206 B, measured 2 180) is the three Lua scripts, the stored-record decoder with its
 // bounds, the refusals of arguments before a write, and the store class; it imports the server entry by package name, so the main entry carries none of it.
+// The rate-limit entry (1 733 B, measured 1 703) is the two Lua scripts, the digest and range refusals, the
+// reply check, and the store class; it imports the server entry by package name, so the main entry carries none of it.
 const BUDGETS = [
   { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 23_381 },
   { name: 'admin (administration surface)', path: 'dist/admin/index.mjs', brotli: 6_103 },
@@ -99,6 +101,11 @@ const BUDGETS = [
     name: 'idempotency (Redis idempotency store)',
     path: 'dist/idempotency/index.mjs',
     brotli: 2_206
+  },
+  {
+    name: 'rate-limit (Redis rate-limit store)',
+    path: 'dist/rate-limit/index.mjs',
+    brotli: 1_733
   },
   { name: 'shared (types + constants)', path: 'dist/shared/index.mjs', brotli: 0.5 * 1024 }
 ]

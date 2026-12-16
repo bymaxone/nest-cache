@@ -74,13 +74,14 @@ function publicImport(entry, specifier) {
   return `import { ${parts.join(', ')} } from '${specifier}'`
 }
 
-/** The server, `./admin`, `./observability` and `./idempotency` entry points, each imported in full. */
+/** The server, `./admin`, `./observability`, `./idempotency` and `./rate-limit` entry points, each imported in full. */
 function publicImports() {
   return [
     publicImport('server', PKG.name),
     publicImport('admin', `${PKG.name}/admin`),
     publicImport('observability', `${PKG.name}/observability`),
-    publicImport('idempotency', `${PKG.name}/idempotency`)
+    publicImport('idempotency', `${PKG.name}/idempotency`),
+    publicImport('rate-limit', `${PKG.name}/rate-limit`)
   ].join('\n')
 }
 

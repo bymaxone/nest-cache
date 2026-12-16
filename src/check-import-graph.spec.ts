@@ -33,6 +33,7 @@ const CLEAN: Record<string, string> = {
     "import { CacheService } from '@bymax-one/nest-cache'\nimport { Injectable } from '@nestjs/common'\n",
   shared: 'export const X = 1\n',
   idempotency: "import { Redis } from 'ioredis'\n",
+  'rate-limit': "import { Redis } from 'ioredis'\n",
   metrics:
     "import { Counter } from '@prometheus-io/client'\nimport { x } from '@bymax-one/nest-core/metrics'\n",
   observability:
@@ -79,7 +80,7 @@ describe('check-import-graph', () => {
     expect(result.output).toContain('server')
   })
 
-  it.each(['admin', 'shared', 'idempotency'])(
+  it.each(['admin', 'shared', 'idempotency', 'rate-limit'])(
     'fails when %s loads @prometheus-io/client',
     (entry) => {
       const result = run(
