@@ -25,6 +25,7 @@ import { BYMAX_CACHE_ADMIN_OPTIONS } from '../bymax-cache-admin.constants'
 import type { ResolvedAdminOptions } from '../config/resolved-admin-options'
 import { findScope, isKeyInScope } from '../config/validate-scopes'
 import { REVEAL_BYTES_PER_CHARACTER } from '../constants/admin-defaults'
+import type { CacheAdminRevealContext } from '../interfaces/audit.interface'
 import type { CacheScope } from '../interfaces/cache-scope.interface'
 import type {
   IRedisReader,
@@ -42,6 +43,7 @@ import type {
   RevealedValue,
   ScopeCount
 } from '../types/keyspace.types'
+import { requireActor, recordReveal } from '../utils/audit-reveal'
 import { readFilters, readTypeFilter } from '../utils/read-query'
 import { readKeyTtl, readKeyType, readSizeBytes } from '../utils/read-replies'
 import { scanUpTo } from '../utils/read-scan'
@@ -352,10 +354,35 @@ export class CacheAdminService {
    *
    * @param scopeId - The scope a caller named.
    * @param key - The key, which must belong to that scope.
+   * @param context - Who asks. Ignored unless an `audit` sink is configured, in which case it is
+   *   required: the call is recorded, and a revealed value is released only once the sink has
+   *   accepted the record.
    * @returns The value, a refusal carrying the scope's `origin`, or `missing`.
-   * @throws {CacheException} `INVALID_KEY`, `SCOPE_NOT_FOUND` or `KEY_NOT_IN_SCOPE`.
+   * @throws {CacheException} `INVALID_KEY`, `SCOPE_NOT_FOUND` or `KEY_NOT_IN_SCOPE`;
+   *   `AUDIT_ACTOR_REQUIRED` when a sink is configured and no actor is named, before anything is
+   *   read; `AUDIT_FAILED` when the sink refuses a revealed value, which is discarded.
    */
-  async revealValue(scopeId: string, key: string): Promise<RevealResult> {
+  async revealValue(
+    scopeId: string,
+    key: string,
+    context?: CacheAdminRevealContext
+  ): Promise<RevealResult> {
+    const sink = this.options.audit
+    if (sink === undefined) {
+      return await this.revealUnaudited(scopeId, key)
+    }
+    const actor = requireActor(context)
+    return await recordReveal(sink, actor, scopeId, await this.revealUnaudited(scopeId, key))
+  }
+
+  /**
+   * Reads a key's value without recording the read.
+   *
+   * @param scopeId - The scope a caller named.
+   * @param key - The key, which must belong to that scope.
+   * @returns The value, a refusal carrying the scope's `origin`, or `missing`.
+   */
+  private async revealUnaudited(scopeId: string, key: string): Promise<RevealResult> {
     const scope = this.resolve(scopeId, key)
     // Refused BEFORE any read. Fetching the value and discarding it would have
     // already pulled the secret into this process.

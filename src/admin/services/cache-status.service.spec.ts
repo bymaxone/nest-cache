@@ -530,6 +530,16 @@ describe('CacheStatusService.config database and limits', () => {
     expect(sentinel(undefined).config().connection.db).toBe(0)
   })
 
+  it('reports that reveals are audited when a sink is configured', () => {
+    const service = build(
+      { ping: jest.fn(), info: jest.fn() },
+      { connection: { host: 'h' } },
+      { audit: { record: jest.fn() } }
+    )
+
+    expect(service.config().admin.isRevealAudited).toBe(true)
+  })
+
   it('reports the limits it runs under and whether reveals are audited', () => {
     const service = build({ ping: jest.fn(), info: jest.fn() }, { connection: { host: 'h' } })
 
