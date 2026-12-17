@@ -320,7 +320,9 @@ export class CacheStatusService {
     return {
       probe: {
         ping: async () => await pinned(client().ping()),
-        info: async (section?: string) => await pinned(client().info(section))
+        // No section argument: the status service only ever reads the whole `INFO`, and an
+        // undefined argument would be sent to the server as the text "undefined".
+        info: async () => await pinned(client().info())
       },
       isDefault: false,
       isScanSupported: (): boolean => {
