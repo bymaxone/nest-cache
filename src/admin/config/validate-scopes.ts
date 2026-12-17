@@ -11,6 +11,7 @@ import type { InjectionToken } from '@nestjs/common'
 import { CACHE_ERROR_CODES, CacheException } from '@bymax-one/nest-cache'
 
 import type { CacheScope } from '../interfaces/cache-scope.interface'
+import { DEFAULT_CONNECTION_ID } from '../services/admin-connection-registry'
 import { refuseAdminOption } from './refuse-scope-option'
 
 /**
@@ -63,7 +64,7 @@ function isInjectionToken(value: unknown): boolean {
  * @param labels - Label and token pairs of the scopes already seen; this scope's pair is added.
  * @returns The fields to keep: none, or both.
  * @throws {CacheException} `INVALID_SCOPE` for a token that cannot name a provider, a label that is
- *   missing, empty, too long or without a token, or one already used by a different token.
+ *   missing, empty, too long, reserved for the default connection or without a token, or one already used by a different token.
  */
 function readConnection(
   at: string,
@@ -88,6 +89,13 @@ function readConnection(
     refuseAdminOption(`${at}.connectionLabel`, 'must be 1 to 64 characters', label.length, {
       max: MAX_CONNECTION_LABEL_LENGTH
     })
+  }
+  if (label === DEFAULT_CONNECTION_ID) {
+    refuseAdminOption(
+      `${at}.connectionLabel`,
+      'is reserved for the default connection',
+      label.length
+    )
   }
   if (labels.some((seen) => seen.label === label && seen.token !== connection)) {
     refuseAdminOption(`${at}.connectionLabel`, 'is used by another connection', label.length)
