@@ -60,7 +60,7 @@ function isInjectionToken(value: unknown): boolean {
  *
  * @param at - The scope's position, `scopes[n]`.
  * @param scope - The scope as the host wrote it.
- * @param labels - Label to token for the scopes already seen; this scope's pair is added to it.
+ * @param labels - Label and token pairs of the scopes already seen; this scope's pair is added.
  * @returns The fields to keep: none, or both.
  * @throws {CacheException} `INVALID_SCOPE` for a token that cannot name a provider, a label that is
  *   missing, empty, too long or without a token, or one already used by a different token.
@@ -68,7 +68,7 @@ function isInjectionToken(value: unknown): boolean {
 function readConnection(
   at: string,
   scope: CacheScope,
-  labels: Map<string, unknown>
+  labels: { label: string; token: unknown }[]
 ): Pick<CacheScope, 'connection' | 'connectionLabel'> {
   const connection: unknown = scope.connection
   const label: unknown = scope.connectionLabel
@@ -89,10 +89,10 @@ function readConnection(
       max: MAX_CONNECTION_LABEL_LENGTH
     })
   }
-  if (labels.has(label) && labels.get(label) !== connection) {
+  if (labels.some((seen) => seen.label === label && seen.token !== connection)) {
     refuseAdminOption(`${at}.connectionLabel`, 'is used by another connection', label.length)
   }
-  labels.set(label, connection)
+  labels.push({ label, token: connection })
   return { connection: connection as InjectionToken, connectionLabel: label }
 }
 
@@ -199,7 +199,7 @@ export function validateScopes(scopes: readonly CacheScope[]): readonly CacheSco
   }
 
   const seen: string[] = []
-  const labels = new Map<string, unknown>()
+  const labels: { label: string; token: unknown }[] = []
   const validated: CacheScope[] = []
 
   for (const [index, scope] of scopes.entries()) {

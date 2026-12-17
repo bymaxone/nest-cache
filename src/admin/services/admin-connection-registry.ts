@@ -46,7 +46,7 @@ function isReaderSource(value: unknown): value is IRedisReaderSource {
 /** Resolves the connections scopes name, once, and answers which one a scope or a label means. */
 @Injectable()
 export class AdminConnectionRegistry implements OnModuleInit {
-  readonly #resolved = new Map<unknown, IRedisReaderSource>()
+  readonly #resolved: { token: unknown; source: IRedisReaderSource }[] = []
 
   /**
    * @param moduleRef - Looks a provider up by its token, across modules.
@@ -67,10 +67,13 @@ export class AdminConnectionRegistry implements OnModuleInit {
    */
   onModuleInit(): void {
     for (const [index, scope] of this.options.scopes.entries()) {
-      if (scope.connection === undefined || this.#resolved.has(scope.connection)) {
+      if (scope.connection === undefined || this.sourceOf(scope.connection) !== undefined) {
         continue
       }
-      this.#resolved.set(scope.connection, this.resolve(index, scope.connection))
+      this.#resolved.push({
+        token: scope.connection,
+        source: this.resolve(index, scope.connection)
+      })
     }
   }
 
@@ -85,7 +88,7 @@ export class AdminConnectionRegistry implements OnModuleInit {
     if (scope.connection === undefined) {
       return { id: DEFAULT_CONNECTION_ID, source: this.cache }
     }
-    const source = this.#resolved.get(scope.connection)
+    const source = this.sourceOf(scope.connection)
     if (source === undefined) {
       // Never fall back to the cache module's own connection: that would read another Redis's keys.
       throw new CacheException(CACHE_ERROR_CODES.INVALID_SCOPE, { reason: 'connection_unresolved' })
@@ -109,6 +112,16 @@ export class AdminConnectionRegistry implements OnModuleInit {
       throw new CacheException(CACHE_ERROR_CODES.SCOPE_NOT_FOUND, { reason: 'unknown_connection' })
     }
     return this.connectionOf(scope)
+  }
+
+  /**
+   * Finds what a token resolved to.
+   *
+   * @param token - A provider token.
+   * @returns The resolved source, or `undefined` before it was resolved.
+   */
+  private sourceOf(token: unknown): IRedisReaderSource | undefined {
+    return this.#resolved.find((entry) => entry.token === token)?.source
   }
 
   /**
