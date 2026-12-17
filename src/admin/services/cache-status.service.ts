@@ -320,10 +320,7 @@ export class CacheStatusService {
     return {
       probe: {
         ping: async () => await pinned(client().ping()),
-        info: async (section?: string) =>
-          section === undefined
-            ? await pinned(client().info())
-            : await pinned(client().info(section))
+        info: async (section?: string) => await pinned(client().info(section))
       },
       isDefault: false,
       isScanSupported: (): boolean => {

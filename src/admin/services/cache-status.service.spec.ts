@@ -636,6 +636,18 @@ describe('CacheStatusService on a labelled connection', () => {
     expect((await service.health('billing-redis')).isScanSupported).toBe(true)
   })
 
+  it('reports scanning unsupported, and the probe down, when the labelled client cannot be had', async () => {
+    const dedicated = probe()
+    const service = make(probe(), dedicated)
+    Object.defineProperty(dedicated, 'isCluster', {
+      get: (): boolean => {
+        throw new Error('gone')
+      }
+    })
+
+    expect((await service.health('billing-redis')).isScanSupported).toBe(false)
+  })
+
   it('refuses an unknown label before sending any command', async () => {
     const own = probe()
     const service = make(own, probe())

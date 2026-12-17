@@ -279,7 +279,9 @@ describe('Redis Cluster topology E2E (real cluster)', () => {
     })
 
     it('lists scopes without touching the connection', () => {
-      expect(adminApp.get(CacheAdminService).listScopes()).toEqual(SCOPES)
+      expect(adminApp.get(CacheAdminService).listScopes()).toEqual(
+        SCOPES.map((scope) => ({ ...scope, connectionId: 'default' }))
+      )
     })
 
     it('reports health as up, in cluster mode, with scanning unsupported', async () => {

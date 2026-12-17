@@ -73,7 +73,7 @@ export async function recordReveal(
     outcome: result.status
   }
   try {
-    await pinned(Promise.resolve(sink.record(event)))
+    await pinned(sink.record(event))
   } catch (cause) {
     if (result.status === 'revealed') {
       throw new CacheException(CACHE_ERROR_CODES.AUDIT_FAILED, undefined, undefined, cause)
