@@ -133,16 +133,22 @@ export class AdminConnectionRegistry implements OnModuleInit {
    */
   private resolve(index: number, token: NonNullable<CacheScope['connection']>): IRedisReaderSource {
     let found: unknown
+    let cause: unknown
     try {
       found = this.moduleRef.get(token, { strict: false })
-    } catch {
-      found = undefined
+    } catch (error) {
+      cause = error
     }
     if (!isReaderSource(found)) {
-      throw new CacheException(CACHE_ERROR_CODES.INVALID_SCOPE, {
-        reason: `scopes[${index}].connection does not resolve to a provider with getClient()`,
-        option: `scopes[${index}].connection`
-      })
+      throw new CacheException(
+        CACHE_ERROR_CODES.INVALID_SCOPE,
+        {
+          reason: `scopes[${index}].connection does not resolve to a provider with getClient()`,
+          option: `scopes[${index}].connection`
+        },
+        undefined,
+        cause
+      )
     }
     return found
   }

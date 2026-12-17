@@ -91,6 +91,19 @@ describe('AdminConnectionRegistry', () => {
     expect(JSON.stringify(error?.getResponse())).not.toContain('billing')
   })
 
+  it('keeps the lookup failure as the cause and never in the body', () => {
+    const { registry } = build(new Map())
+    let error: CacheException | undefined
+    try {
+      registry.onModuleInit()
+    } catch (caught) {
+      error = caught as CacheException
+    }
+
+    expect(error?.cause).toEqual(new Error('not found'))
+    expect(JSON.stringify(error?.getResponse())).not.toContain('not found')
+  })
+
   it('accepts a source that is a function with getClient', () => {
     const source = Object.assign(() => undefined, { getClient: (): FakeReader => new FakeReader() })
     const { registry } = build(new Map([[TOKEN, source]]))
@@ -110,6 +123,35 @@ describe('AdminConnectionRegistry', () => {
     }
 
     expect(error?.code).toBe(CACHE_ERROR_CODES.INVALID_SCOPE)
+    expect(error?.details).toEqual({ reason: 'connection_unresolved' })
+  })
+
+  it('gives each token its own source, not the first one resolved', () => {
+    const first = { getClient: (): FakeReader => new FakeReader() }
+    const second = { getClient: (): FakeReader => new FakeReader() }
+    const other = Symbol('other')
+    const twin: CacheScope = { ...BILLING, id: 'b2', connection: other, connectionLabel: 'other' }
+    const { registry } = build(
+      new Map<unknown, unknown>([
+        [TOKEN, first],
+        [other, second]
+      ]),
+      [BILLING, twin]
+    )
+    registry.onModuleInit()
+
+    expect(registry.connectionOf(twin).source).toBe(second)
+    expect(registry.connectionOf(BILLING).source).toBe(first)
+  })
+
+  it('gives the default for no label even when every scope names a connection', () => {
+    const { registry, own } = build(
+      new Map([[TOKEN, { getClient: (): FakeReader => new FakeReader() }]]),
+      [BILLING]
+    )
+    registry.onModuleInit()
+
+    expect(registry.connectionByLabel(undefined)).toEqual({ id: 'default', source: own })
   })
 
   it('selects a connection by label, and the default for none or "default"', () => {
@@ -135,6 +177,7 @@ describe('AdminConnectionRegistry', () => {
     }
 
     expect(error?.code).toBe(CACHE_ERROR_CODES.SCOPE_NOT_FOUND)
+    expect(error?.details).toEqual({ reason: 'unknown_connection' })
     expect(JSON.stringify(error?.getResponse())).not.toContain('SECRET-LABEL')
   })
 })

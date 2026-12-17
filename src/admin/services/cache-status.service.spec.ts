@@ -205,6 +205,20 @@ describe('CacheStatusService.config', () => {
     expect(payload).not.toContain('default:')
   })
 
+  it.each([
+    ['12', 12],
+    ['1x', 5],
+    ['x1', 5],
+    ['', 5]
+  ])('reads the database from the path /%s as %d', (path, expected) => {
+    const service = build(
+      { ping: jest.fn(), info: jest.fn() },
+      { connection: { url: `redis://redis.internal:6379/${path}`, db: 5 } }
+    )
+
+    expect(service.config().connection.db).toBe(expected)
+  })
+
   // What it DOES report is enough for a panel: where it connects and whether the
   // transport is encrypted.
   it('reports host, port and TLS derived from the URL', () => {
@@ -660,8 +674,14 @@ describe('CacheStatusService on a labelled connection', () => {
 
   it('refuses every label when built without a registry', () => {
     const service = make(probe(), probe(), false)
+    let error: CacheException | undefined
+    try {
+      service.config('billing-redis')
+    } catch (caught) {
+      error = caught as CacheException
+    }
 
-    expect(() => service.config('billing-redis')).toThrow(CacheException)
+    expect(error?.details).toEqual({ reason: 'unknown_connection' })
   })
 
   it('treats the label "default" as the cache module’s own connection', async () => {

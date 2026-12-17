@@ -319,6 +319,16 @@ describe('readRedisStats keyspace', () => {
     expect(stats.keyspace).toEqual([{ db: 2, keys: 1, expires: null, avgTtlMs: null }])
   })
 
+  it('reads a database index of more than one digit', () => {
+    expect(readRedisStats(info(['db12:keys=3']), READ_AT).keyspace[0]?.db).toBe(12)
+  })
+
+  it('reports a blank figure as null and never 0', () => {
+    const stats = readRedisStats(info(['db1:keys= ,expires=1']), READ_AT)
+
+    expect(stats.keyspace).toEqual([{ db: 1, keys: null, expires: 1, avgTtlMs: null }])
+  })
+
   it('ignores fields that only look like a database', () => {
     const stats = readRedisStats(
       info(['dbx:keys=1', 'db:keys=1', 'db1x:keys=1', 'xdb1:keys=1']),

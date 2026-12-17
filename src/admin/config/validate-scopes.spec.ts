@@ -287,18 +287,30 @@ describe('validateScopes connection', () => {
     ['an object', {}]
   ])('refuses %s as a token', (_name, connection) => {
     expect(refusal([{ ...base, connection, connectionLabel: 'x' }])).toMatchObject({
-      option: 'scopes[0].connection'
+      option: 'scopes[0].connection',
+      reason: 'scopes[0].connection must be a provider token'
     })
   })
 
   it.each([
     ['missing', undefined],
-    ['a number', 1],
-    ['empty', ''],
-    ['65 characters', 'x'.repeat(65)]
+    ['a number', 1]
   ])('refuses a label that is %s', (_name, connectionLabel) => {
     expect(refusal([{ ...base, connection: TOKEN, connectionLabel }])).toMatchObject({
-      option: 'scopes[0].connectionLabel'
+      option: 'scopes[0].connectionLabel',
+      reason: 'scopes[0].connectionLabel is required with a connection'
+    })
+  })
+
+  it.each([
+    ['empty', '', 0],
+    ['65 characters', 'x'.repeat(65), 65]
+  ])('refuses a label that is %s and reports the bound', (_name, connectionLabel, length) => {
+    expect(refusal([{ ...base, connection: TOKEN, connectionLabel }])).toEqual({
+      reason: 'scopes[0].connectionLabel must be 1 to 64 characters',
+      option: 'scopes[0].connectionLabel',
+      received: length,
+      max: 64
     })
   })
 
@@ -310,7 +322,8 @@ describe('validateScopes connection', () => {
 
   it('refuses a label without a connection', () => {
     expect(refusal([{ ...base, connectionLabel: 'x' }])).toMatchObject({
-      option: 'scopes[0].connectionLabel'
+      option: 'scopes[0].connectionLabel',
+      reason: 'scopes[0].connectionLabel needs a connection'
     })
   })
 
@@ -323,11 +336,25 @@ describe('validateScopes connection', () => {
         { ...base, connection: TOKEN, connectionLabel: 'x' },
         { ...second, connection: other, connectionLabel: 'x' }
       ])
-    ).toMatchObject({ option: 'scopes[1].connectionLabel' })
+    ).toMatchObject({
+      option: 'scopes[1].connectionLabel',
+      reason: 'scopes[1].connectionLabel is used by another connection'
+    })
     expect(() =>
       validateScopes([
         { ...base, connection: TOKEN, connectionLabel: 'x' },
         { ...second, connection: TOKEN, connectionLabel: 'x' }
+      ])
+    ).not.toThrow()
+  })
+
+  it('allows two different labels on two different tokens', () => {
+    const second = { ...base, id: 'b', pattern: 'b:*' }
+
+    expect(() =>
+      validateScopes([
+        { ...base, connection: TOKEN, connectionLabel: 'x' },
+        { ...second, connection: Symbol('other'), connectionLabel: 'y' }
       ])
     ).not.toThrow()
   })

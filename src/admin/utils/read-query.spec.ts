@@ -49,6 +49,22 @@ describe('readFilters', () => {
     expect(readFilters({})).toEqual({ type: null, expiry: null })
   })
 
+  it.each([
+    ['null', null, 'null'],
+    ['a number', 3, 'number']
+  ])('reports %s as its type only', (_name, value, received) => {
+    let error: unknown
+    try {
+      readFilters({ type: value as never })
+    } catch (caught) {
+      error = caught
+    }
+
+    expect((error as { getResponse(): unknown }).getResponse()).toMatchObject({
+      error: { details: { option: 'type', received } }
+    })
+  })
+
   it('reports the type option first when both are invalid', () => {
     let error: unknown
     try {

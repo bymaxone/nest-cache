@@ -235,7 +235,9 @@ describe('resolveAdminOptions audit sink', () => {
 
     expect(error).toMatchObject({ code: 'cache.invalid_scope' })
     expect((error as { getResponse(): unknown }).getResponse()).toMatchObject({
-      error: { details: { option: 'audit' } }
+      error: {
+        details: { option: 'audit', reason: 'audit must be an object with a record function' }
+      }
     })
   })
 })

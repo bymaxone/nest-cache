@@ -141,6 +141,7 @@ describe('CacheAdminService on a dedicated connection', () => {
     const error = await rejection(service.listKeys('billing'))
 
     expect(error.code).toBe(CACHE_ERROR_CODES.UNSUPPORTED_IN_CLUSTER)
+    expect(error.details).toEqual({ operation: 'scan' })
     expect(cluster.scanCursors).toHaveLength(0)
     expect((await rejection(service.countKeys('billing'))).code).toBe(
       CACHE_ERROR_CODES.UNSUPPORTED_IN_CLUSTER
@@ -153,7 +154,17 @@ describe('CacheAdminService on a dedicated connection', () => {
     const error = await rejection(service.listKeys('billing'))
 
     expect(error.code).toBe(CACHE_ERROR_CODES.INVALID_SCOPE)
+    expect(error.details).toEqual({ reason: 'connection_unresolved' })
     expect(own.scanCursors).toHaveLength(0)
+  })
+
+  it('does not apply the dedicated-connection cluster refusal to the cache module’s own client', async () => {
+    const { service, own } = world([OWN])
+    Object.assign(own, { isCluster: true })
+
+    const page = await service.listKeys('own')
+
+    expect(page.entries.map((entry) => entry.key)).toEqual(['own:key'])
   })
 
   it('reports each scope with its connection and never the provider token', () => {
@@ -162,7 +173,18 @@ describe('CacheAdminService on a dedicated connection', () => {
     const scopes = service.listScopes()
 
     expect(scopes.map((scope) => scope.connectionId)).toEqual(['default', 'billing-redis'])
-    expect(scopes.every((scope) => !('connection' in scope))).toBe(true)
+    expect(scopes).toStrictEqual([
+      { ...OWN, connectionId: 'default' },
+      {
+        id: 'billing',
+        label: 'Billing',
+        pattern: 'app:*',
+        isReadable: true,
+        origin: 'o',
+        connectionLabel: 'billing-redis',
+        connectionId: 'billing-redis'
+      }
+    ])
     expect(JSON.stringify(scopes)).not.toContain('Symbol')
   })
 })
