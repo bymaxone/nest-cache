@@ -22,7 +22,7 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 - A consumer that builds its own `RedisStats`, `CacheConfig`, `KeyspacePage` or `IRedisReader` value, for example a fake in a test, must add the new fields. A consumer that reads `listScopes()` as `CacheScope[]` should read it as `ListedScope[]`.
 - A consumer that exposes `revealValue` over a route should configure `audit` and pass the caller as `actor`; the actor `id` is stored by the sink, so use an opaque identifier.
-- Admin size budgets rose: the admin entry is 8 465 B brotli (was 6 073 B).
+- Admin size budgets rose: the admin entry is 8 438 B brotli (was 6 073 B).
 
 ## [1.6.1] - 2026-12-16
 
