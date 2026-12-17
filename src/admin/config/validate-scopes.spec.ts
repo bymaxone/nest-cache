@@ -316,7 +316,7 @@ describe('validateScopes connection', () => {
 
   it('refuses the label that names the cache module own connection', () => {
     expect(refusal([{ ...base, connection: TOKEN, connectionLabel: 'default' }])).toEqual({
-      reason: 'scopes[0].connectionLabel is reserved for the default connection',
+      reason: 'scopes[0].connectionLabel is the default connection',
       option: 'scopes[0].connectionLabel',
       received: 7
     })

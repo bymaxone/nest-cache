@@ -91,11 +91,7 @@ function readConnection(
     })
   }
   if (label === DEFAULT_CONNECTION_ID) {
-    refuseAdminOption(
-      `${at}.connectionLabel`,
-      'is reserved for the default connection',
-      label.length
-    )
+    refuseAdminOption(`${at}.connectionLabel`, 'is the default connection', label.length)
   }
   if (labels.some((seen) => seen.label === label && seen.token !== connection)) {
     refuseAdminOption(`${at}.connectionLabel`, 'is used by another connection', label.length)
