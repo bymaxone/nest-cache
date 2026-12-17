@@ -107,7 +107,7 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
-    "@bymax-one/nest-core": "1.8.4",
+    "@bymax-one/nest-core": "1.9.0",
     "@bymax-one/nest-logger": "1.5.3",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",

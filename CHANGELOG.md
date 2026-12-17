@@ -10,6 +10,7 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 ### Added
 
 - The `@bymax-one/nest-cache/rate-limit` subpath: `RedisRateLimitStore`, a Redis store that implements `IRateLimitStore` of `@bymax-one/nest-core`, with `rateLimitScope`, `RATE_LIMIT_KEY_PREFIX`, `RATE_LIMIT_SCOPE_ID` and `RATE_LIMIT_HIT_SCRIPT`. `hit` is one atomic script over a counter key and a block key that share a Redis Cluster hash tag; a block lasts `max(blockMs, time left in the window)`; a counter that lost its expiry gets one on its next hit; `clear` removes both keys. The store runs on `CacheService.eval` and reports a hit to `events.onOperation` as `rateLimitHit` and a clear as `rateLimitClear`. The constructor refuses a namespace that contains `{` or `}` with `cache.invalid_options`. The subpath holds no runtime reference to `@bymax-one/nest-core`.
+- `BymaxCacheModule` registers `CacheCapabilitiesContributor`, so a host running `BymaxCoreModule` with capabilities enabled can list what this package provides: `cache`, `cache.cluster`, `cache.sentinel` and `cache.events`, always reported, each enabled or not from the options, none public. The contract is declared locally, so this package still depends on no other for it. `BYMAX_CACHE_CAPABILITIES` and the three contribution types are exported.
 - The README shows the OpenSSF Best Practices badge, next to the Scorecard one.
 
 ### Changed

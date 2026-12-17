@@ -21,6 +21,7 @@ import { PubSubService } from './services/pubsub.service'
 import { ScriptManagerService } from './services/script-manager.service'
 import { JsonSerializer } from './utils/json-serializer'
 import { KeyBuilder } from './utils/key-builder'
+import { CacheCapabilitiesContributor } from './bymax-cache.capabilities'
 import { BymaxCacheModule } from './bymax-cache.module'
 import {
   BYMAX_CACHE_CONNECTION,
@@ -135,6 +136,7 @@ describe('BymaxCacheModule.forRootAsync', () => {
       ConnectionManager,
       ShutdownHandover,
       KeyBuilder,
+      CacheCapabilitiesContributor,
       CacheService,
       PubSubService,
       ScriptManagerService

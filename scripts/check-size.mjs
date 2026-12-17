@@ -89,8 +89,11 @@ const ROOT = pkg.root
 // bounds, the refusals of arguments before a write, and the store class; it imports the server entry by package name, so the main entry carries none of it.
 // The rate-limit entry (1 733 B, measured 1 703) is the two Lua scripts, the digest and range refusals, the
 // reply check, and the store class; it imports the server entry by package name, so the main entry carries none of it.
+// The server entry's current budget is 23 676 B (measured 23 646). Its last 265 B are the capability contributor:
+// the metadata marker a host reads, the closed list of four names, the per-mode enabled flags, and the frozen
+// contribution built once at construction with the package version the build writes in.
 const BUDGETS = [
-  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 23_381 },
+  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 23_676 },
   { name: 'admin (administration surface)', path: 'dist/admin/index.mjs', brotli: 6_103 },
   {
     name: 'observability (operations, health, logs)',
