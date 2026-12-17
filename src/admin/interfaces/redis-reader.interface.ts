@@ -53,14 +53,22 @@ export interface IRedisReader {
     matchToken: 'MATCH',
     pattern: string,
     countToken: 'COUNT',
+    count: number | string
+  ): Promise<[string, string[]]>
+  /** Cursor-based key iteration restricted to one Redis type. */
+  scan(
+    cursor: string | number,
+    matchToken: 'MATCH',
+    pattern: string,
+    countToken: 'COUNT',
     count: number | string,
-    typeToken?: 'TYPE',
-    type?: string
+    typeToken: 'TYPE',
+    type: string
   ): Promise<[string, string[]]>
   /** Measures a round trip. */
   ping(): Promise<string>
-  /** Reads the server's `INFO` text. */
-  info(section?: string): Promise<string>
+  /** Reads the server's whole `INFO` text. */
+  info(): Promise<string>
   /** Opens a batch. */
   pipeline(): IRedisPipeline
   /** Reads one key's type. */

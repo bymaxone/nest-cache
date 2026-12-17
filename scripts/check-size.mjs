@@ -63,7 +63,7 @@ const ROOT = pkg.root
 // `mset` runs in and the reporting of its failures) and the refusal of an `eval` with more keys and
 // arguments than a call can carry.
 //
-// The admin budget (8 495 B, measured 8 465; 6 103 B before #337, which added the key filters and count, the
+// The admin budget (8 495 B, measured 8 465, which covers the key filters and count, the
 // keyspace and limits report, the reveal audit sink and the per-scope connection registry) is far smaller than the server's because the admin entry does NOT
 // bundle one: `@bymax-one/nest-cache` is external in the admin tsup entry, so the subpath imports
 // the package rather than inlining a second copy of `CacheService` and the DI tokens. That is a
@@ -90,11 +90,11 @@ const ROOT = pkg.root
 // bounds, the refusals of arguments before a write, and the store class; it imports the server entry by package name, so the main entry carries none of it.
 // The rate-limit entry (1 733 B, measured 1 703) is the two Lua scripts, the digest and range refusals, the
 // reply check, and the store class; it imports the server entry by package name, so the main entry carries none of it.
-// The server entry's current budget is 23 851 B (measured 23 821). The last 175 B are the three admin error codes
+// The server entry's budget is 23 851 B (measured 23 821). It includes 175 B for the three admin error codes
 // (`audit_actor_required`, `audit_failed`, `invalid_query`): their code strings, messages and status mapping.
-// Before that it was 23 676 B (measured 23 646). Its last 265 B are the capability contributor:
-// the metadata marker a host reads, the closed list of four names, the per-mode enabled flags, and the frozen
-// contribution built once at construction with the package version the build writes in.
+// It includes 265 B for the capability contributor: the metadata marker a host reads, the closed list of
+// four names, the per-mode enabled flags, and the frozen contribution built once at construction with the
+// package version the build writes in.
 const BUDGETS = [
   { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 23_851 },
   { name: 'admin (administration surface)', path: 'dist/admin/index.mjs', brotli: 8_495 },
@@ -113,7 +113,7 @@ const BUDGETS = [
     path: 'dist/rate-limit/index.mjs',
     brotli: 1_733
   },
-  { name: 'shared (types + constants)', path: 'dist/shared/index.mjs', brotli: 582 } // 512 B before the three admin error codes (+40 B of code strings)
+  { name: 'shared (types + constants)', path: 'dist/shared/index.mjs', brotli: 582 } // includes 40 B for the three admin error code strings
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`

@@ -436,10 +436,26 @@ export class CacheAdminService {
       ? this.options.scopes.find(
           (scope) =>
             !scope.isReadable &&
-            scope.connection === named.connection &&
+            this.sourceOf(scope) === this.sourceOf(named) &&
             isKeyInScope(scope.pattern, key)
         )
       : named
+  }
+
+  /**
+   * Gives the provider a scope is read through.
+   *
+   * Two scopes compete for a key only when this is the same provider for both, however each was
+   * declared: a token and no token, or two tokens, can resolve to one provider. Without the
+   * registry no named connection resolves, so they all count as one and a deny is never skipped.
+   *
+   * @param scope - A declared scope.
+   * @returns The module's cache, the scope's resolved provider, or `undefined` with no registry.
+   */
+  private sourceOf(scope: CacheScope): IRedisReaderSource | undefined {
+    return scope.connection === undefined
+      ? this.cache
+      : this.connections?.connectionOf(scope).source
   }
 
   /**
@@ -451,13 +467,11 @@ export class CacheAdminService {
    *   built without the registry that resolves it, so it never reads another connection's keys.
    */
   private clientOf(scope: CacheScope): IRedisReader {
-    if (scope.connection === undefined) {
-      return guardClient(this.cache.getClient())
-    }
-    if (this.connections === undefined) {
+    const source = this.sourceOf(scope)
+    if (source === undefined) {
       throw new CacheException(CACHE_ERROR_CODES.INVALID_SCOPE, { reason: 'connection_unresolved' })
     }
-    return guardClient(this.connections.connectionOf(scope).source.getClient())
+    return guardClient(source.getClient())
   }
 
   /**

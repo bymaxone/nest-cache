@@ -75,6 +75,31 @@ async function rejection(promise: Promise<unknown>): Promise<CacheException> {
   throw new Error('expected a rejection')
 }
 
+/**
+ * One cache module and a registry whose tokens resolve to the providers the test names, so two
+ * declarations can reach the same provider and the service can compare what they resolve to.
+ */
+function sharedWorld(
+  scopes: readonly CacheScope[],
+  providers: (cache: { getClient: () => FakeReader }) => ReadonlyMap<symbol, unknown>,
+  withRegistry = true
+): { service: CacheAdminService; own: FakeReader } {
+  const own = new FakeReader([['0', ['own:key']]], { type: 'string', call: 'v' })
+  const cache = { getClient: (): FakeReader => own }
+  const table = providers(cache)
+  const options = resolveAdminOptions({ scopes })
+  const registry = new AdminConnectionRegistry(
+    { get: (token: symbol): unknown => table.get(token) } as never,
+    cache,
+    options
+  )
+  registry.onModuleInit()
+  return {
+    service: new CacheAdminService(cache, options, withRegistry ? registry : undefined),
+    own
+  }
+}
+
 describe('CacheAdminService on a dedicated connection', () => {
   it('lists the scope through its own client and not the cache module’s', async () => {
     const billing = new FakeReader([['0', ['app:invoice']]])
@@ -132,6 +157,68 @@ describe('CacheAdminService on a dedicated connection', () => {
 
     expect(result.status).toBe('withheld')
     expect(billing.calls).toHaveLength(0)
+  })
+
+  it('withholds a key denied on the module’s connection when a token resolves to that same provider', async () => {
+    const ALIAS = Symbol('alias')
+    const aliased: CacheScope = {
+      ...OWN,
+      id: 'aliased',
+      connection: ALIAS,
+      connectionLabel: 'alias'
+    }
+    const { service } = sharedWorld([DENIED_OWN, aliased], (cache) => new Map([[ALIAS, cache]]))
+
+    const result = await service.revealValue('aliased', 'app:secret:x')
+
+    expect(result.status).toBe('withheld')
+  })
+
+  it('withholds a key denied through one token when another token resolves to the same provider', async () => {
+    const FIRST = Symbol('first')
+    const SECOND = Symbol('second')
+    const shared = { getClient: (): FakeReader => new FakeReader([['0', []]]) }
+    const denied: CacheScope = {
+      ...DENIED_OWN,
+      id: 'denied-first',
+      connection: FIRST,
+      connectionLabel: 'first'
+    }
+    const readable: CacheScope = {
+      ...OWN,
+      id: 'readable-second',
+      connection: SECOND,
+      connectionLabel: 'second'
+    }
+    const { service } = sharedWorld(
+      [denied, readable],
+      () =>
+        new Map([
+          [FIRST, shared],
+          [SECOND, shared]
+        ])
+    )
+
+    const result = await service.revealValue('readable-second', 'app:secret:x')
+
+    expect(result.status).toBe('withheld')
+  })
+
+  it('keeps a deny on a dedicated connection from withholding the module’s own key', async () => {
+    const deniedBilling: CacheScope = {
+      ...BILLING,
+      id: 'denied-billing',
+      pattern: 'app:secret:*',
+      isReadable: false
+    }
+    const { service } = sharedWorld(
+      [OWN, deniedBilling],
+      () => new Map([[TOKEN, { getClient: (): FakeReader => new FakeReader() }]])
+    )
+
+    const result = await service.revealValue('own', 'app:secret:x')
+
+    expect(result.status).not.toBe('withheld')
   })
 
   it('refuses a scan on a connection that is a cluster', async () => {
