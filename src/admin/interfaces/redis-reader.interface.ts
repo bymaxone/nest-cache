@@ -53,7 +53,9 @@ export interface IRedisReader {
     matchToken: 'MATCH',
     pattern: string,
     countToken: 'COUNT',
-    count: number | string
+    count: number | string,
+    typeToken?: 'TYPE',
+    type?: string
   ): Promise<[string, string[]]>
   /** Opens a batch. */
   pipeline(): IRedisPipeline

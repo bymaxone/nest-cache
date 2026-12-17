@@ -63,7 +63,10 @@ describe('CACHE_ERROR_CODES', () => {
       KEY_NOT_IN_SCOPE: 'cache.key_not_in_scope',
       INVALID_TTL: 'cache.invalid_ttl',
       VALIDATION_FAILED: 'cache.validation_failed',
-      INVALID_OPTIONS: 'cache.invalid_options'
+      INVALID_OPTIONS: 'cache.invalid_options',
+      INVALID_QUERY: 'cache.invalid_query',
+      AUDIT_ACTOR_REQUIRED: 'cache.audit_actor_required',
+      AUDIT_FAILED: 'cache.audit_failed'
     })
   })
 })

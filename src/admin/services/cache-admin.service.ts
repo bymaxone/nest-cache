@@ -34,19 +34,21 @@ import type {
 import type {
   KeyDetail,
   KeyEntry,
+  KeyExpiryFilter,
+  KeyTypeFilter,
   KeyspacePage,
   RedisKeyType,
   RevealResult,
-  RevealedValue
+  RevealedValue,
+  ScopeCount
 } from '../types/keyspace.types'
+import { readFilters, readTypeFilter } from '../utils/read-query'
 import { readKeyTtl, readKeyType, readSizeBytes } from '../utils/read-replies'
 import { scanUpTo } from '../utils/read-scan'
+import { SCAN_END_CURSOR, scanScope } from '../utils/scan-scope'
 
 /** Matches an unpaired UTF-16 surrogate and nothing else: a pair and U+FFFD do not match. */
 const UNPAIRED_SURROGATE = /\p{Cs}/u
-
-/** The cursor Redis uses to mean "iteration finished". */
-const SCAN_END_CURSOR = '0'
 
 /** Commands one key costs to describe without sizing: `TYPE` and `TTL`. */
 const DESCRIBE_COMMANDS_PER_KEY = 2
@@ -70,6 +72,36 @@ export interface ListKeysOptions {
    * unwell.
    */
   includeSize?: boolean
+  /**
+   * Only keys of this Redis type, applied by the server with `SCAN ... TYPE`, so a filtered page
+   * costs no more than an unfiltered one. Anything outside the closed set is `INVALID_QUERY`.
+   */
+  type?: KeyTypeFilter
+  /**
+   * Only keys that expire, or only keys that never do. Applied to the `TTL` read the page already
+   * makes, so it adds no command; a key that vanished between `SCAN` and `TTL` matches neither.
+   * A cursor is only valid with the filters it was issued under.
+   */
+  expiry?: KeyExpiryFilter
+}
+
+/** Options for one key count. */
+export interface CountKeysOptions {
+  /** Cursor from a previous call; omit to start at the beginning of the scope. */
+  cursor?: string
+  /** Only keys of this Redis type, applied by the server with `SCAN ... TYPE`. */
+  type?: KeyTypeFilter
+}
+
+/**
+ * Keeps the entries whose expiry matches the filter.
+ *
+ * @param entries - The described entries.
+ * @param expiry - The filter, or `null` for none.
+ * @returns The entries that match; all of them when there is no filter.
+ */
+function filterByExpiry(entries: KeyEntry[], expiry: KeyExpiryFilter | null): KeyEntry[] {
+  return expiry === null ? entries : entries.filter((entry) => entry.ttl.kind === expiry)
 }
 
 /**
@@ -212,22 +244,20 @@ export class CacheAdminService {
    *   `UNSUPPORTED_IN_CLUSTER` in cluster mode.
    */
   async listKeys(scopeId: string, listOptions: ListKeysOptions = {}): Promise<KeyspacePage> {
+    // Validated before any command is sent: a refused filter never reaches Redis.
+    const filters = readFilters(listOptions)
     const scope = findScope(this.options.scopes, scopeId)
     const client = guardClient(this.cache.getClient())
     const limit = this.options.scanLimit
     const rounds = this.options.scanRoundsLimit
 
-    const keys: string[] = []
-    let cursor = listOptions.cursor ?? SCAN_END_CURSOR
-    let round = 0
-    do {
-      const [nextCursor, batch] = await pinned(
-        client.scan(cursor, 'MATCH', scope.pattern, 'COUNT', limit)
-      )
-      cursor = nextCursor
-      keys.push(...batch)
-      round += 1
-    } while (cursor !== SCAN_END_CURSOR && keys.length < limit && round < rounds)
+    const scan = await scanScope(
+      client,
+      scope.pattern,
+      listOptions.cursor ?? SCAN_END_CURSOR,
+      filters.type,
+      { keyLimit: limit, rounds, count: limit }
+    )
 
     // Everything collected is returned, deliberately: `SCAN` hands back whole
     // batches and the cursor has already moved past them, so trimming the tail
@@ -235,19 +265,59 @@ export class CacheAdminService {
     // silent loss in the one screen whose job is to say what is there. The limit
     // therefore stops the LOOP rather than cutting the result, and the final
     // batch may overshoot it by up to one batch.
-    const isComplete = cursor === SCAN_END_CURSOR
+    const isComplete = scan.cursor === SCAN_END_CURSOR
     const includeSize = listOptions.includeSize === true
-    const entries = await pinned(this.describeAll(client, keys, includeSize))
+    const described = await pinned(this.describeAll(client, scan.keys, includeSize))
+    const entries = filterByExpiry(described, filters.expiry)
 
     return {
       scopeId: scope.id,
       entries,
       sampledCount: entries.length,
+      scannedCount: described.length,
+      filters,
       sampledBytes: includeSize ? sumMeasured(entries) : null,
       isComplete,
       scanLimit: limit,
       scanRoundsLimit: rounds,
-      cursor: isComplete ? null : cursor
+      cursor: isComplete ? null : scan.cursor
+    }
+  }
+
+  /**
+   * Counts the keys of a scope with `SCAN` alone.
+   *
+   * Sends no `TYPE`, `TTL` or `MEMORY USAGE`, stops after `scanRoundsLimit` round trips and returns
+   * the cursor to continue from: the caller adds the counts of the pages it asked for. Keys the scan
+   * returned more than once inside this call are counted once. It never returns a key name, and it
+   * counts a scope that withholds values as readily as one that does not, as listing already shows
+   * the names of both.
+   *
+   * @param scopeId - The scope a caller named.
+   * @param countOptions - Cursor and type filter.
+   * @returns This call's count, whether the scope was exhausted and the cursor to continue from.
+   * @throws {CacheException} `INVALID_QUERY` for a `type` outside the closed set, `SCOPE_NOT_FOUND`
+   *   for an undeclared id, or `UNSUPPORTED_IN_CLUSTER` in cluster mode.
+   */
+  async countKeys(scopeId: string, countOptions: CountKeysOptions = {}): Promise<ScopeCount> {
+    const type = readTypeFilter(countOptions.type)
+    const scope = findScope(this.options.scopes, scopeId)
+    const client = guardClient(this.cache.getClient())
+    const rounds = this.options.scanRoundsLimit
+    const scan = await scanScope(
+      client,
+      scope.pattern,
+      countOptions.cursor ?? SCAN_END_CURSOR,
+      type,
+      { keyLimit: Infinity, rounds, count: this.options.scanLimit }
+    )
+    const isComplete = scan.cursor === SCAN_END_CURSOR
+    return {
+      scopeId: scope.id,
+      count: new Set(scan.keys).size,
+      isComplete,
+      cursor: isComplete ? null : scan.cursor,
+      scanRoundsLimit: rounds
     }
   }
 

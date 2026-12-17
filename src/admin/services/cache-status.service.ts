@@ -88,6 +88,22 @@ function readErrorCode(error: unknown): string | null {
   return typeof code === 'string' ? code : null
 }
 
+/** The database Redis selects when nothing names one. */
+const DEFAULT_DATABASE = 0
+
+/**
+ * Reads the database a URL selects, the way the connection builder does: a numeric first path
+ * segment wins over `connection.db`, anything else leaves `connection.db` or the default.
+ *
+ * @param pathname - The URL's path, `''` or starting with `/`.
+ * @param fallback - `connection.db`, used when the path names none.
+ * @returns The database index.
+ */
+function readUrlDatabase(pathname: string, fallback: number | undefined): number {
+  const segment = pathname.slice(1)
+  return /^\d+$/.test(segment) ? Number.parseInt(segment, 10) : (fallback ?? DEFAULT_DATABASE)
+}
+
 /**
  * Reads a connection's endpoint without letting its credentials reach a caller.
  *
@@ -99,12 +115,15 @@ function readErrorCode(error: unknown): string | null {
  * @returns Host, port and whether the transport is encrypted.
  */
 function describeEndpoint(options: ResolvedOptions): CacheConfig['connection'] {
-  const withheld = { host: null, port: null, isTls: false }
-  // Sentinel and cluster have no single endpoint to name; `mode` alongside says why.
-  if (options.mode !== 'standalone') {
+  const withheld = { host: null, port: null, isTls: false, db: null }
+  // Cluster has a single database, so none is named; sentinel has no single endpoint but does select one.
+  if (options.mode === 'cluster') {
     return withheld
   }
   const connection = options.connection
+  if (options.mode !== 'standalone') {
+    return { ...withheld, db: connection?.db ?? DEFAULT_DATABASE }
+  }
   if (!connection) {
     return withheld
   }
@@ -123,7 +142,8 @@ function describeEndpoint(options: ResolvedOptions): CacheConfig['connection'] {
         // A URL that names no port still connects, on the default — reporting
         // null here would hide the endpoint rather than describe it.
         port: parsed.port === '' ? DEFAULT_REDIS_PORT : Number.parseInt(parsed.port, 10),
-        isTls: parsed.protocol === TLS_PROTOCOL
+        isTls: parsed.protocol === TLS_PROTOCOL,
+        db: readUrlDatabase(parsed.pathname, connection.db)
       }
     } catch {
       return withheld
@@ -132,7 +152,8 @@ function describeEndpoint(options: ResolvedOptions): CacheConfig['connection'] {
   return {
     host: connection.host ?? null,
     port: connection.port ?? null,
-    isTls: connection.tls !== undefined
+    isTls: connection.tls !== undefined,
+    db: connection.db ?? DEFAULT_DATABASE
   }
 }
 
@@ -147,7 +168,7 @@ function readEndpoint(options: ResolvedOptions): CacheConfig['connection'] {
   try {
     return describeEndpoint(options)
   } catch {
-    return { host: null, port: null, isTls: false }
+    return { host: null, port: null, isTls: false, db: null }
   }
 }
 
@@ -223,7 +244,17 @@ export class CacheStatusService {
       // Names only. A Lua body is deployment logic and has no business on an
       // operator-facing payload.
       scripts: readScriptNames(this.options),
-      connection: readEndpoint(this.options)
+      connection: readEndpoint(this.options),
+      admin: {
+        scanLimit: this.adminOptions.scanLimit,
+        scanRoundsLimit: this.adminOptions.scanRoundsLimit,
+        commandBatchLimit: this.adminOptions.commandBatchLimit,
+        revealLimit: this.adminOptions.revealLimit,
+        revealStringLimit: this.adminOptions.revealStringLimit,
+        degradedAboveMs: this.adminOptions.degradedAboveMs,
+        probeTimeoutMs: this.adminOptions.probeTimeoutMs,
+        isRevealAudited: this.adminOptions.audit !== undefined
+      }
     }
   }
 

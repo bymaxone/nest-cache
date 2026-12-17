@@ -16,6 +16,7 @@ import {
   DEFAULT_REVEAL_STRING_LIMIT
 } from '../constants/admin-defaults'
 import type { BymaxCacheAdminModuleOptions } from '../interfaces/admin-module-options.interface'
+import type { ICacheAdminAuditSink } from '../interfaces/audit.interface'
 import type { CacheScope } from '../interfaces/cache-scope.interface'
 import { refuseAdminOption } from './refuse-scope-option'
 import { validateScopes } from './validate-scopes'
@@ -33,6 +34,7 @@ export interface ResolvedAdminOptions {
   readonly commandBatchLimit: number
   readonly revealLimit: number
   readonly revealStringLimit: number
+  readonly audit: ICacheAdminAuditSink | undefined
   readonly isGlobal: boolean
 }
 
@@ -58,6 +60,27 @@ function requirePositiveInteger(option: string, value: number): void {
 }
 
 /**
+ * Checks the audit sink the host supplied.
+ *
+ * @param sink - The `audit` option as written; `undefined` means reveals are not recorded.
+ * @returns The sink, or `undefined` when none was given.
+ * @throws {CacheException} `INVALID_SCOPE` when it is not an object holding a `record` function.
+ */
+function readAuditSink(sink: unknown): ICacheAdminAuditSink | undefined {
+  if (sink === undefined) {
+    return undefined
+  }
+  if (
+    typeof sink !== 'object' ||
+    sink === null ||
+    typeof Reflect.get(sink, 'record') !== 'function'
+  ) {
+    refuseAdminOption('audit', 'must be an object with a record function', sink)
+  }
+  return sink as ICacheAdminAuditSink
+}
+
+/**
  * Merges administration options with defaults, validates them, and freezes the
  * result.
  *
@@ -80,6 +103,7 @@ export function resolveAdminOptions(
     commandBatchLimit: options.commandBatchLimit ?? DEFAULT_COMMAND_BATCH_LIMIT,
     revealLimit: options.revealLimit ?? DEFAULT_REVEAL_LIMIT,
     revealStringLimit: options.revealStringLimit ?? DEFAULT_REVEAL_STRING_LIMIT,
+    audit: readAuditSink(options.audit),
     isGlobal: options.isGlobal ?? false
   }
 

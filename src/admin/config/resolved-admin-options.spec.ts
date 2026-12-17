@@ -208,3 +208,34 @@ describe('resolveAdminOptions', () => {
     expect(Object.isFrozen(resolveAdminOptions({ scopes: SCOPES }))).toBe(true)
   })
 })
+
+describe('resolveAdminOptions audit sink', () => {
+  it('keeps no sink by default', () => {
+    expect(resolveAdminOptions({ scopes: SCOPES }).audit).toBeUndefined()
+  })
+
+  it('keeps the sink it is given', () => {
+    const audit = { record: jest.fn() }
+
+    expect(resolveAdminOptions({ scopes: SCOPES, audit }).audit).toBe(audit)
+  })
+
+  it.each([
+    ['a string', 'sink'],
+    ['null', null],
+    ['an object without record', {}],
+    ['an object whose record is not a function', { record: 1 }]
+  ])('refuses %s with INVALID_SCOPE naming only the option', (_name, bad) => {
+    let error: unknown
+    try {
+      resolveAdminOptions({ scopes: SCOPES, audit: bad as never })
+    } catch (caught) {
+      error = caught
+    }
+
+    expect(error).toMatchObject({ code: 'cache.invalid_scope' })
+    expect((error as { getResponse(): unknown }).getResponse()).toMatchObject({
+      error: { details: { option: 'audit' } }
+    })
+  })
+})

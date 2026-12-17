@@ -102,4 +102,21 @@ export interface RedisStats {
     readonly role: ReplicationRole
     readonly connectedReplicas: number | null
   }
+  /**
+   * One entry per database line of `INFO keyspace`. Empty when the server publishes none, which an
+   * empty instance does not. A figure the line lacks is `null`, never `0`.
+   */
+  readonly keyspace: readonly KeyspaceDatabase[]
+}
+
+/** One database's line of `INFO keyspace`: `db0:keys=…,expires=…,avg_ttl=…`. */
+export interface KeyspaceDatabase {
+  /** The database index. */
+  readonly db: number
+  /** Keys the database holds. */
+  readonly keys: number | null
+  /** Keys with an expiry. */
+  readonly expires: number | null
+  /** Average remaining life of the keys with an expiry, in milliseconds. */
+  readonly avgTtlMs: number | null
 }
