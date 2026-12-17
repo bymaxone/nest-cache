@@ -1293,6 +1293,9 @@ export class CacheException extends HttpException {
 | `cache.validation_failed`            | 500  | A read's `validate` refused the decoded value, or the validator threw (the entry is left in place)                                                                                                                                                                                                                                    |
 | `cache.invalid_options`              | 500  | A timer option (`shutdownTimeoutMs`, `connection.connectTimeout`, `connection.commandTimeout`) is below its minimum, not an integer, or above 2147483647 ms (refused at registration)                                                                                                                                                 |
 | `cache.invalid_scope`                | 500  | `./admin`: a scope or threshold is malformed (§18)                                                                                                                                                                                                                                                                                    |
+| `cache.invalid_query`                | 400  | `./admin`: a `type` or `expiry` filter is not one of the accepted values                                                                                                                                                                                                                                                              |
+| `cache.audit_actor_required`         | 400  | `./admin`: `revealValue` with an audit sink configured and no actor `id`                                                                                                                                                                                                                                                              |
+| `cache.audit_failed`                 | 503  | `./admin`: the audit sink could not record a reveal; the value is discarded                                                                                                                                                                                                                                                           |
 | `cache.scope_not_found`              | 404  | `./admin`: no scope is declared under the given id                                                                                                                                                                                                                                                                                    |
 | `cache.scope_not_readable`           | 500  | Reserved, never thrown today: the library does not throw it; `revealValue` returns `status: 'withheld'` instead                                                                                                                                                                                                                       |
 | `cache.key_not_in_scope`             | 404  | `./admin`: the key does not belong to the named scope (decided without a Redis command)                                                                                                                                                                                                                                               |
@@ -1317,6 +1320,9 @@ export const CACHE_ERROR_CODES = {
   SHUTDOWN_TIMEOUT: 'cache.shutdown_timeout',
   UNSUPPORTED_IN_CLUSTER: 'cache.unsupported_in_cluster',
   INVALID_SCOPE: 'cache.invalid_scope',
+  INVALID_QUERY: 'cache.invalid_query',
+  AUDIT_ACTOR_REQUIRED: 'cache.audit_actor_required',
+  AUDIT_FAILED: 'cache.audit_failed',
   SCOPE_NOT_FOUND: 'cache.scope_not_found',
   SCOPE_NOT_READABLE: 'cache.scope_not_readable',
   KEY_NOT_IN_SCOPE: 'cache.key_not_in_scope',

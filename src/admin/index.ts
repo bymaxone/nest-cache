@@ -25,7 +25,6 @@ export type { BymaxCacheAdminModuleAsyncOptions } from './bymax-cache-admin.modu
 export { CacheStatusService } from './services/cache-status.service'
 export type { ICacheProbe } from './services/cache-status.service'
 export { CacheAdminService } from './services/cache-admin.service'
-export { AdminConnectionRegistry } from './services/admin-connection-registry'
 export type { CountKeysOptions, ListKeysOptions } from './services/cache-admin.service'
 
 // Scope model + helpers
