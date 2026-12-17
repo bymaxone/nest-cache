@@ -57,6 +57,10 @@ export interface IRedisReader {
     typeToken?: 'TYPE',
     type?: string
   ): Promise<[string, string[]]>
+  /** Measures a round trip. */
+  ping(): Promise<string>
+  /** Reads the server's `INFO` text. */
+  info(section?: string): Promise<string>
   /** Opens a batch. */
   pipeline(): IRedisPipeline
   /** Reads one key's type. */

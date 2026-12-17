@@ -25,10 +25,11 @@ export type { BymaxCacheAdminModuleAsyncOptions } from './bymax-cache-admin.modu
 export { CacheStatusService } from './services/cache-status.service'
 export type { ICacheProbe } from './services/cache-status.service'
 export { CacheAdminService } from './services/cache-admin.service'
+export { AdminConnectionRegistry } from './services/admin-connection-registry'
 export type { CountKeysOptions, ListKeysOptions } from './services/cache-admin.service'
 
 // Scope model + helpers
-export type { CacheScope } from './interfaces/cache-scope.interface'
+export type { CacheScope, ListedScope } from './interfaces/cache-scope.interface'
 export { findScope, isKeyInScope, readScopePattern, validateScopes } from './config/validate-scopes'
 export { resolveAdminOptions } from './config/resolved-admin-options'
 export type { ResolvedAdminOptions } from './config/resolved-admin-options'

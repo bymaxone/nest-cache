@@ -6,6 +6,8 @@
  * runs once at module wiring rather than per request — a rule evaluated at boot
  * cannot be widened by anything that arrives later.
  */
+import type { InjectionToken } from '@nestjs/common'
+
 import { CACHE_ERROR_CODES, CacheException } from '@bymax-one/nest-cache'
 
 import type { CacheScope } from '../interfaces/cache-scope.interface'
@@ -40,6 +42,59 @@ const UNPAIRED_SURROGATE = /\p{Cs}/u
 
 /** The scope fields that must carry text, checked in a stable order. */
 const REQUIRED_FIELDS = ['id', 'label', 'pattern', 'origin']
+
+/** The longest `connectionLabel` a scope may carry. */
+const MAX_CONNECTION_LABEL_LENGTH = 64
+
+/** Whether a value can name a provider: a non-empty string, a symbol or a class/function. */
+function isInjectionToken(value: unknown): boolean {
+  return (
+    (typeof value === 'string' && value !== '') ||
+    typeof value === 'symbol' ||
+    typeof value === 'function'
+  )
+}
+
+/**
+ * Validates the optional connection pair of one scope.
+ *
+ * @param at - The scope's position, `scopes[n]`.
+ * @param scope - The scope as the host wrote it.
+ * @param labels - Label to token for the scopes already seen; this scope's pair is added to it.
+ * @returns The fields to keep: none, or both.
+ * @throws {CacheException} `INVALID_SCOPE` for a token that cannot name a provider, a label that is
+ *   missing, empty, too long or without a token, or one already used by a different token.
+ */
+function readConnection(
+  at: string,
+  scope: CacheScope,
+  labels: Map<string, unknown>
+): Pick<CacheScope, 'connection' | 'connectionLabel'> {
+  const connection: unknown = scope.connection
+  const label: unknown = scope.connectionLabel
+  if (connection === undefined) {
+    if (label !== undefined) {
+      refuseAdminOption(`${at}.connectionLabel`, 'needs a connection', label)
+    }
+    return {}
+  }
+  if (!isInjectionToken(connection)) {
+    refuseAdminOption(`${at}.connection`, 'must be a provider token', connection)
+  }
+  if (typeof label !== 'string') {
+    refuseAdminOption(`${at}.connectionLabel`, 'is required with a connection', label)
+  }
+  if (label === '' || label.length > MAX_CONNECTION_LABEL_LENGTH) {
+    refuseAdminOption(`${at}.connectionLabel`, 'must be 1 to 64 characters', label.length, {
+      max: MAX_CONNECTION_LABEL_LENGTH
+    })
+  }
+  if (labels.has(label) && labels.get(label) !== connection) {
+    refuseAdminOption(`${at}.connectionLabel`, 'is used by another connection', label.length)
+  }
+  labels.set(label, connection)
+  return { connection: connection as InjectionToken, connectionLabel: label }
+}
 
 /**
  * Splits a validated pattern into the literal prefix a key must carry and
@@ -144,6 +199,7 @@ export function validateScopes(scopes: readonly CacheScope[]): readonly CacheSco
   }
 
   const seen: string[] = []
+  const labels = new Map<string, unknown>()
   const validated: CacheScope[] = []
 
   for (const [index, scope] of scopes.entries()) {
@@ -172,7 +228,8 @@ export function validateScopes(scopes: readonly CacheScope[]): readonly CacheSco
         label: scope.label,
         pattern: scope.pattern,
         isReadable: scope.isReadable,
-        origin: scope.origin
+        origin: scope.origin,
+        ...readConnection(at, scope, labels)
       })
     )
   }

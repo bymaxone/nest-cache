@@ -88,6 +88,12 @@ export class FakeReader implements IRedisReader {
     this.scanIndex += 1
     return [step![0], step![1]]
   }
+  async ping(): Promise<string> {
+    return 'PONG'
+  }
+  async info(): Promise<string> {
+    return ''
+  }
   pipeline(): IRedisPipeline {
     const pipe = new FakePipeline(this.replies.pipelineReplies ?? [])
     this.pipelines.push(pipe)

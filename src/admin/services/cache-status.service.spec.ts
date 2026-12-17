@@ -6,6 +6,9 @@
  * Layer: admin.
  */
 import { applyDefaults } from '../../server/config/default-options'
+import { CacheException } from '@bymax-one/nest-cache'
+
+import { AdminConnectionRegistry } from './admin-connection-registry'
 import { CacheStatusService } from './cache-status.service'
 import { resolveAdminOptions } from '../config/resolved-admin-options'
 
@@ -553,5 +556,109 @@ describe('CacheStatusService.config database and limits', () => {
       probeTimeoutMs: expect.any(Number),
       isRevealAudited: false
     })
+  })
+})
+
+describe('CacheStatusService on a labelled connection', () => {
+  const TOKEN = Symbol('billing')
+  const BILLING: CacheScope = {
+    id: 'billing',
+    label: 'Billing',
+    pattern: 'bill:*',
+    isReadable: true,
+    origin: 'o',
+    connection: TOKEN,
+    connectionLabel: 'billing-redis'
+  }
+
+  const make = (
+    own: { ping: jest.Mock; info: jest.Mock },
+    dedicated: { ping: jest.Mock; info: jest.Mock; isCluster?: boolean },
+    withRegistry = true
+  ): CacheStatusService => {
+    const adminOptions = resolveAdminOptions({ scopes: [...SCOPES, BILLING] })
+    const registry = new AdminConnectionRegistry(
+      { get: (): unknown => ({ getClient: (): unknown => dedicated }) } as never,
+      { getClient: (): never => own as never },
+      adminOptions
+    )
+    registry.onModuleInit()
+    return new CacheStatusService(
+      own,
+      applyDefaults({ connection: { host: 'own-host' } }),
+      adminOptions,
+      new JsonLike(),
+      withRegistry ? registry : undefined
+    )
+  }
+  const probe = (): { ping: jest.Mock; info: jest.Mock } => ({
+    ping: jest.fn().mockResolvedValue('PONG'),
+    info: jest.fn().mockResolvedValue('# Server\r\nredis_version:7.2.0\r\n')
+  })
+
+  it('probes, reads INFO and describes the labelled connection and not the default one', async () => {
+    const own = probe()
+    const dedicated = probe()
+    const service = make(own, dedicated)
+
+    const health = await service.health('billing-redis')
+    const stats = await service.stats('billing-redis')
+    const config = service.config('billing-redis')
+
+    expect(health.status).not.toBe('down')
+    expect(stats).toBeDefined()
+    expect(dedicated.ping).toHaveBeenCalledTimes(1)
+    expect(dedicated.info).toHaveBeenCalledTimes(1)
+    expect(own.ping).not.toHaveBeenCalled()
+    expect(own.info).not.toHaveBeenCalled()
+    expect(config.connection).toEqual({ host: null, port: null, isTls: false, db: null })
+  })
+
+  it('passes the INFO section through to the labelled connection', async () => {
+    const dedicated = probe()
+    const service = make(probe(), dedicated)
+
+    await service.health('billing-redis')
+
+    expect(dedicated.ping).toHaveBeenCalled()
+  })
+
+  it('reports scanning unsupported for a labelled connection that is a cluster', async () => {
+    const service = make(probe(), { ...probe(), isCluster: true })
+
+    expect((await service.health('billing-redis')).isScanSupported).toBe(false)
+    expect((await service.health('billing-redis')).isScanSupported).toBe(false)
+  })
+
+  it('reports scanning supported for a standalone labelled connection', async () => {
+    const service = make(probe(), probe())
+
+    expect((await service.health('billing-redis')).isScanSupported).toBe(true)
+  })
+
+  it('refuses an unknown label before sending any command', async () => {
+    const own = probe()
+    const service = make(own, probe())
+
+    expect(() => service.config('nope')).toThrow(CacheException)
+    await expect(service.health('nope')).rejects.toBeInstanceOf(CacheException)
+    await expect(service.stats('nope')).rejects.toBeInstanceOf(CacheException)
+    expect(own.ping).not.toHaveBeenCalled()
+  })
+
+  it('refuses every label when built without a registry', () => {
+    const service = make(probe(), probe(), false)
+
+    expect(() => service.config('billing-redis')).toThrow(CacheException)
+  })
+
+  it('treats the label "default" as the cache module’s own connection', async () => {
+    const own = probe()
+    const service = make(own, probe())
+
+    await service.health('default')
+
+    expect(own.ping).toHaveBeenCalledTimes(1)
+    expect(service.config('default').connection.host).toBe('own-host')
   })
 })

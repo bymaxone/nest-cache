@@ -10,7 +10,7 @@
  * asserted — `check:admin-readonly` fails the build if a mutating command
  * appears anywhere in this subpath.
  */
-import { Inject, Injectable } from '@nestjs/common'
+import { Inject, Injectable, Optional } from '@nestjs/common'
 
 import {
   awaitAll,
@@ -26,7 +26,7 @@ import type { ResolvedAdminOptions } from '../config/resolved-admin-options'
 import { findScope, isKeyInScope } from '../config/validate-scopes'
 import { REVEAL_BYTES_PER_CHARACTER } from '../constants/admin-defaults'
 import type { CacheAdminRevealContext } from '../interfaces/audit.interface'
-import type { CacheScope } from '../interfaces/cache-scope.interface'
+import type { CacheScope, ListedScope } from '../interfaces/cache-scope.interface'
 import type {
   IRedisReader,
   IRedisReaderSource,
@@ -48,6 +48,11 @@ import { readFilters, readTypeFilter } from '../utils/read-query'
 import { readKeyTtl, readKeyType, readSizeBytes } from '../utils/read-replies'
 import { scanUpTo } from '../utils/read-scan'
 import { SCAN_END_CURSOR, scanScope } from '../utils/scan-scope'
+import {
+  AdminConnectionRegistry,
+  DEFAULT_CONNECTION_ID,
+  isClusterClient
+} from './admin-connection-registry'
 
 /** Matches an unpaired UTF-16 surrogate and nothing else: a pair and U+FFFD do not match. */
 const UNPAIRED_SURROGATE = /\p{Cs}/u
@@ -205,10 +210,15 @@ export class CacheAdminService {
    * @param cache - Supplies the client. `CacheService.getClient()` refuses
    *   cluster mode, so this surface inherits that rule rather than restating it.
    * @param options - The resolved administration options.
+   * @param connections - Resolves the connection a scope names. Absent only when a service is
+   *   built by hand over scopes that name none; a scope that names one then fails closed.
    */
   constructor(
     @Inject(CacheService) private readonly cache: IRedisReaderSource,
-    @Inject(BYMAX_CACHE_ADMIN_OPTIONS) private readonly options: ResolvedAdminOptions
+    @Inject(BYMAX_CACHE_ADMIN_OPTIONS) private readonly options: ResolvedAdminOptions,
+    @Optional()
+    @Inject(AdminConnectionRegistry)
+    private readonly connections?: AdminConnectionRegistry
   ) {}
 
   /**
@@ -222,10 +232,19 @@ export class CacheAdminService {
    * accurate"; it would turn a declaration into a measurement, and a scope that
    * vanished during an outage reads as a scope that was removed.
    *
-   * @returns The frozen allowlist, in declaration order.
+   * @returns The allowlist in declaration order, each scope with the connection it is read through
+   *   and without the provider token behind it.
    */
-  listScopes(): readonly CacheScope[] {
-    return this.options.scopes
+  listScopes(): readonly ListedScope[] {
+    return this.options.scopes.map((scope) => ({
+      id: scope.id,
+      label: scope.label,
+      pattern: scope.pattern,
+      isReadable: scope.isReadable,
+      origin: scope.origin,
+      ...(scope.connectionLabel === undefined ? {} : { connectionLabel: scope.connectionLabel }),
+      connectionId: scope.connectionLabel ?? DEFAULT_CONNECTION_ID
+    }))
   }
 
   /**
@@ -249,7 +268,7 @@ export class CacheAdminService {
     // Validated before any command is sent: a refused filter never reaches Redis.
     const filters = readFilters(listOptions)
     const scope = findScope(this.options.scopes, scopeId)
-    const client = guardClient(this.cache.getClient())
+    const client = this.scanClientOf(scope)
     const limit = this.options.scanLimit
     const rounds = this.options.scanRoundsLimit
 
@@ -304,7 +323,7 @@ export class CacheAdminService {
   async countKeys(scopeId: string, countOptions: CountKeysOptions = {}): Promise<ScopeCount> {
     const type = readTypeFilter(countOptions.type)
     const scope = findScope(this.options.scopes, scopeId)
-    const client = guardClient(this.cache.getClient())
+    const client = this.scanClientOf(scope)
     const rounds = this.options.scanRoundsLimit
     const scan = await scanScope(
       client,
@@ -337,7 +356,7 @@ export class CacheAdminService {
    */
   async describeKey(scopeId: string, key: string): Promise<KeyDetail> {
     const scope = this.resolve(scopeId, key)
-    const client = guardClient(this.cache.getClient())
+    const client = this.clientOf(scope)
     const [type, ttl] = await pinned(awaitAll<unknown>([client.type(key), client.ttl(key)]))
     return {
       scopeId: scope.id,
@@ -390,7 +409,7 @@ export class CacheAdminService {
     if (withholder !== undefined) {
       return { status: 'withheld', key, scopeId: withholder.id, origin: withholder.origin }
     }
-    const client = guardClient(this.cache.getClient())
+    const client = this.clientOf(scope)
     const rawType = await pinned(client.type(key))
     if (rawType === TYPE_NONE) {
       return { status: 'missing', key }
@@ -412,9 +431,48 @@ export class CacheAdminService {
    * @returns The scope that withholds the value, or `undefined` when none does.
    */
   private withholder(named: CacheScope, key: string): CacheScope | undefined {
+    // Only scopes on the same connection compete: a pattern on another Redis names other keys.
     return named.isReadable
-      ? this.options.scopes.find((scope) => !scope.isReadable && isKeyInScope(scope.pattern, key))
+      ? this.options.scopes.find(
+          (scope) =>
+            !scope.isReadable &&
+            scope.connection === named.connection &&
+            isKeyInScope(scope.pattern, key)
+        )
       : named
+  }
+
+  /**
+   * Gives the client a scope is read through.
+   *
+   * @param scope - A declared scope.
+   * @returns The guarded client of the scope's connection, the cache module's by default.
+   * @throws {CacheException} `INVALID_SCOPE` when the scope names a connection and this service was
+   *   built without the registry that resolves it, so it never reads another connection's keys.
+   */
+  private clientOf(scope: CacheScope): IRedisReader {
+    if (scope.connection === undefined) {
+      return guardClient(this.cache.getClient())
+    }
+    if (this.connections === undefined) {
+      throw new CacheException(CACHE_ERROR_CODES.INVALID_SCOPE, { reason: 'connection_unresolved' })
+    }
+    return guardClient(this.connections.connectionOf(scope).source.getClient())
+  }
+
+  /**
+   * Gives the client for a `SCAN`, refusing a cluster's.
+   *
+   * @param scope - A declared scope.
+   * @returns The guarded client.
+   * @throws {CacheException} `UNSUPPORTED_IN_CLUSTER` for a dedicated connection that is a cluster.
+   */
+  private scanClientOf(scope: CacheScope): IRedisReader {
+    const client = this.clientOf(scope)
+    if (scope.connection !== undefined && isClusterClient(client)) {
+      throw new CacheException(CACHE_ERROR_CODES.UNSUPPORTED_IN_CLUSTER, { operation: 'scan' })
+    }
+    return client
   }
 
   /**
