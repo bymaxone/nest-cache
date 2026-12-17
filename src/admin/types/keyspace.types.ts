@@ -51,6 +51,20 @@ export interface KeyEntry {
   readonly sizeBytes: number | null
 }
 
+/** The Redis types a listing can be filtered to: every {@link RedisKeyType} except the escape hatch. */
+export type KeyTypeFilter = Exclude<RedisKeyType, 'other'>
+
+/** The expiry states a listing can be filtered to. */
+export type KeyExpiryFilter = 'expiring' | 'persistent'
+
+/** The filters a listing was read under, echoed so a console cannot label a page wrongly. */
+export interface KeyspaceFilters {
+  /** The type the scan was restricted to, or `null` for every type. */
+  readonly type: KeyTypeFilter | null
+  /** The expiry state the entries were restricted to, or `null` for every state. */
+  readonly expiry: KeyExpiryFilter | null
+}
+
 /** One page of a keyspace listing. */
 export interface KeyspacePage {
   /** The scope this page was read from. */
@@ -74,6 +88,13 @@ export interface KeyspacePage {
    * trap instead of closing it.
    */
   readonly sampledBytes: number | null
+  /**
+   * How many keys the scan returned before the `expiry` filter. Equal to
+   * {@link KeyspacePage.sampledCount} when no `expiry` filter is set.
+   */
+  readonly scannedCount: number
+  /** The filters this page was read under. */
+  readonly filters: KeyspaceFilters
   /** Whether the scan reached the end of the scope rather than the cap. */
   readonly isComplete: boolean
   /** The cap this page was read under, so a caller can say why it stopped. */
@@ -143,3 +164,22 @@ export type RevealResult =
     }
   /** The key does not exist. */
   | { readonly status: 'missing'; readonly key: string }
+
+/**
+ * One call's share of a scope's key count.
+ *
+ * Resumable: the caller adds the counts of the pages it asked for, passing each
+ * {@link ScopeCount.cursor} to the next call. It never carries a key name.
+ */
+export interface ScopeCount {
+  /** The scope the keys were counted in. */
+  readonly scopeId: string
+  /** Keys counted by this call, not a running total. */
+  readonly count: number
+  /** Whether the scan reached the end of the scope. */
+  readonly isComplete: boolean
+  /** Cursor to continue from, or `null` when the scope was exhausted. */
+  readonly cursor: string | null
+  /** The most `SCAN` round trips this call was allowed, so a caller can say why it stopped. */
+  readonly scanRoundsLimit: number
+}

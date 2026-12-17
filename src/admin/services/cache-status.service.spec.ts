@@ -6,9 +6,13 @@
  * Layer: admin.
  */
 import { applyDefaults } from '../../server/config/default-options'
+import { CacheException } from '@bymax-one/nest-cache'
+
+import { AdminConnectionRegistry } from './admin-connection-registry'
 import { CacheStatusService } from './cache-status.service'
 import { resolveAdminOptions } from '../config/resolved-admin-options'
 
+import type { ResolvedOptions } from '../../server/config/resolved-options'
 import type { ISerializer } from '../../server/interfaces/serializer.interface'
 import type { CacheScope } from '../interfaces/cache-scope.interface'
 import type { BymaxCacheModuleOptions } from '../../server/interfaces/cache-module-options.interface'
@@ -201,6 +205,20 @@ describe('CacheStatusService.config', () => {
     expect(payload).not.toContain('default:')
   })
 
+  it.each([
+    ['12', 12],
+    ['1x', 5],
+    ['x1', 5],
+    ['', 5]
+  ])('reads the database from the path /%s as %d', (path, expected) => {
+    const service = build(
+      { ping: jest.fn(), info: jest.fn() },
+      { connection: { url: `redis://redis.internal:6379/${path}`, db: 5 } }
+    )
+
+    expect(service.config().connection.db).toBe(expected)
+  })
+
   // What it DOES report is enough for a panel: where it connects and whether the
   // transport is encrypted.
   it('reports host, port and TLS derived from the URL', () => {
@@ -213,7 +231,8 @@ describe('CacheStatusService.config', () => {
     expect(service.config().connection).toEqual({
       host: 'redis.internal',
       port: 6380,
-      isTls: true
+      isTls: true,
+      db: 2
     })
   })
 
@@ -239,7 +258,8 @@ describe('CacheStatusService.config', () => {
     expect(service.config().connection).toEqual({
       host: 'discrete.host',
       port: 6390,
-      isTls: false
+      isTls: false,
+      db: 0
     })
   })
 
@@ -265,7 +285,7 @@ describe('CacheStatusService.config', () => {
         cluster: { nodes: [{ host: 'c', port: 6379 }] }
       }
     )
-    expect(service.config().connection).toEqual({ host: null, port: null, isTls: false })
+    expect(service.config().connection).toEqual({ host: null, port: null, isTls: false, db: null })
   })
 
   // Scenario: a script definition of the host's has a name behind a getter that throws.
@@ -294,7 +314,7 @@ describe('CacheStatusService.config', () => {
     })
     const service = build({ ping: jest.fn(), info: jest.fn() }, { connection })
 
-    expect(service.config().connection).toEqual({ host: null, port: null, isTls: false })
+    expect(service.config().connection).toEqual({ host: null, port: null, isTls: false, db: null })
   })
 
   // A non-standalone deployment that ALSO carries a connection block must still
@@ -312,7 +332,7 @@ describe('CacheStatusService.config', () => {
       resolveAdminOptions({ scopes: SCOPES }),
       new JsonLike()
     )
-    expect(service.config().connection).toEqual({ host: null, port: null, isTls: false })
+    expect(service.config().connection).toEqual({ host: null, port: null, isTls: false, db: null })
   })
 
   // A malformed URL must withhold the endpoint even when discrete fields COULD
@@ -327,7 +347,7 @@ describe('CacheStatusService.config', () => {
       resolveAdminOptions({ scopes: SCOPES }),
       new JsonLike()
     )
-    expect(service.config().connection).toEqual({ host: null, port: null, isTls: false })
+    expect(service.config().connection).toEqual({ host: null, port: null, isTls: false, db: null })
   })
 
   // A malformed URL yields nulls rather than throwing. A config route that
@@ -341,7 +361,7 @@ describe('CacheStatusService.config', () => {
       resolveAdminOptions({ scopes: SCOPES }),
       new JsonLike()
     )
-    expect(service.config().connection).toEqual({ host: null, port: null, isTls: false })
+    expect(service.config().connection).toEqual({ host: null, port: null, isTls: false, db: null })
   })
 
   // A URL naming no port still connects, on the default. Reporting null would
@@ -356,7 +376,8 @@ describe('CacheStatusService.config', () => {
     expect(service.config().connection).toEqual({
       host: 'redis.internal',
       port: 6379,
-      isTls: false
+      isTls: false,
+      db: 0
     })
   })
 
@@ -371,7 +392,7 @@ describe('CacheStatusService.config', () => {
       resolveAdminOptions({ scopes: SCOPES }),
       new JsonLike()
     )
-    expect(service.config().connection).toEqual({ host: null, port: null, isTls: false })
+    expect(service.config().connection).toEqual({ host: null, port: null, isTls: false, db: null })
   })
 
   // A URL with no host does not describe an endpoint. Measured: `new URL` on a
@@ -384,7 +405,7 @@ describe('CacheStatusService.config', () => {
         connection: { url: 'redis://:6379' }
       }
     )
-    expect(service.config().connection).toEqual({ host: null, port: null, isTls: false })
+    expect(service.config().connection).toEqual({ host: null, port: null, isTls: false, db: null })
   })
 
   // A discrete block naming neither host nor URL is rejected at wiring by
@@ -399,7 +420,7 @@ describe('CacheStatusService.config', () => {
       resolveAdminOptions({ scopes: SCOPES }),
       new JsonLike()
     )
-    expect(service.config().connection).toEqual({ host: null, port: 6390, isTls: false })
+    expect(service.config().connection).toEqual({ host: null, port: 6390, isTls: false, db: 0 })
   })
 
   // The serializer is named, so an operator can see which one is wired without
@@ -460,5 +481,216 @@ describe('CacheStatusService.config', () => {
       keySeparator: '|',
       isFlushAllowedInProduction: true
     })
+  })
+})
+
+describe('CacheStatusService.config database and limits', () => {
+  it('reads the database from the URL path, which wins over connection.db', () => {
+    const service = build(
+      { ping: jest.fn(), info: jest.fn() },
+      { connection: { url: 'redis://h:6379/3', db: 9 } }
+    )
+
+    expect(service.config().connection.db).toBe(3)
+  })
+
+  it('falls back to connection.db when the URL path names none', () => {
+    const service = build(
+      { ping: jest.fn(), info: jest.fn() },
+      { connection: { url: 'redis://h:6379', db: 4 } }
+    )
+
+    expect(service.config().connection.db).toBe(4)
+  })
+
+  it('ignores a URL path that is not a database number', () => {
+    const service = build(
+      { ping: jest.fn(), info: jest.fn() },
+      { connection: { url: 'redis://h:6379/abc' } }
+    )
+
+    expect(service.config().connection.db).toBe(0)
+  })
+
+  it('reads connection.db without a URL', () => {
+    const service = build(
+      { ping: jest.fn(), info: jest.fn() },
+      { connection: { host: 'h', db: 5 } }
+    )
+
+    expect(service.config().connection.db).toBe(5)
+  })
+
+  it('reports null in cluster mode', () => {
+    const options = applyDefaults({ connection: { host: 'h' } })
+    const service = new CacheStatusService(
+      { ping: jest.fn(), info: jest.fn() },
+      { ...options, mode: 'cluster', connection: { host: 'h', db: 6 } },
+      resolveAdminOptions({ scopes: SCOPES }),
+      new JsonLike()
+    )
+
+    expect(service.config().connection.db).toBeNull()
+  })
+
+  it('reports the selected database in sentinel mode, 0 when none is named', () => {
+    const options = applyDefaults({ connection: { host: 'h' } })
+    const sentinel = (connection: ResolvedOptions['connection']): CacheStatusService =>
+      new CacheStatusService(
+        { ping: jest.fn(), info: jest.fn() },
+        { ...options, mode: 'sentinel', connection },
+        resolveAdminOptions({ scopes: SCOPES }),
+        new JsonLike()
+      )
+
+    expect(sentinel({ db: 7 }).config().connection).toMatchObject({ host: null, db: 7 })
+    expect(sentinel(undefined).config().connection.db).toBe(0)
+  })
+
+  it('reports that reveals are audited when a sink is configured', () => {
+    const service = build(
+      { ping: jest.fn(), info: jest.fn() },
+      { connection: { host: 'h' } },
+      { audit: { record: jest.fn() } }
+    )
+
+    expect(service.config().admin.isRevealAudited).toBe(true)
+  })
+
+  it('reports the limits it runs under and whether reveals are audited', () => {
+    const service = build({ ping: jest.fn(), info: jest.fn() }, { connection: { host: 'h' } })
+
+    expect(service.config().admin).toEqual({
+      scanLimit: 500,
+      scanRoundsLimit: 100,
+      commandBatchLimit: 100,
+      revealLimit: 200,
+      revealStringLimit: 4096,
+      degradedAboveMs: expect.any(Number),
+      probeTimeoutMs: expect.any(Number),
+      isRevealAudited: false
+    })
+  })
+})
+
+describe('CacheStatusService on a labelled connection', () => {
+  const TOKEN = Symbol('billing')
+  const BILLING: CacheScope = {
+    id: 'billing',
+    label: 'Billing',
+    pattern: 'bill:*',
+    isReadable: true,
+    origin: 'o',
+    connection: TOKEN,
+    connectionLabel: 'billing-redis'
+  }
+
+  const make = (
+    own: { ping: jest.Mock; info: jest.Mock },
+    dedicated: { ping: jest.Mock; info: jest.Mock; isCluster?: boolean },
+    withRegistry = true
+  ): CacheStatusService => {
+    const adminOptions = resolveAdminOptions({ scopes: [...SCOPES, BILLING] })
+    const registry = new AdminConnectionRegistry(
+      { get: (): unknown => ({ getClient: (): unknown => dedicated }) } as never,
+      { getClient: (): never => own as never },
+      adminOptions
+    )
+    registry.onModuleInit()
+    return new CacheStatusService(
+      own,
+      applyDefaults({ connection: { host: 'own-host' } }),
+      adminOptions,
+      new JsonLike(),
+      withRegistry ? registry : undefined
+    )
+  }
+  const probe = (): { ping: jest.Mock; info: jest.Mock } => ({
+    ping: jest.fn().mockResolvedValue('PONG'),
+    info: jest.fn().mockResolvedValue('# Server\r\nredis_version:7.2.0\r\n')
+  })
+
+  it('probes, reads INFO and describes the labelled connection and not the default one', async () => {
+    const own = probe()
+    const dedicated = probe()
+    const service = make(own, dedicated)
+
+    const health = await service.health('billing-redis')
+    const stats = await service.stats('billing-redis')
+    const config = service.config('billing-redis')
+
+    expect(health.status).not.toBe('down')
+    expect(stats).toBeDefined()
+    expect(dedicated.ping).toHaveBeenCalledTimes(1)
+    expect(dedicated.info).toHaveBeenCalledTimes(1)
+    expect(own.ping).not.toHaveBeenCalled()
+    expect(own.info).not.toHaveBeenCalled()
+    expect(config.connection).toEqual({ host: null, port: null, isTls: false, db: null })
+  })
+
+  it('passes the INFO section through to the labelled connection', async () => {
+    const dedicated = probe()
+    const service = make(probe(), dedicated)
+
+    await service.health('billing-redis')
+
+    expect(dedicated.ping).toHaveBeenCalled()
+  })
+
+  it('reports scanning unsupported for a labelled connection that is a cluster', async () => {
+    const service = make(probe(), { ...probe(), isCluster: true })
+
+    expect((await service.health('billing-redis')).isScanSupported).toBe(false)
+    expect((await service.health('billing-redis')).isScanSupported).toBe(false)
+  })
+
+  it('reports scanning supported for a standalone labelled connection', async () => {
+    const service = make(probe(), probe())
+
+    expect((await service.health('billing-redis')).isScanSupported).toBe(true)
+  })
+
+  it('reports scanning unsupported, and the probe down, when the labelled client cannot be had', async () => {
+    const dedicated = probe()
+    const service = make(probe(), dedicated)
+    Object.defineProperty(dedicated, 'isCluster', {
+      get: (): boolean => {
+        throw new Error('gone')
+      }
+    })
+
+    expect((await service.health('billing-redis')).isScanSupported).toBe(false)
+  })
+
+  it('refuses an unknown label before sending any command', async () => {
+    const own = probe()
+    const service = make(own, probe())
+
+    expect(() => service.config('nope')).toThrow(CacheException)
+    await expect(service.health('nope')).rejects.toBeInstanceOf(CacheException)
+    await expect(service.stats('nope')).rejects.toBeInstanceOf(CacheException)
+    expect(own.ping).not.toHaveBeenCalled()
+  })
+
+  it('refuses every label when built without a registry', () => {
+    const service = make(probe(), probe(), false)
+    let error: CacheException | undefined
+    try {
+      service.config('billing-redis')
+    } catch (caught) {
+      error = caught as CacheException
+    }
+
+    expect(error?.details).toEqual({ reason: 'unknown_connection' })
+  })
+
+  it('treats the label "default" as the cache module’s own connection', async () => {
+    const own = probe()
+    const service = make(own, probe())
+
+    await service.health('default')
+
+    expect(own.ping).toHaveBeenCalledTimes(1)
+    expect(service.config('default').connection.host).toBe('own-host')
   })
 })

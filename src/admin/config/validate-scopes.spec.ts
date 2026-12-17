@@ -245,3 +245,137 @@ describe('isKeyInScope', () => {
     expect(isKeyInScope('app:config', 'app:config:v2')).toBe(false)
   })
 })
+
+describe('validateScopes connection', () => {
+  const base = { id: 'a', label: 'A', pattern: 'a:*', isReadable: true, origin: 'o' }
+  const TOKEN = Symbol('conn')
+
+  const refusal = (scopes: unknown): { option: string } => {
+    try {
+      validateScopes(scopes as never)
+    } catch (error) {
+      return (error as { getResponse(): { error: { details: { option: string } } } }).getResponse()
+        .error.details
+    }
+    throw new Error('expected a refusal')
+  }
+
+  it('keeps a connection and its label', () => {
+    const [scope] = validateScopes([{ ...base, connection: TOKEN, connectionLabel: 'billing' }])
+
+    expect(scope).toMatchObject({ connection: TOKEN, connectionLabel: 'billing' })
+    expect(Object.isFrozen(scope)).toBe(true)
+  })
+
+  it('keeps neither field when the scope names no connection', () => {
+    const [scope] = validateScopes([base])
+
+    expect(Object.keys(scope!).sort()).toEqual(['id', 'isReadable', 'label', 'origin', 'pattern'])
+  })
+
+  it.each([
+    ['a string token', 'BILLING_REDIS'],
+    ['a class token', class Billing {}]
+  ])('accepts %s', (_name, connection) => {
+    expect(() => validateScopes([{ ...base, connection, connectionLabel: 'x' }])).not.toThrow()
+  })
+
+  it.each([
+    ['an empty string', ''],
+    ['a number', 3],
+    ['null', null],
+    ['an object', {}]
+  ])('refuses %s as a token', (_name, connection) => {
+    expect(refusal([{ ...base, connection, connectionLabel: 'x' }])).toMatchObject({
+      option: 'scopes[0].connection',
+      reason: 'scopes[0].connection must be a provider token'
+    })
+  })
+
+  it.each([
+    ['missing', undefined],
+    ['a number', 1]
+  ])('refuses a label that is %s', (_name, connectionLabel) => {
+    expect(refusal([{ ...base, connection: TOKEN, connectionLabel }])).toMatchObject({
+      option: 'scopes[0].connectionLabel',
+      reason: 'scopes[0].connectionLabel is required with a connection'
+    })
+  })
+
+  it.each([
+    ['empty', '', 0],
+    ['65 characters', 'x'.repeat(65), 65]
+  ])('refuses a label that is %s and reports the bound', (_name, connectionLabel, length) => {
+    expect(refusal([{ ...base, connection: TOKEN, connectionLabel }])).toEqual({
+      reason: 'scopes[0].connectionLabel must be 1 to 64 characters',
+      option: 'scopes[0].connectionLabel',
+      received: length,
+      max: 64
+    })
+  })
+
+  it('refuses the label that names the cache module own connection', () => {
+    expect(refusal([{ ...base, connection: TOKEN, connectionLabel: 'default' }])).toEqual({
+      reason: 'scopes[0].connectionLabel is the default connection',
+      option: 'scopes[0].connectionLabel',
+      received: 7
+    })
+  })
+
+  it('accepts a label of 64 characters', () => {
+    expect(() =>
+      validateScopes([{ ...base, connection: TOKEN, connectionLabel: 'x'.repeat(64) }])
+    ).not.toThrow()
+  })
+
+  it('refuses a label without a connection', () => {
+    expect(refusal([{ ...base, connectionLabel: 'x' }])).toMatchObject({
+      option: 'scopes[0].connectionLabel',
+      reason: 'scopes[0].connectionLabel needs a connection'
+    })
+  })
+
+  it('refuses one label used by two different tokens, and allows it on the same token', () => {
+    const other = Symbol('other')
+    const second = { ...base, id: 'b', pattern: 'b:*' }
+
+    expect(
+      refusal([
+        { ...base, connection: TOKEN, connectionLabel: 'x' },
+        { ...second, connection: other, connectionLabel: 'x' }
+      ])
+    ).toMatchObject({
+      option: 'scopes[1].connectionLabel',
+      reason: 'scopes[1].connectionLabel is used by another connection'
+    })
+    expect(() =>
+      validateScopes([
+        { ...base, connection: TOKEN, connectionLabel: 'x' },
+        { ...second, connection: TOKEN, connectionLabel: 'x' }
+      ])
+    ).not.toThrow()
+  })
+
+  it('allows two different labels on two different tokens', () => {
+    const second = { ...base, id: 'b', pattern: 'b:*' }
+
+    expect(() =>
+      validateScopes([
+        { ...base, connection: TOKEN, connectionLabel: 'x' },
+        { ...second, connection: Symbol('other'), connectionLabel: 'y' }
+      ])
+    ).not.toThrow()
+  })
+
+  it('never echoes the token or the label in the refusal', () => {
+    let body = ''
+    try {
+      validateScopes([{ ...base, connection: 'SECRET-TOKEN', connectionLabel: 'x'.repeat(70) }])
+    } catch (error) {
+      body = JSON.stringify((error as { getResponse(): unknown }).getResponse())
+    }
+
+    expect(body).not.toContain('SECRET-TOKEN')
+    expect(body).not.toContain('xxxxxxxx')
+  })
+})

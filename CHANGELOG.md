@@ -7,6 +7,22 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 ## [Unreleased]
 
+### Added
+
+- `./admin`: `listKeys` filters by Redis `type` and `expiry` and reports `scannedCount` and the applied `filters`; `countKeys(scope, { cursor, type })` counts a scope's keys within the scan round bound, including a scope with `isReadable: false`; `stats()` reports `keyspace` per database; `config()` reports the connection's database, the admin limits and `isRevealAudited`.
+- `./admin`: an `audit` sink. With it, `revealValue(scope, key, { actor })` records one event per reveal and refuses to return a value it could not record (`cache.audit_failed`, 503), or a call with no actor (`cache.audit_actor_required`, 400).
+- `./admin`: a scope may name its own `connection` (an injection token) and `connectionLabel`; `health`, `stats` and `config` take that label; `listScopes()` reports each scope's `connectionId`.
+- Error codes `cache.invalid_query` (400), `cache.audit_actor_required` (400) and `cache.audit_failed` (503).
+
+### Changed
+
+- `RedisStats` gains `keyspace`, `CacheConfig` gains `admin` and `connection.db`, `KeyspacePage` gains `scannedCount` and `filters`, `CacheAdminService.listScopes()` returns `ListedScope[]` (each scope with `connectionId`, without the provider token), and `IRedisReader` gains the read-only `ping` and `info`.
+
+#### Apply to a consumer
+
+- A consumer that builds its own `RedisStats`, `CacheConfig`, `KeyspacePage` or `IRedisReader` value, for example a fake in a test, must add the new fields. A consumer that reads `listScopes()` as `CacheScope[]` should read it as `ListedScope[]`.
+- A consumer that exposes `revealValue` over a route should configure `audit` and pass the caller as `actor`; the actor `id` is stored by the sink, so use an opaque identifier.
+
 ## [1.6.1] - 2026-12-16
 
 ### Added

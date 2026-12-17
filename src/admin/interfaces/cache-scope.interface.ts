@@ -13,6 +13,8 @@
  * @see `docs/technical_specification.md` §7 — Namespace Strategy
  */
 
+import type { InjectionToken } from '@nestjs/common'
+
 /**
  * One keyspace an administration surface may read.
  *
@@ -55,4 +57,29 @@ export interface CacheScope {
    * an explanation mid-clause on the screen where the explanation is the point.
    */
   readonly origin: string
+  /**
+   * The provider that holds the connection this scope lives on, when it is not the cache module's
+   * own. Resolved once at module init, non-strict, and it must offer a `getClient()` function.
+   * Omitted: the scope is read through the cache module's connection.
+   *
+   * A dedicated connection's keyspace is visible only through a scope that names it: nothing is
+   * found by scanning the default connection. Needs {@link CacheScope.connectionLabel}.
+   */
+  readonly connection?: InjectionToken
+  /**
+   * A short name for {@link CacheScope.connection}, 1 to 64 characters, shown to operators and
+   * accepted by `health`, `stats` and `config`. Required with `connection`, refused without it,
+   * and never shared by two different tokens.
+   */
+  readonly connectionLabel?: string
+}
+
+/**
+ * A scope as {@link CacheAdminService.listScopes} reports it: the declaration without the provider
+ * token, which is a wiring detail and never belongs on an operator-facing payload, and with the
+ * connection it is read through.
+ */
+export type ListedScope = Omit<CacheScope, 'connection'> & {
+  /** `'default'` for the cache module's own connection, else the scope's `connectionLabel`. */
+  readonly connectionId: string
 }

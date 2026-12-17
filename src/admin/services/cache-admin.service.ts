@@ -10,7 +10,7 @@
  * asserted — `check:admin-readonly` fails the build if a mutating command
  * appears anywhere in this subpath.
  */
-import { Inject, Injectable } from '@nestjs/common'
+import { Inject, Injectable, Optional } from '@nestjs/common'
 
 import {
   awaitAll,
@@ -25,7 +25,8 @@ import { BYMAX_CACHE_ADMIN_OPTIONS } from '../bymax-cache-admin.constants'
 import type { ResolvedAdminOptions } from '../config/resolved-admin-options'
 import { findScope, isKeyInScope } from '../config/validate-scopes'
 import { REVEAL_BYTES_PER_CHARACTER } from '../constants/admin-defaults'
-import type { CacheScope } from '../interfaces/cache-scope.interface'
+import type { CacheAdminRevealContext } from '../interfaces/audit.interface'
+import type { CacheScope, ListedScope } from '../interfaces/cache-scope.interface'
 import type {
   IRedisReader,
   IRedisReaderSource,
@@ -34,19 +35,27 @@ import type {
 import type {
   KeyDetail,
   KeyEntry,
+  KeyExpiryFilter,
+  KeyTypeFilter,
   KeyspacePage,
   RedisKeyType,
   RevealResult,
-  RevealedValue
+  RevealedValue,
+  ScopeCount
 } from '../types/keyspace.types'
+import { requireActor, recordReveal } from '../utils/audit-reveal'
+import { readFilters, readTypeFilter } from '../utils/read-query'
 import { readKeyTtl, readKeyType, readSizeBytes } from '../utils/read-replies'
 import { scanUpTo } from '../utils/read-scan'
+import { SCAN_END_CURSOR, scanScope } from '../utils/scan-scope'
+import {
+  AdminConnectionRegistry,
+  DEFAULT_CONNECTION_ID,
+  isClusterClient
+} from './admin-connection-registry'
 
 /** Matches an unpaired UTF-16 surrogate and nothing else: a pair and U+FFFD do not match. */
 const UNPAIRED_SURROGATE = /\p{Cs}/u
-
-/** The cursor Redis uses to mean "iteration finished". */
-const SCAN_END_CURSOR = '0'
 
 /** Commands one key costs to describe without sizing: `TYPE` and `TTL`. */
 const DESCRIBE_COMMANDS_PER_KEY = 2
@@ -70,6 +79,36 @@ export interface ListKeysOptions {
    * unwell.
    */
   includeSize?: boolean
+  /**
+   * Only keys of this Redis type, applied by the server with `SCAN ... TYPE`, so a filtered page
+   * costs no more than an unfiltered one. Anything outside the closed set is `INVALID_QUERY`.
+   */
+  type?: KeyTypeFilter
+  /**
+   * Only keys that expire, or only keys that never do. Applied to the `TTL` read the page already
+   * makes, so it adds no command; a key that vanished between `SCAN` and `TTL` matches neither.
+   * A cursor is only valid with the filters it was issued under.
+   */
+  expiry?: KeyExpiryFilter
+}
+
+/** Options for one key count. */
+export interface CountKeysOptions {
+  /** Cursor from a previous call; omit to start at the beginning of the scope. */
+  cursor?: string
+  /** Only keys of this Redis type, applied by the server with `SCAN ... TYPE`. */
+  type?: KeyTypeFilter
+}
+
+/**
+ * Keeps the entries whose expiry matches the filter.
+ *
+ * @param entries - The described entries.
+ * @param expiry - The filter, or `null` for none.
+ * @returns The entries that match; all of them when there is no filter.
+ */
+function filterByExpiry(entries: KeyEntry[], expiry: KeyExpiryFilter | null): KeyEntry[] {
+  return expiry === null ? entries : entries.filter((entry) => entry.ttl.kind === expiry)
 }
 
 /**
@@ -171,10 +210,15 @@ export class CacheAdminService {
    * @param cache - Supplies the client. `CacheService.getClient()` refuses
    *   cluster mode, so this surface inherits that rule rather than restating it.
    * @param options - The resolved administration options.
+   * @param connections - Resolves the connection a scope names. Absent only when a service is
+   *   built by hand over scopes that name none; a scope that names one then fails closed.
    */
   constructor(
     @Inject(CacheService) private readonly cache: IRedisReaderSource,
-    @Inject(BYMAX_CACHE_ADMIN_OPTIONS) private readonly options: ResolvedAdminOptions
+    @Inject(BYMAX_CACHE_ADMIN_OPTIONS) private readonly options: ResolvedAdminOptions,
+    @Optional()
+    @Inject(AdminConnectionRegistry)
+    private readonly connections?: AdminConnectionRegistry
   ) {}
 
   /**
@@ -188,10 +232,19 @@ export class CacheAdminService {
    * accurate"; it would turn a declaration into a measurement, and a scope that
    * vanished during an outage reads as a scope that was removed.
    *
-   * @returns The frozen allowlist, in declaration order.
+   * @returns The allowlist in declaration order, each scope with the connection it is read through
+   *   and without the provider token behind it.
    */
-  listScopes(): readonly CacheScope[] {
-    return this.options.scopes
+  listScopes(): readonly ListedScope[] {
+    return this.options.scopes.map((scope) => ({
+      id: scope.id,
+      label: scope.label,
+      pattern: scope.pattern,
+      isReadable: scope.isReadable,
+      origin: scope.origin,
+      ...(scope.connectionLabel === undefined ? {} : { connectionLabel: scope.connectionLabel }),
+      connectionId: scope.connectionLabel ?? DEFAULT_CONNECTION_ID
+    }))
   }
 
   /**
@@ -212,22 +265,20 @@ export class CacheAdminService {
    *   `UNSUPPORTED_IN_CLUSTER` in cluster mode.
    */
   async listKeys(scopeId: string, listOptions: ListKeysOptions = {}): Promise<KeyspacePage> {
+    // Validated before any command is sent: a refused filter never reaches Redis.
+    const filters = readFilters(listOptions)
     const scope = findScope(this.options.scopes, scopeId)
-    const client = guardClient(this.cache.getClient())
+    const client = this.scanClientOf(scope)
     const limit = this.options.scanLimit
     const rounds = this.options.scanRoundsLimit
 
-    const keys: string[] = []
-    let cursor = listOptions.cursor ?? SCAN_END_CURSOR
-    let round = 0
-    do {
-      const [nextCursor, batch] = await pinned(
-        client.scan(cursor, 'MATCH', scope.pattern, 'COUNT', limit)
-      )
-      cursor = nextCursor
-      keys.push(...batch)
-      round += 1
-    } while (cursor !== SCAN_END_CURSOR && keys.length < limit && round < rounds)
+    const scan = await scanScope(
+      client,
+      scope.pattern,
+      listOptions.cursor ?? SCAN_END_CURSOR,
+      filters.type,
+      { keyLimit: limit, rounds, count: limit }
+    )
 
     // Everything collected is returned, deliberately: `SCAN` hands back whole
     // batches and the cursor has already moved past them, so trimming the tail
@@ -235,19 +286,59 @@ export class CacheAdminService {
     // silent loss in the one screen whose job is to say what is there. The limit
     // therefore stops the LOOP rather than cutting the result, and the final
     // batch may overshoot it by up to one batch.
-    const isComplete = cursor === SCAN_END_CURSOR
+    const isComplete = scan.cursor === SCAN_END_CURSOR
     const includeSize = listOptions.includeSize === true
-    const entries = await pinned(this.describeAll(client, keys, includeSize))
+    const described = await pinned(this.describeAll(client, scan.keys, includeSize))
+    const entries = filterByExpiry(described, filters.expiry)
 
     return {
       scopeId: scope.id,
       entries,
       sampledCount: entries.length,
+      scannedCount: described.length,
+      filters,
       sampledBytes: includeSize ? sumMeasured(entries) : null,
       isComplete,
       scanLimit: limit,
       scanRoundsLimit: rounds,
-      cursor: isComplete ? null : cursor
+      cursor: isComplete ? null : scan.cursor
+    }
+  }
+
+  /**
+   * Counts the keys of a scope with `SCAN` alone.
+   *
+   * Sends no `TYPE`, `TTL` or `MEMORY USAGE`, stops after `scanRoundsLimit` round trips and returns
+   * the cursor to continue from: the caller adds the counts of the pages it asked for. Keys the scan
+   * returned more than once inside this call are counted once. It never returns a key name, and it
+   * counts a scope that withholds values as readily as one that does not, as listing already shows
+   * the names of both.
+   *
+   * @param scopeId - The scope a caller named.
+   * @param countOptions - Cursor and type filter.
+   * @returns This call's count, whether the scope was exhausted and the cursor to continue from.
+   * @throws {CacheException} `INVALID_QUERY` for a `type` outside the closed set, `SCOPE_NOT_FOUND`
+   *   for an undeclared id, or `UNSUPPORTED_IN_CLUSTER` in cluster mode.
+   */
+  async countKeys(scopeId: string, countOptions: CountKeysOptions = {}): Promise<ScopeCount> {
+    const type = readTypeFilter(countOptions.type)
+    const scope = findScope(this.options.scopes, scopeId)
+    const client = this.scanClientOf(scope)
+    const rounds = this.options.scanRoundsLimit
+    const scan = await scanScope(
+      client,
+      scope.pattern,
+      countOptions.cursor ?? SCAN_END_CURSOR,
+      type,
+      { keyLimit: Infinity, rounds, count: this.options.scanLimit }
+    )
+    const isComplete = scan.cursor === SCAN_END_CURSOR
+    return {
+      scopeId: scope.id,
+      count: new Set(scan.keys).size,
+      isComplete,
+      cursor: isComplete ? null : scan.cursor,
+      scanRoundsLimit: rounds
     }
   }
 
@@ -265,7 +356,7 @@ export class CacheAdminService {
    */
   async describeKey(scopeId: string, key: string): Promise<KeyDetail> {
     const scope = this.resolve(scopeId, key)
-    const client = guardClient(this.cache.getClient())
+    const client = this.clientOf(scope)
     const [type, ttl] = await pinned(awaitAll<unknown>([client.type(key), client.ttl(key)]))
     return {
       scopeId: scope.id,
@@ -282,10 +373,35 @@ export class CacheAdminService {
    *
    * @param scopeId - The scope a caller named.
    * @param key - The key, which must belong to that scope.
+   * @param context - Who asks. Ignored unless an `audit` sink is configured, in which case it is
+   *   required: the call is recorded, and a revealed value is released only once the sink has
+   *   accepted the record.
    * @returns The value, a refusal carrying the scope's `origin`, or `missing`.
-   * @throws {CacheException} `INVALID_KEY`, `SCOPE_NOT_FOUND` or `KEY_NOT_IN_SCOPE`.
+   * @throws {CacheException} `INVALID_KEY`, `SCOPE_NOT_FOUND` or `KEY_NOT_IN_SCOPE`;
+   *   `AUDIT_ACTOR_REQUIRED` when a sink is configured and no actor is named, before anything is
+   *   read; `AUDIT_FAILED` when the sink refuses a revealed value, which is discarded.
    */
-  async revealValue(scopeId: string, key: string): Promise<RevealResult> {
+  async revealValue(
+    scopeId: string,
+    key: string,
+    context?: CacheAdminRevealContext
+  ): Promise<RevealResult> {
+    const sink = this.options.audit
+    if (sink === undefined) {
+      return await this.revealUnaudited(scopeId, key)
+    }
+    const actor = requireActor(context)
+    return await recordReveal(sink, actor, scopeId, await this.revealUnaudited(scopeId, key))
+  }
+
+  /**
+   * Reads a key's value without recording the read.
+   *
+   * @param scopeId - The scope a caller named.
+   * @param key - The key, which must belong to that scope.
+   * @returns The value, a refusal carrying the scope's `origin`, or `missing`.
+   */
+  private async revealUnaudited(scopeId: string, key: string): Promise<RevealResult> {
     const scope = this.resolve(scopeId, key)
     // Refused BEFORE any read. Fetching the value and discarding it would have
     // already pulled the secret into this process.
@@ -293,7 +409,7 @@ export class CacheAdminService {
     if (withholder !== undefined) {
       return { status: 'withheld', key, scopeId: withholder.id, origin: withholder.origin }
     }
-    const client = guardClient(this.cache.getClient())
+    const client = this.clientOf(scope)
     const rawType = await pinned(client.type(key))
     if (rawType === TYPE_NONE) {
       return { status: 'missing', key }
@@ -315,9 +431,62 @@ export class CacheAdminService {
    * @returns The scope that withholds the value, or `undefined` when none does.
    */
   private withholder(named: CacheScope, key: string): CacheScope | undefined {
+    // Only scopes on the same connection compete: a pattern on another Redis names other keys.
     return named.isReadable
-      ? this.options.scopes.find((scope) => !scope.isReadable && isKeyInScope(scope.pattern, key))
+      ? this.options.scopes.find(
+          (scope) =>
+            !scope.isReadable &&
+            this.sourceOf(scope) === this.sourceOf(named) &&
+            isKeyInScope(scope.pattern, key)
+        )
       : named
+  }
+
+  /**
+   * Gives the provider a scope is read through.
+   *
+   * Two scopes compete for a key only when this is the same provider for both, however each was
+   * declared: a token and no token, or two tokens, can resolve to one provider. Without the
+   * registry no named connection resolves, so they all count as one and a deny is never skipped.
+   *
+   * @param scope - A declared scope.
+   * @returns The module's cache, the scope's resolved provider, or `undefined` with no registry.
+   */
+  private sourceOf(scope: CacheScope): IRedisReaderSource | undefined {
+    return scope.connection === undefined
+      ? this.cache
+      : this.connections?.connectionOf(scope).source
+  }
+
+  /**
+   * Gives the client a scope is read through.
+   *
+   * @param scope - A declared scope.
+   * @returns The guarded client of the scope's connection, the cache module's by default.
+   * @throws {CacheException} `INVALID_SCOPE` when the scope names a connection and this service was
+   *   built without the registry that resolves it, so it never reads another connection's keys.
+   */
+  private clientOf(scope: CacheScope): IRedisReader {
+    const source = this.sourceOf(scope)
+    if (source === undefined) {
+      throw new CacheException(CACHE_ERROR_CODES.INVALID_SCOPE, { reason: 'connection_unresolved' })
+    }
+    return guardClient(source.getClient())
+  }
+
+  /**
+   * Gives the client for a `SCAN`, refusing a cluster's.
+   *
+   * @param scope - A declared scope.
+   * @returns The guarded client.
+   * @throws {CacheException} `UNSUPPORTED_IN_CLUSTER` for a dedicated connection that is a cluster.
+   */
+  private scanClientOf(scope: CacheScope): IRedisReader {
+    const client = this.clientOf(scope)
+    if (scope.connection !== undefined && isClusterClient(client)) {
+      throw new CacheException(CACHE_ERROR_CODES.UNSUPPORTED_IN_CLUSTER, { operation: 'scan' })
+    }
+    return client
   }
 
   /**

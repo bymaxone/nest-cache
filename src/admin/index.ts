@@ -25,10 +25,10 @@ export type { BymaxCacheAdminModuleAsyncOptions } from './bymax-cache-admin.modu
 export { CacheStatusService } from './services/cache-status.service'
 export type { ICacheProbe } from './services/cache-status.service'
 export { CacheAdminService } from './services/cache-admin.service'
-export type { ListKeysOptions } from './services/cache-admin.service'
+export type { CountKeysOptions, ListKeysOptions } from './services/cache-admin.service'
 
 // Scope model + helpers
-export type { CacheScope } from './interfaces/cache-scope.interface'
+export type { CacheScope, ListedScope } from './interfaces/cache-scope.interface'
 export { findScope, isKeyInScope, readScopePattern, validateScopes } from './config/validate-scopes'
 export { resolveAdminOptions } from './config/resolved-admin-options'
 export type { ResolvedAdminOptions } from './config/resolved-admin-options'
@@ -59,6 +59,7 @@ export type {
 export { parseInfoFields, readRedisStats } from './utils/parse-info'
 export type {
   BgsaveStatus,
+  KeyspaceDatabase,
   MaxMemory,
   RedisStats,
   ReplicationRole
@@ -69,12 +70,24 @@ export { readKeyTtl, readKeyType, readSizeBytes } from './utils/read-replies'
 export type {
   KeyDetail,
   KeyEntry,
+  KeyExpiryFilter,
   KeyTtl,
+  KeyTypeFilter,
+  KeyspaceFilters,
   KeyspacePage,
   RedisKeyType,
   RevealResult,
-  RevealedValue
+  RevealedValue,
+  ScopeCount
 } from './types/keyspace.types'
+
+// Audit
+export type {
+  CacheAdminActor,
+  CacheAdminAuditEvent,
+  CacheAdminRevealContext,
+  ICacheAdminAuditSink
+} from './interfaces/audit.interface'
 
 // Injection token
 export { BYMAX_CACHE_ADMIN_OPTIONS } from './bymax-cache-admin.constants'

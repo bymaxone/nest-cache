@@ -289,3 +289,52 @@ describe('readRedisStats', () => {
     expect(stats.replication.connectedReplicas).toBe(15)
   })
 })
+
+describe('readRedisStats keyspace', () => {
+  it('reads one entry per database line, in the order published', () => {
+    const stats = readRedisStats(
+      info(['db3:keys=5,expires=2,avg_ttl=1500', 'db0:keys=1,expires=0,avg_ttl=0']),
+      READ_AT
+    )
+
+    expect(stats.keyspace).toEqual([
+      { db: 3, keys: 5, expires: 2, avgTtlMs: 1500 },
+      { db: 0, keys: 1, expires: 0, avgTtlMs: 0 }
+    ])
+  })
+
+  it('is empty when the server publishes no database line', () => {
+    expect(readRedisStats(info(['redis_version:8.10.0']), READ_AT).keyspace).toEqual([])
+  })
+
+  it('reports a figure the line lacks, or that is not a number, as null and never 0', () => {
+    const stats = readRedisStats(info(['db1:keys=4,expires=,avg_ttl=abc']), READ_AT)
+
+    expect(stats.keyspace).toEqual([{ db: 1, keys: 4, expires: null, avgTtlMs: null }])
+  })
+
+  it('reads a figure by exact name, not by prefix', () => {
+    const stats = readRedisStats(info(['db2:subexpires=9,keys=1']), READ_AT)
+
+    expect(stats.keyspace).toEqual([{ db: 2, keys: 1, expires: null, avgTtlMs: null }])
+  })
+
+  it('reads a database index of more than one digit', () => {
+    expect(readRedisStats(info(['db12:keys=3']), READ_AT).keyspace[0]?.db).toBe(12)
+  })
+
+  it('reports a blank figure as null and never 0', () => {
+    const stats = readRedisStats(info(['db1:keys= ,expires=1']), READ_AT)
+
+    expect(stats.keyspace).toEqual([{ db: 1, keys: null, expires: 1, avgTtlMs: null }])
+  })
+
+  it('ignores fields that only look like a database', () => {
+    const stats = readRedisStats(
+      info(['dbx:keys=1', 'db:keys=1', 'db1x:keys=1', 'xdb1:keys=1']),
+      READ_AT
+    )
+
+    expect(stats.keyspace).toEqual([])
+  })
+})

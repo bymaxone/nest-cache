@@ -75,5 +75,17 @@ export const CACHE_ERROR_MESSAGES: ReadonlyMap<CacheErrorCode, string> = new Map
   [
     CACHE_ERROR_CODES.INVALID_OPTIONS,
     'A configuration option has a value the library cannot honour.'
+  ],
+  [
+    CACHE_ERROR_CODES.INVALID_QUERY,
+    'An administration listing was asked for a type or an expiry outside the closed set it accepts.'
+  ],
+  [
+    CACHE_ERROR_CODES.AUDIT_ACTOR_REQUIRED,
+    'Reveals are audited and the call named no actor, so nothing was read.'
+  ],
+  [
+    CACHE_ERROR_CODES.AUDIT_FAILED,
+    'A reveal could not be recorded by the audit sink, so the value was discarded.'
   ]
 ])

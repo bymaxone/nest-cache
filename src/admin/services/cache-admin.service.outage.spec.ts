@@ -35,6 +35,8 @@ const failingReader = (error: Error): { reader: IRedisReader; commands: () => nu
     smembers: fail,
     lrange: fail,
     call: fail,
+    ping: async () => await fail(),
+    info: async () => await fail(),
     pipeline: () => {
       commands += 1
       return {

@@ -109,5 +109,22 @@ export interface CacheConfig {
     readonly host: string | null
     readonly port: number | null
     readonly isTls: boolean
+    /**
+     * The configured database index: from the connection `url` path, else `connection.db`, else
+     * `0`. `null` in cluster mode, which has a single database, or when the block cannot be read.
+     */
+    readonly db: number | null
+  }
+  /** The limits this surface runs under, so a console can explain what it shows. */
+  readonly admin: {
+    readonly scanLimit: number
+    readonly scanRoundsLimit: number
+    readonly commandBatchLimit: number
+    readonly revealLimit: number
+    readonly revealStringLimit: number
+    readonly degradedAboveMs: number
+    readonly probeTimeoutMs: number
+    /** Whether an audit sink records every reveal. */
+    readonly isRevealAudited: boolean
   }
 }

@@ -17,6 +17,7 @@
  */
 import type {
   BgsaveStatus,
+  KeyspaceDatabase,
   MaxMemory,
   RedisStats,
   ReplicationRole
@@ -191,6 +192,48 @@ function role(fields: ReadonlyMap<string, string>): ReplicationRole {
   return text(fields, 'role') === WIRE_REPLICA_ROLE ? 'replica' : 'master'
 }
 
+/** A database line's name: `db` and the index, nothing else. */
+const DATABASE_FIELD = /^db(\d+)$/
+
+/**
+ * Reads one figure of a database line, `keys=2,expires=1,avg_ttl=0`.
+ *
+ * @param line - The text after `dbN:`.
+ * @param name - The figure's name.
+ * @returns The figure, or `null` when the line lacks it or it is not a number.
+ */
+function figure(line: string, name: string): number | null {
+  const pair = line.split(',').find((part) => part.startsWith(`${name}=`))
+  if (pair === undefined) {
+    return null
+  }
+  const raw = pair.slice(name.length + 1).trim()
+  const value = Number(raw)
+  return raw !== '' && Number.isFinite(value) ? value : null
+}
+
+/**
+ * Reads every database line of `INFO keyspace`.
+ *
+ * @param fields - The parsed fields.
+ * @returns One entry per `dbN` line, in the order the server published them.
+ */
+function readKeyspace(fields: ReadonlyMap<string, string>): KeyspaceDatabase[] {
+  const databases: KeyspaceDatabase[] = []
+  for (const [name, line] of fields) {
+    const index = DATABASE_FIELD.exec(name)?.[1]
+    if (index !== undefined) {
+      databases.push({
+        db: Number(index),
+        keys: figure(line, 'keys'),
+        expires: figure(line, 'expires'),
+        avgTtlMs: figure(line, 'avg_ttl')
+      })
+    }
+  }
+  return databases
+}
+
 /**
  * Turns `INFO` text into a typed reading.
  *
@@ -239,6 +282,7 @@ export function readRedisStats(infoText: string, readAt: Date): RedisStats {
     replication: {
       role: role(fields),
       connectedReplicas: num(fields, 'connected_slaves')
-    }
+    },
+    keyspace: readKeyspace(fields)
   }
 }

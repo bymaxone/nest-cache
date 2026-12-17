@@ -4,6 +4,7 @@
  * Layer: admin. The application declares which keyspaces exist and how patient
  * this deployment is; the library owns everything else.
  */
+import type { ICacheAdminAuditSink } from './audit.interface'
 import type { CacheScope } from './cache-scope.interface'
 
 /** Consumer-supplied options for `BymaxCacheAdminModule`. */
@@ -30,6 +31,12 @@ export interface BymaxCacheAdminModuleOptions {
   revealLimit?: number
   /** Most UTF-16 units one revealed string value carries; a surrogate pair is never split. Default: 4096. */
   revealStringLimit?: number
+  /**
+   * Where reveals are recorded. With a sink configured, a reveal that cannot be recorded is
+   * refused: the value is discarded and the call fails with `AUDIT_FAILED`. Omitted: reveals are
+   * not recorded and `revealValue` ignores its `context`.
+   */
+  audit?: ICacheAdminAuditSink
   /** Register the module globally. Default: `false` — an admin surface is wired where it is used. */
   isGlobal?: boolean
 }

@@ -58,6 +58,7 @@ export class FakeReader implements IRedisReader {
   readonly calls: string[][] = []
   private scanIndex = 0
   readonly scanCursors: string[] = [] // the cursor each SCAN was issued with
+  readonly scanArgs: (string | number | undefined)[][] = [] // every argument of each SCAN, in order
 
   constructor(
     private readonly scans: readonly ScanStep[] = [['0', []]],
@@ -73,15 +74,25 @@ export class FakeReader implements IRedisReader {
     } = {}
   ) {}
 
-  async scan(cursor: string): Promise<[string, string[]]> {
+  async scan(
+    cursor: string,
+    ...rest: (string | number | undefined)[]
+  ): Promise<[string, string[]]> {
     // A scan that never ends would starve the microtask queue instead of failing a test.
     if (this.scanIndex >= 1_000) {
       throw new Error('runaway scan')
     }
     this.scanCursors.push(cursor)
+    this.scanArgs.push([cursor, ...rest])
     const step = this.scans[Math.min(this.scanIndex, this.scans.length - 1)]
     this.scanIndex += 1
     return [step![0], step![1]]
+  }
+  async ping(): Promise<string> {
+    return 'PONG'
+  }
+  async info(): Promise<string> {
+    return ''
   }
   pipeline(): IRedisPipeline {
     const pipe = new FakePipeline(this.replies.pipelineReplies ?? [])

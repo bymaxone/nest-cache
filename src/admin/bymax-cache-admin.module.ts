@@ -21,6 +21,7 @@ import { pinned } from '@bymax-one/nest-cache'
 import { BYMAX_CACHE_ADMIN_OPTIONS } from './bymax-cache-admin.constants'
 import { resolveAdminOptions } from './config/resolved-admin-options'
 import type { BymaxCacheAdminModuleOptions } from './interfaces/admin-module-options.interface'
+import { AdminConnectionRegistry } from './services/admin-connection-registry'
 import { CacheAdminService } from './services/cache-admin.service'
 import { CacheStatusService } from './services/cache-status.service'
 
@@ -45,7 +46,7 @@ export interface BymaxCacheAdminModuleAsyncOptions {
 }
 
 /** The services and exports both wiring paths share. */
-const ADMIN_SERVICES = [CacheStatusService, CacheAdminService]
+const ADMIN_SERVICES = [AdminConnectionRegistry, CacheStatusService, CacheAdminService]
 
 /** Read-only administration for `@bymax-one/nest-cache`. */
 @Module({})
