@@ -7,6 +7,8 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-16
+
 ### Added
 
 - The `@bymax-one/nest-cache/rate-limit` subpath: `RedisRateLimitStore`, a Redis store that implements `IRateLimitStore` of `@bymax-one/nest-core`, with `rateLimitScope`, `RATE_LIMIT_KEY_PREFIX`, `RATE_LIMIT_SCOPE_ID` and `RATE_LIMIT_HIT_SCRIPT`. `hit` is one atomic script over a counter key and a block key that share a Redis Cluster hash tag; a block lasts `max(blockMs, time left in the window)`; a counter that lost its expiry gets one on its next hit; `clear` removes both keys. The store runs on `CacheService.eval` and reports a hit to `events.onOperation` as `rateLimitHit` and a clear as `rateLimitClear`. The constructor refuses a namespace that contains `{` or `}` with `cache.invalid_options`. The subpath holds no runtime reference to `@bymax-one/nest-core`.
@@ -1419,7 +1421,8 @@ type or export moved.
 - Published with npm OIDC provenance — no long-lived tokens
 - Zero direct runtime dependencies (`dependencies: {}`) — `ioredis` and NestJS via peer deps
 
-[Unreleased]: https://github.com/bymaxone/nest-cache/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-cache/compare/v1.6.1...HEAD
+[1.6.1]: https://github.com/bymaxone/nest-cache/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/bymaxone/nest-cache/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/bymaxone/nest-cache/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/bymaxone/nest-cache/compare/v1.3.3...v1.4.0
