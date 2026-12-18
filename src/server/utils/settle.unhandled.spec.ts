@@ -105,15 +105,20 @@ describe('a rejection handed to the promise helpers is handled', () => {
   it('settleWithin handles the work before the promise check refuses', async () => {
     // The check runs before settleWithin's first await, so the planted `then` is needed only for that call and
     // is gone before anything is returned: an array resolved with it in place would never settle.
-    const seen = await unhandledDuring(() => {
+    const refusals: unknown[] = []
+    const seen = await unhandledDuring(async () => {
       Object.defineProperty(Array.prototype, 'then', { value: () => undefined, configurable: true })
+      let call: Promise<unknown>
       try {
-        return settleWithin(bare(), 50)
+        call = settleWithin(bare(), 50)
       } finally {
         Reflect.deleteProperty(Array.prototype, 'then')
       }
+      await call.catch((error: unknown) => refusals.push(error))
     })
     expect(seen).toEqual([])
+    expect(refusals).toHaveLength(1)
+    expect(refusals[0]).toMatchObject({ code: 'cache.invalid_options' })
   })
 
   it('settleWithin handles a rejection of the work', async () => {
@@ -122,7 +127,13 @@ describe('a rejection handed to the promise helpers is handled', () => {
 
   it('settleWithin handles the rejection of work it refuses to pin', async () => {
     const frozen = frozenRejection()
-    expect(await unhandledDuring(() => settleWithin(frozen, 50))).toEqual([])
+    const refusals: unknown[] = []
+    const seen = await unhandledDuring(async () => {
+      await settleWithin(frozen, 50).catch((error: unknown) => refusals.push(error))
+    })
+    expect(seen).toEqual([])
+    expect(refusals).toHaveLength(1)
+    expect(refusals[0]).toMatchObject({ code: 'cache.invalid_options' })
   })
 
   it('absorbCall handles a rejection of the call', async () => {
