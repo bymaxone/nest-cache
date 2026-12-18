@@ -175,8 +175,7 @@ proof that it does.
 ## Runtime errors in `settle.ts` — 2026-12-18 (#357)
 
 The full run on `ff49f78` (run 49959867574) ended 22 mutants as runtime errors, which Stryker leaves
-out of the score. Twelve of them are in `src/server/utils/settle.ts` (lines 48, 62, 73-75, 154, 219, 220, 276,
-283, 285), so a score of 100.00 said nothing about them.
+out of the score. Some of them are in `src/server/utils/settle.ts`, so a score of 100.00 said nothing about them.
 
 **What they are.** Each drops a rejection handler, a pin or a prototype check. The rejection that
 nobody handles then reaches the Stryker runner as an error of the run (an `ECONNRESET` raised from a
@@ -186,10 +185,10 @@ mutant is detected but classified `RuntimeError`.
 **What was measured.**
 
 - Under plain Jest, each of them fails the suite: with `ignoreRejection` emptied, `jest src/server`
-  fails `settle.unhandled.spec.ts` and three other specs.
+  fails `settle.unhandled.spec.ts` and other specs.
 - `settle.unhandled.spec.ts` (new) catches them deterministically. It installs its own
   `unhandledRejection` listener, so a dropped handler fails the one test instead of ending the run.
-  Twenty hand-applied mutants of `settle.ts` (the descriptor of `OWN_CONSTRUCTOR`, `pinConstructor`,
+  Hand-applied mutants of `settle.ts` (the descriptor of `OWN_CONSTRUCTOR`, `pinConstructor`,
   `watch`, `ignoreRejection`, `onRejection`, the `settleWithin` handler order and `isNativePromise`)
   each turn it red, and the file is restored byte-identical after each one.
 - Under Stryker the same mutants still end as runtime errors: 17 on `d7f64c4` before the spec, 15
