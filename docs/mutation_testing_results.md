@@ -171,3 +171,32 @@ suppression directives at all.**
 Eight of the run-1 fixes were verified by hand-mutating the source and confirming the suite goes
 red, then restoring byte-identical — a test written to kill a mutant is worth only as much as the
 proof that it does.
+
+## Runtime errors in `settle.ts` — 2026-12-18 (#357)
+
+The full run on `ff49f78` (run 49959867574) ended 22 mutants as runtime errors, which Stryker leaves
+out of the score. Some of them are in `src/server/utils/settle.ts`, so a score of 100.00 said nothing about them.
+
+**What they are.** Each drops a rejection handler, a pin or a prototype check. The rejection that
+nobody handles then reaches the Stryker runner as an error of the run (an `ECONNRESET` raised from a
+timer, a `CacheException` from a library guard, or a runner crash), not as a failed test, so the
+mutant is detected but classified `RuntimeError`.
+
+**What was measured.**
+
+- Under plain Jest, each of them fails the suite: with `ignoreRejection` emptied, `jest src/server`
+  fails `settle.unhandled.spec.ts` and other specs.
+- `settle.unhandled.spec.ts` (new) catches them deterministically. It installs its own
+  `unhandledRejection` listener, so a dropped handler fails the one test instead of ending the run.
+  Hand-applied mutants of `settle.ts` (the descriptor of `OWN_CONSTRUCTOR`, `pinConstructor`,
+  `watch`, `ignoreRejection`, `onRejection`, the `settleWithin` handler order and `isNativePromise`)
+  each turn it red, and the file is restored byte-identical after each one.
+- Under Stryker the same mutants still end as runtime errors: 17 on `d7f64c4` before the spec, 15
+  after it. Other specs that reach the mutant first leave the rejection unhandled, and the runner
+  reports that one before this spec runs. A Stryker-only `unhandledRejection` listener in a Jest setup
+  file lowered the count to 13 and was not kept: it did not remove
+  the class and added a second place that decides what an unhandled rejection means.
+
+**What is not claimed.** No mutant is shown equivalent, and no runtime error is shown to be a kill by
+Stryker. The runtime errors are detected by the suite and not scored by the runner, and the workflow
+should keep `runtime-errors` at `warn` until the runner can report them as kills.
