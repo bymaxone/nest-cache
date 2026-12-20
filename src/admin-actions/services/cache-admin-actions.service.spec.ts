@@ -92,6 +92,7 @@ describe('deleteKey', () => {
     ],
     ['a key outside the scope', 'app', 'other:a', CACHE_ERROR_CODES.KEY_NOT_IN_SCOPE],
     ['an ill-formed key', 'app', 'app:\ud800', CACHE_ERROR_CODES.INVALID_KEY],
+    // The cast feeds a value the type forbids on purpose: the service must refuse it at run time.
     ['a key that is not a string', 'app', 5 as unknown as string, CACHE_ERROR_CODES.INVALID_KEY]
   ])('refuses %s before it writes or audits', async (_name, scopeId, key, code) => {
     const { service, store, sink } = world(['app:a', 'app:secret:a'])

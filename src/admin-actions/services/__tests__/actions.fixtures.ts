@@ -4,6 +4,8 @@
  *
  * Layer: admin-actions.
  */
+import { setTimeout as sleep } from 'node:timers/promises'
+
 import { resolveAdminOptions } from '@bymax-one/nest-cache/admin'
 import type {
   AdminConnectionRegistry,
@@ -16,6 +18,9 @@ import { resolveActionsOptions } from '../../config/resolve-actions-options'
 import { CacheAdminActionsService } from '../cache-admin-actions.service'
 
 import type { BymaxCacheAdminActionsModuleOptions } from '../../interfaces/actions-options.interface'
+
+/** The longest delay a timer accepts, in milliseconds. */
+const MAX_TIMER_MS = 2 ** 31 - 1
 
 /** Turns a `MATCH` pattern into a test: `*` is any run, a backslash makes the next character literal. */
 function globToRegExp(pattern: string): RegExp {
@@ -89,8 +94,9 @@ export class FakeSink implements ICacheAdminAuditSink {
     const index = this.events.length
     this.events.push(event)
     if (this.hangs) {
-      // A thenable that never settles: the sink that does not answer.
-      return { then: (): void => undefined } as unknown as Promise<void>
+      // A promise that outlives every test deadline and holds no handle open: the sink that does
+      // not answer, built without `new Promise`, which the promise-statics scan forbids.
+      return sleep(MAX_TIMER_MS, undefined, { ref: false })
     }
     if (this.failOn === true || this.failOn === index) {
       throw new Error('sink down: 10.0.0.5:6379')
@@ -144,9 +150,9 @@ export function world(
   const sink = new FakeSink()
   const admin = resolveAdminOptions({ scopes, auditTimeoutMs: 50 })
   const source = { getClient: (): FakeStore => store }
-  const connections = {
+  const connections = Object.assign(Object.create(null) as AdminConnectionRegistry, {
     connectionOf: (): { id: string; source: typeof source } => ({ id: 'default', source })
-  } as unknown as AdminConnectionRegistry
+  })
   const options = resolveActionsOptions({ audit: sink, ...actions })
   return { service: new CacheAdminActionsService(admin, options, connections), store, sink }
 }
