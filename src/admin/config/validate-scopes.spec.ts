@@ -246,6 +246,40 @@ describe('isKeyInScope', () => {
   })
 })
 
+describe('validateScopes isWritable', () => {
+  const base = { id: 'a', label: 'A', pattern: 'a:*', isReadable: true, origin: 'o' }
+
+  const refusal = (scopes: unknown): { option: string } => {
+    try {
+      validateScopes(scopes as never)
+    } catch (error) {
+      return (error as { getResponse(): { error: { details: { option: string } } } }).getResponse()
+        .error.details
+    }
+    throw new Error('expected a refusal')
+  }
+
+  it.each([true, false])('keeps isWritable %s apart from isReadable', (isWritable) => {
+    const [kept] = validateScopes([{ ...base, isReadable: !isWritable, isWritable }])
+
+    expect(kept).toMatchObject({ isReadable: !isWritable, isWritable })
+  })
+
+  it('leaves isWritable absent when the scope does not declare it', () => {
+    const [kept] = validateScopes([base])
+
+    expect('isWritable' in kept!).toBe(false)
+  })
+
+  it.each([
+    ['a string', 'yes'],
+    ['a number', 1],
+    ['null', null]
+  ])('refuses %s as isWritable', (_name, isWritable) => {
+    expect(refusal([{ ...base, isWritable }])).toMatchObject({ option: 'scopes[0].isWritable' })
+  })
+})
+
 describe('validateScopes connection', () => {
   const base = { id: 'a', label: 'A', pattern: 'a:*', isReadable: true, origin: 'o' }
   const TOKEN = Symbol('conn')

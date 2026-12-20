@@ -87,5 +87,13 @@ export const CACHE_ERROR_MESSAGES: ReadonlyMap<CacheErrorCode, string> = new Map
   [
     CACHE_ERROR_CODES.AUDIT_FAILED,
     'A reveal could not be recorded by the audit sink, so the value was discarded.'
+  ],
+  [
+    CACHE_ERROR_CODES.AUDIT_UNAVAILABLE,
+    'Removals are audited and no audit sink is bound, so nothing was removed.'
+  ],
+  [
+    CACHE_ERROR_CODES.SCOPE_NOT_WRITABLE,
+    'This administration scope does not allow removals; nothing was removed.'
   ]
 ])

@@ -178,6 +178,19 @@ function assertPattern(at: string, pattern: string): void {
 }
 
 /**
+ * Refuses an `isWritable` that is declared and is not a boolean.
+ *
+ * @param at - The scope's position, as the host writes it (`scopes[1]`).
+ * @param isWritable - The declared value, as the host wrote it.
+ * @throws {CacheException} `INVALID_SCOPE`.
+ */
+function assertWritable(at: string, isWritable: unknown): void {
+  if (isWritable !== undefined && typeof isWritable !== 'boolean') {
+    refuseAdminOption(`${at}.isWritable`, 'must be a boolean', isWritable)
+  }
+}
+
+/**
  * Validates an administration scope allowlist and returns a frozen copy.
  *
  * Every rule here closes a way the allowlist could authorise more than it
@@ -226,6 +239,7 @@ export function validateScopes(scopes: readonly CacheScope[]): readonly CacheSco
     }
     assertPattern(at, scope.pattern)
     seen.push(scope.id)
+    assertWritable(at, scope.isWritable)
     validated.push(
       Object.freeze({
         id: scope.id,
@@ -233,6 +247,7 @@ export function validateScopes(scopes: readonly CacheScope[]): readonly CacheSco
         pattern: scope.pattern,
         isReadable: scope.isReadable,
         origin: scope.origin,
+        ...(scope.isWritable === undefined ? {} : { isWritable: scope.isWritable }),
         ...readConnection(at, scope, labels)
       })
     )

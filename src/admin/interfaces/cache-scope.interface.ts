@@ -49,6 +49,15 @@ export interface CacheScope {
    */
   readonly isReadable: boolean
   /**
+   * Whether `./admin-actions` may remove keys from this scope. Defaults to `false`, and is
+   * independent of {@link CacheScope.isReadable}: a scope may hold values nobody may read and still
+   * be safe to invalidate, or be readable and never removable.
+   *
+   * A key that falls under several scopes is removable only when every scope that covers it on the
+   * same connection is writable; a scope that is not writable wins.
+   */
+  readonly isWritable?: boolean
+  /**
    * Why this keyspace exists, in the application's own words.
    *
    * Rendered **verbatim**, as plain text — the library imposes no length limit

@@ -242,6 +242,7 @@ export class CacheAdminService {
       pattern: scope.pattern,
       isReadable: scope.isReadable,
       origin: scope.origin,
+      ...(scope.isWritable === undefined ? {} : { isWritable: scope.isWritable }),
       ...(scope.connectionLabel === undefined ? {} : { connectionLabel: scope.connectionLabel }),
       connectionId: scope.connectionLabel ?? DEFAULT_CONNECTION_ID
     }))

@@ -1296,6 +1296,8 @@ export class CacheException extends HttpException {
 | `cache.invalid_query`                | 400  | `./admin`: a `type` or `expiry` filter is not one of the accepted values                                                                                                                                                                                                                                                              |
 | `cache.audit_actor_required`         | 400  | `./admin`: `revealValue` with an audit sink configured and no actor `id`                                                                                                                                                                                                                                                              |
 | `cache.audit_failed`                 | 503  | `./admin`: the audit sink could not record a reveal; the value is discarded                                                                                                                                                                                                                                                           |
+| `cache.audit_unavailable`            | 503  | `/admin-actions`: no audit sink is bound, so nothing was removed                                                                                                                                                                                                                                                                      |
+| `cache.scope_not_writable`           | 409  | `/admin-actions`: the scope does not allow removals (`isWritable`), or a key falls under a scope that does not                                                                                                                                                                                                                        |
 | `cache.scope_not_found`              | 404  | `./admin`: no scope is declared under the given id                                                                                                                                                                                                                                                                                    |
 | `cache.scope_not_readable`           | 500  | Reserved, never thrown today: the library does not throw it; `revealValue` returns `status: 'withheld'` instead                                                                                                                                                                                                                       |
 | `cache.key_not_in_scope`             | 404  | `./admin`: the key does not belong to the named scope (decided without a Redis command)                                                                                                                                                                                                                                               |
@@ -1323,6 +1325,8 @@ export const CACHE_ERROR_CODES = {
   INVALID_QUERY: 'cache.invalid_query',
   AUDIT_ACTOR_REQUIRED: 'cache.audit_actor_required',
   AUDIT_FAILED: 'cache.audit_failed',
+  AUDIT_UNAVAILABLE: 'cache.audit_unavailable',
+  SCOPE_NOT_WRITABLE: 'cache.scope_not_writable',
   SCOPE_NOT_FOUND: 'cache.scope_not_found',
   SCOPE_NOT_READABLE: 'cache.scope_not_readable',
   KEY_NOT_IN_SCOPE: 'cache.key_not_in_scope',
