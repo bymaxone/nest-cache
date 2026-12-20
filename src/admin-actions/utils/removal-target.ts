@@ -19,10 +19,11 @@ import type { IRedisEraser } from '../types/removal.types'
 /** A client that can scan and unlink: the whole of what a removal sends. */
 export type RemovalClient = IRedisReader & IRedisEraser
 
-/** A scope that is not writable, with the provider it lives on. */
+/** A scope that is not writable, with the provider and the client it lives on. */
 interface Veto {
   readonly pattern: string
   readonly source: IRedisReaderSource
+  readonly client: unknown
 }
 
 /** Where a removal runs and what may veto a key there. */
@@ -75,10 +76,17 @@ export function resolveTarget(
   }
   const vetoes: Veto[] = scopes
     .filter((scope) => scope !== named && scope.isWritable !== true)
-    .map((scope) => ({ pattern: scope.pattern, source: connections.connectionOf(scope).source }))
+    .map((scope) => {
+      const { source: vetoSource } = connections.connectionOf(scope)
+      return { pattern: scope.pattern, source: vetoSource, client: vetoSource.getClient() }
+    })
+  // Two providers can hand out one client, so the same provider is not the only way to share keys.
   return {
     redis: client,
     isVetoed: (key) =>
-      vetoes.some((veto) => veto.source === source && isKeyInScope(veto.pattern, key))
+      vetoes.some(
+        (veto) =>
+          (veto.source === source || veto.client === client) && isKeyInScope(veto.pattern, key)
+      )
   }
 }

@@ -22,10 +22,11 @@ async function refusedWith(call: () => Promise<unknown>): Promise<string | undef
 
 describe('deleteKey', () => {
   it('removes the key, audits before the write and again after it', async () => {
-    const { service, store, sink } = world(['app:a', 'app:b'])
+    const { service, store, sink, trace } = world(['app:a', 'app:b'])
 
     const result = await service.deleteKey('app', 'app:a', CONTEXT)
 
+    expect(trace).toEqual(['audit:requested', 'UNLINK', 'audit:completed'])
     expect(result).toEqual({ status: 'deleted', scopeId: 'app', key: 'app:a' })
     expect([...store.keys]).toEqual(['app:b'])
     expect(store.commands).toEqual(['UNLINK'])
@@ -256,10 +257,11 @@ describe('invalidatePrefix', () => {
   })
 
   it('audits the request before the first command and the counts after the run', async () => {
-    const { service, sink } = world(['app:a', 'app:secret:t1'])
+    const { service, sink, trace } = world(['app:a', 'app:secret:t1'])
 
     await service.invalidatePrefix('app', {}, CONTEXT)
 
+    expect(trace).toEqual(['audit:requested', 'SCAN', 'UNLINK', 'audit:completed'])
     expect(sink.events).toHaveLength(2)
     expect(sink.events[0]).toMatchObject({
       action: 'invalidate_prefix',

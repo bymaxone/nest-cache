@@ -44,6 +44,8 @@ export class FakeStore {
   readonly keys = new Set<string>()
   /** Every command sent, in order. */
   readonly commands: string[] = []
+  /** One trace shared with the sink, so the order across both can be read. Set by `world`. */
+  trace: string[] = []
   readonly isCluster: boolean | undefined
   private readonly order: string[]
   /** The pattern of each `SCAN`. */
@@ -66,6 +68,7 @@ export class FakeStore {
     ..._rest: (string | number)[]
   ): Promise<[string, string[]]> {
     this.commands.push('SCAN')
+    this.trace.push('SCAN')
     this.patterns.push(pattern)
     const matcher = globToRegExp(pattern)
     // The cursor indexes a frozen order, as a real one stays valid while keys are removed.
@@ -78,6 +81,7 @@ export class FakeStore {
 
   async unlink(...keys: string[]): Promise<number> {
     this.commands.push('UNLINK')
+    this.trace.push('UNLINK')
     return keys.filter((key) => this.keys.delete(key)).length
   }
 }
@@ -85,6 +89,8 @@ export class FakeStore {
 /** A sink that records what it is given, or fails the way a test says. */
 export class FakeSink implements ICacheAdminAuditSink {
   readonly events: CacheAdminAuditEvent[] = []
+  /** One trace shared with the store, so the order across both can be read. Set by `world`. */
+  trace: string[] = []
   /** Throws on the call with this index (0-based), or on every call when `true`. */
   failOn: number | true | undefined
   /** Never answers on every call, when set. */
@@ -93,6 +99,7 @@ export class FakeSink implements ICacheAdminAuditSink {
   record(event: CacheAdminAuditEvent): void | Promise<void> {
     const index = this.events.length
     this.events.push(event)
+    this.trace.push(`audit:${'phase' in event ? event.phase : event.action}`)
     if (this.hangs) {
       // A promise that outlives every test deadline and holds no handle open: the sink that does
       // not answer, built without `new Promise`, which the promise-statics scan forbids.
@@ -138,6 +145,8 @@ export interface World {
   service: CacheAdminActionsService
   store: FakeStore
   sink: FakeSink
+  /** Every store command and sink event, in the order they happened. */
+  trace: readonly string[]
 }
 
 /** Builds the service over one store, with every scope on the cache module's own connection. */
@@ -148,11 +157,14 @@ export function world(
   store = new FakeStore(keys)
 ): World {
   const sink = new FakeSink()
+  const trace: string[] = []
+  store.trace = trace
+  sink.trace = trace
   const admin = resolveAdminOptions({ scopes, auditTimeoutMs: 50 })
   const source = { getClient: (): FakeStore => store }
   const connections = Object.assign(Object.create(null) as AdminConnectionRegistry, {
     connectionOf: (): { id: string; source: typeof source } => ({ id: 'default', source })
   })
   const options = resolveActionsOptions({ audit: sink, ...actions })
-  return { service: new CacheAdminActionsService(admin, options, connections), store, sink }
+  return { service: new CacheAdminActionsService(admin, options, connections), store, sink, trace }
 }
