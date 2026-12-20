@@ -95,9 +95,25 @@ const ROOT = pkg.root
 // It includes 265 B for the capability contributor: the metadata marker a host reads, the closed list of
 // four names, the per-mode enabled flags, and the frozen contribution built once at construction with the
 // package version the build writes in.
+// The server entry is now 23 938 B (measured 23 908): the two new error codes `audit_unavailable`
+// and `scope_not_writable` (code strings, fixed messages and status mapping) add 57 B over 23 851.
+// The admin entry is now 8 718 B (measured 8 688): the bounded audit record (`recordBounded`, the
+// `auditTimeoutMs` race and its default), `CacheScope.isWritable` with its validation, and the
+// implementation helpers the removal subpath imports (`scanScope`, `requireActor`, the connection
+// registry) add 193 B over 8 495.
+// The admin-actions entry (3 045 B, measured 3 015) is the removal service (`deleteKey`,
+// `invalidatePrefix`, the sweep with its round and batch bounds), the glob escape and the
+// sub-prefix and cursor validation, the per-key deny-wins check on the resolved connection, the
+// module and its option resolution; it imports the server and admin entries by package name, so
+// neither carries any of it.
 const BUDGETS = [
-  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 23_851 },
-  { name: 'admin (administration surface)', path: 'dist/admin/index.mjs', brotli: 8_495 },
+  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 23_938 },
+  { name: 'admin (administration surface)', path: 'dist/admin/index.mjs', brotli: 8_718 },
+  {
+    name: 'admin-actions (scoped removal)',
+    path: 'dist/admin-actions/index.mjs',
+    brotli: 3_045
+  },
   {
     name: 'observability (operations, health, logs)',
     path: 'dist/observability/index.mjs',

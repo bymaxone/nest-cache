@@ -189,6 +189,24 @@ describe('invalidatePrefix', () => {
     expect(store.keys.has('app:b:1')).toBe(true)
   })
 
+  it('matches a scope prefix holding glob characters literally, never widening it', async () => {
+    const scope = {
+      id: 'odd',
+      label: 'Odd',
+      pattern: 'a]b^c-d:*',
+      isReadable: true,
+      isWritable: true,
+      origin: 'o'
+    }
+    const { service, store } = world(['a]b^c-d:1', 'a]bXc-d:2', 'aXb^c-d:3'], {}, [scope])
+
+    const page = await service.invalidatePrefix('odd', {}, CONTEXT)
+
+    expect(page).toMatchObject({ removedCount: 1 })
+    expect(store.patterns.every((pattern) => pattern === 'a\\]b\\^c\\-d:*')).toBe(true)
+    expect([...store.keys].sort()).toEqual(['aXb^c-d:3', 'a]bXc-d:2'])
+  })
+
   it('skips keys a protected scope also covers, and counts them', async () => {
     const { service, store } = world(['app:a', 'app:secret:t1', 'app:secret:t2'])
 
