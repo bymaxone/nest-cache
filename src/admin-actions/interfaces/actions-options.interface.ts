@@ -20,6 +20,15 @@ export interface BymaxCacheAdminActionsModuleOptions {
    * 1 to 10 000. Default 100.
    */
   invalidateRoundsLimit?: number
+  /**
+   * Asserts that no two providers behind the administration scopes reach the same Redis server and
+   * database. By default a scope that is not writable vetoes its keys on every connection, because
+   * two clients can point at one keyspace and nothing can tell. With `true` a key is vetoed only by
+   * a scope served by the same provider or client. If the assertion is false, a key a non-writable
+   * scope protects becomes deletable through a writable scope on the other provider. Default
+   * `false`.
+   */
+  areConnectionsDisjoint?: boolean
   /** Register globally. Default `false`. */
   isGlobal?: boolean
 }
@@ -29,5 +38,6 @@ export interface ResolvedActionsOptions {
   readonly audit: ICacheAdminAuditSink
   readonly unlinkBatchLimit: number
   readonly invalidateRoundsLimit: number
+  readonly areConnectionsDisjoint: boolean
   readonly isGlobal: boolean
 }

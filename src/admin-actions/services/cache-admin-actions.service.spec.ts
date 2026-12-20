@@ -113,6 +113,28 @@ describe('deleteKey', () => {
     expect(sink.events).toEqual([])
   })
 
+  it('lets a protected scope on another client win unless the connections are declared disjoint', async () => {
+    const apart = new Map([['app-secrets', new FakeStore()]])
+    const shared = world(['app:secret:token'], {}, SCOPES, undefined, apart)
+    const disjoint = world(
+      ['app:secret:token'],
+      { areConnectionsDisjoint: true },
+      SCOPES,
+      undefined,
+      apart
+    )
+
+    const refused = await refusedWith(() =>
+      shared.service.deleteKey('app', 'app:secret:token', CONTEXT)
+    )
+    const removed = await disjoint.service.deleteKey('app', 'app:secret:token', CONTEXT)
+
+    expect(refused).toBe(CACHE_ERROR_CODES.SCOPE_NOT_WRITABLE)
+    expect(shared.store.keys.has('app:secret:token')).toBe(true)
+    expect(removed).toMatchObject({ status: 'deleted' })
+    expect(disjoint.store.keys.has('app:secret:token')).toBe(false)
+  })
+
   it('treats a scope that omits isWritable as not writable', async () => {
     const scopes = [{ ...SCOPES[0]!, isWritable: undefined }] as never
     const { service } = world(['app:a'], {}, scopes)

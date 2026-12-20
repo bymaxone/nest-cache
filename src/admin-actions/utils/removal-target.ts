@@ -2,8 +2,10 @@
  * The connection a removal runs on, and the scopes that may veto a key on it.
  *
  * Layer: admin-actions. A key can fall under several scopes. A removal is allowed only when every
- * scope that covers it on the same Redis is writable, so naming a broad writable scope never
- * reaches into a protected region nested inside it.
+ * scope that covers it is writable, so naming a broad writable scope never reaches into a protected
+ * region nested inside it. Two connections can reach one Redis keyspace without sharing a provider
+ * or a client object, and nothing here can tell, so a scope that is not writable vetoes the key
+ * whichever connection it names, unless the host declares its connections disjoint.
  */
 import { CACHE_ERROR_CODES, CacheException } from '@bymax-one/nest-cache'
 import { isClusterClient, isKeyInScope } from '@bymax-one/nest-cache/admin'
@@ -54,6 +56,8 @@ function canUnlink(client: IRedisReader): client is RemovalClient {
  * @param scopes - Every declared scope.
  * @param named - The scope the caller named.
  * @param operation - The operation, reported when a cluster is refused.
+ * @param areConnectionsDisjoint - The host's declaration that connections never share a keyspace;
+ *   only then does a scope on another provider and another client leave the key alone.
  * @returns The client and the veto test.
  * @throws {CacheException} `INVALID_SCOPE` for an unresolved connection or a client that cannot
  *   unlink; `UNSUPPORTED_IN_CLUSTER` for a cluster.
@@ -62,7 +66,8 @@ export function resolveTarget(
   connections: Pick<AdminConnectionRegistry, 'connectionOf'>,
   scopes: readonly CacheScope[],
   named: CacheScope,
-  operation: string
+  operation: string,
+  areConnectionsDisjoint: boolean
 ): RemovalTarget {
   const { source } = connections.connectionOf(named)
   const client = source.getClient()
@@ -80,13 +85,10 @@ export function resolveTarget(
       const { source: vetoSource } = connections.connectionOf(scope)
       return { pattern: scope.pattern, source: vetoSource, connection: vetoSource.getClient() }
     })
-  // Two providers can hand out one client, so the same provider is not the only way to share keys.
+  const isShared = (veto: Veto): boolean =>
+    !areConnectionsDisjoint || veto.source === source || veto.connection === client
   return {
     redis: client,
-    isVetoed: (key) =>
-      vetoes.some(
-        (veto) =>
-          (veto.source === source || veto.connection === client) && isKeyInScope(veto.pattern, key)
-      )
+    isVetoed: (key) => vetoes.some((veto) => isShared(veto) && isKeyInScope(veto.pattern, key))
   }
 }

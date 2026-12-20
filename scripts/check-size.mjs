@@ -100,10 +100,10 @@ const ROOT = pkg.root
 // The admin entry also carries `CacheScope.isWritable` with its validation, the `auditTimeoutMs` race
 // and its default, and the implementation helpers the removal subpath imports (`scanScope`,
 // `requireActor`, the connection registry).
-// The admin-actions entry (3 045 B budget, measured 3 015) is the removal service (`deleteKey`,
+// The admin-actions entry (3 118 B budget, measured 3 088) is the removal service (`deleteKey`,
 // `invalidatePrefix`, the sweep with its round and batch bounds), the glob escape, the sub-prefix
-// and cursor validation, the per-key deny-wins check on the resolved connection, and the module
-// with its option resolution; it imports the server and admin entries by package name, so neither
+// and cursor validation, the per-key deny-wins check (applied on every connection unless the host
+// declares them disjoint), and the module with its option resolution; it imports the server and admin entries by package name, so neither
 // carries any of it.
 const BUDGETS = [
   { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 23_938 },
@@ -111,7 +111,7 @@ const BUDGETS = [
   {
     name: 'admin-actions (scoped removal)',
     path: 'dist/admin-actions/index.mjs',
-    brotli: 3_045
+    brotli: 3_118
   },
   {
     name: 'observability (operations, health, logs)',

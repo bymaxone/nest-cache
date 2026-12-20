@@ -1766,7 +1766,7 @@ Scoped, audited removal. Kept apart from `./admin` so that the read-only guarant
 
 ### 19.1 Wiring
 
-`BymaxCacheAdminActionsModule.forRoot(options)` / `forRootAsync(...)`. Not global by default. Needs `BymaxCacheAdminModule` resolvable, since the scopes, their connections and `auditTimeoutMs` come from it. Options: `audit` (required), `unlinkBatchLimit` (default 100, at most 10 000), `invalidateRoundsLimit` (default 100, at most 10 000), `isGlobal`. A missing sink stops the boot with `cache.audit_unavailable` (503); a limit out of range stops it with `cache.invalid_scope`.
+`BymaxCacheAdminActionsModule.forRoot(options)` / `forRootAsync(...)`. Not global by default. Needs `BymaxCacheAdminModule` resolvable, since the scopes, their connections and `auditTimeoutMs` come from it. Options: `audit` (required), `unlinkBatchLimit` (default 100, at most 10 000), `invalidateRoundsLimit` (default 100, at most 10 000), `areConnectionsDisjoint` (default `false`), `isGlobal`. A missing sink stops the boot with `cache.audit_unavailable` (503); a limit out of range stops it with `cache.invalid_scope`.
 
 ### 19.2 Operations
 
@@ -1783,7 +1783,7 @@ Order of refusal, each before any Redis command: sink bound (`cache.audit_unavai
 1. **Audit before write.** The `requested` event is recorded (bounded by `auditTimeoutMs`) before the first `UNLINK`; a sink that throws or times out ends the call with `cache.audit_failed` and nothing is removed. The `completed` event, absent from a dry run, is best effort: its failure is logged with fixed text only.
 2. **Bounded.** One call runs at most `invalidateRoundsLimit` `SCAN` rounds with `COUNT = unlinkBatchLimit` and sends `UNLINK` in batches of at most `unlinkBatchLimit` keys. `cursor` resumes.
 3. **Exact `MATCH`.** The scope's prefix and the `subPrefix` are escaped (`* ? [ ] \ ^ -`); a `subPrefix` may hold none of `* ? [ ] \` and is 1 to 256 characters. Every key returned is re-checked against the scope and the prefix before it is removed.
-4. **Deny wins, per key, on the resolved connection.** A key is removed only when every scope that covers it and resolves to the same connection source is writable. A dry run reports the same `skippedCount`.
+4. **Deny wins, per key, on every connection.** A key is removed only when every scope that covers it is writable, whichever connection the scope names, because two clients can reach one server and database and nothing can tell. The option `areConnectionsDisjoint` (default `false`) declares that no two connections share a keyspace; a key is then vetoed only by a scope on the same provider or client. A dry run reports the same `skippedCount`.
 5. **No fallback.** A scope whose connection cannot be resolved fails like `./admin`; the default client is never used in its place.
 6. **One write.** `UNLINK`. `pnpm check:admin-actions-commands` runs the rules of `check:admin-readonly` over `src/admin-actions` with `--allow=unlink`.
 

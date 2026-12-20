@@ -27,6 +27,7 @@ describe('resolveActionsOptions', () => {
       audit,
       unlinkBatchLimit: 100,
       invalidateRoundsLimit: 100,
+      areConnectionsDisjoint: false,
       isGlobal: false
     })
   })
@@ -36,12 +37,14 @@ describe('resolveActionsOptions', () => {
       audit,
       unlinkBatchLimit: 7,
       invalidateRoundsLimit: 9,
+      areConnectionsDisjoint: true,
       isGlobal: true
     })
 
     expect(resolved).toMatchObject({
       unlinkBatchLimit: 7,
       invalidateRoundsLimit: 9,
+      areConnectionsDisjoint: true,
       isGlobal: true
     })
     expect(Object.isFrozen(resolved)).toBe(true)

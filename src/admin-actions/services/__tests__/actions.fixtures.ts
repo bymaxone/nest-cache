@@ -149,21 +149,31 @@ export interface World {
   trace: readonly string[]
 }
 
-/** Builds the service over one store, with every scope on the cache module's own connection. */
+/**
+ * Builds the service over one store, with every scope on the cache module's own connection unless
+ * `apart` gives a scope a store of its own.
+ */
 export function world(
   keys: readonly string[],
   actions: Partial<BymaxCacheAdminActionsModuleOptions> = {},
   scopes: readonly CacheScope[] = SCOPES,
-  store = new FakeStore(keys)
+  store = new FakeStore(keys),
+  apart: ReadonlyMap<string, FakeStore> = new Map()
 ): World {
   const sink = new FakeSink()
   const trace: string[] = []
   store.trace = trace
   sink.trace = trace
   const admin = resolveAdminOptions({ scopes, auditTimeoutMs: 50 })
-  const source = { getClient: (): FakeStore => store }
+  const sourceOf = (scope: CacheScope): { getClient: () => FakeStore } => {
+    const own = apart.get(scope.id) ?? store
+    return { getClient: (): FakeStore => own }
+  }
   const connections = Object.assign(Object.create(null) as AdminConnectionRegistry, {
-    connectionOf: (): { id: string; source: typeof source } => ({ id: 'default', source })
+    connectionOf: (scope: CacheScope): { id: string; source: { getClient: () => FakeStore } } => ({
+      id: 'default',
+      source: sourceOf(scope)
+    })
   })
   const options = resolveActionsOptions({ audit: sink, ...actions })
   return { service: new CacheAdminActionsService(admin, options, connections), store, sink, trace }

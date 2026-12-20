@@ -106,7 +106,13 @@ export class CacheAdminActionsService {
     if (!isKeyInScope(scope.pattern, key)) {
       throw new CacheException(CACHE_ERROR_CODES.KEY_NOT_IN_SCOPE, { scopeId: scope.id, key })
     }
-    const target = resolveTarget(this.connections, this.admin.scopes, scope, 'deleteKey')
+    const target = resolveTarget(
+      this.connections,
+      this.admin.scopes,
+      scope,
+      'deleteKey',
+      this.options.areConnectionsDisjoint
+    )
     if (target.isVetoed(key)) {
       throw new CacheException(CACHE_ERROR_CODES.SCOPE_NOT_WRITABLE, { scopeId: scope.id, key })
     }
@@ -140,7 +146,13 @@ export class CacheAdminActionsService {
     const actor = requireActor(context)
     const scope = this.writableScope(scopeId)
     const { prefix, pattern, cursor, isDryRun } = readInvalidation(scope, invalidation)
-    const target = resolveTarget(this.connections, this.admin.scopes, scope, 'invalidatePrefix')
+    const target = resolveTarget(
+      this.connections,
+      this.admin.scopes,
+      scope,
+      'invalidatePrefix',
+      this.options.areConnectionsDisjoint
+    )
     const plan: Plan = { actor, scope, target }
     const base = {
       action: 'invalidate_prefix',

@@ -58,6 +58,7 @@ export function resolveActionsOptions(
     audit: options.audit,
     unlinkBatchLimit: options.unlinkBatchLimit ?? DEFAULT_UNLINK_BATCH_LIMIT,
     invalidateRoundsLimit: options.invalidateRoundsLimit ?? DEFAULT_INVALIDATE_ROUNDS_LIMIT,
+    areConnectionsDisjoint: options.areConnectionsDisjoint ?? false,
     isGlobal: options.isGlobal ?? false
   }
   requireLimit('unlinkBatchLimit', resolved.unlinkBatchLimit, MAX_UNLINK_BATCH_LIMIT)

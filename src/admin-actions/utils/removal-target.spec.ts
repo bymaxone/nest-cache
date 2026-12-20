@@ -39,37 +39,62 @@ function registryOf(
 }
 
 describe('resolveTarget vetoes', () => {
-  it('vetoes a protected scope that lives behind a different provider of the same client', () => {
+  it('vetoes a protected scope behind another provider of the same client', () => {
     const client = new FakeStore()
     const registry = registryOf({
       app: { getClient: (): FakeStore => client },
       secrets: { getClient: (): FakeStore => client }
     })
 
-    const target = resolveTarget(registry, [WRITABLE, PROTECTED], WRITABLE, 'deleteKey')
+    const target = resolveTarget(registry, [WRITABLE, PROTECTED], WRITABLE, 'deleteKey', false)
 
     expect(target.isVetoed('app:secret:token')).toBe(true)
     expect(target.isVetoed('app:other')).toBe(false)
   })
 
-  it('does not veto a protected scope that lives on another client', () => {
+  it('vetoes a protected scope on a separate client object by default', () => {
+    // Two clients can reach one server and database, which object identity cannot show.
     const registry = registryOf({
       app: { getClient: (): FakeStore => new FakeStore() },
       secrets: { getClient: (): FakeStore => new FakeStore() }
     })
 
-    const target = resolveTarget(registry, [WRITABLE, PROTECTED], WRITABLE, 'deleteKey')
+    const target = resolveTarget(registry, [WRITABLE, PROTECTED], WRITABLE, 'deleteKey', false)
+
+    expect(target.isVetoed('app:secret:token')).toBe(true)
+    expect(target.isVetoed('app:other')).toBe(false)
+  })
+
+  it('leaves a key alone when the host declares the connections disjoint', () => {
+    const registry = registryOf({
+      app: { getClient: (): FakeStore => new FakeStore() },
+      secrets: { getClient: (): FakeStore => new FakeStore() }
+    })
+
+    const target = resolveTarget(registry, [WRITABLE, PROTECTED], WRITABLE, 'deleteKey', true)
 
     expect(target.isVetoed('app:secret:token')).toBe(false)
   })
 
-  it('vetoes a protected scope that shares the very same provider', () => {
+  it('still vetoes the same provider and the same client when connections are declared disjoint', () => {
     const store = new FakeStore()
-    const provider = { getClient: (): FakeStore => store }
-    const registry = registryOf({ app: provider, secrets: provider })
+    const same = { getClient: (): FakeStore => store }
+    const sameProvider = registryOf({ app: same, secrets: same })
+    const sameClient = registryOf({
+      app: { getClient: (): FakeStore => store },
+      secrets: { getClient: (): FakeStore => store }
+    })
 
-    const target = resolveTarget(registry, [WRITABLE, PROTECTED], WRITABLE, 'deleteKey')
+    const byProvider = resolveTarget(
+      sameProvider,
+      [WRITABLE, PROTECTED],
+      WRITABLE,
+      'deleteKey',
+      true
+    )
+    const byClient = resolveTarget(sameClient, [WRITABLE, PROTECTED], WRITABLE, 'deleteKey', true)
 
-    expect(target.isVetoed('app:secret:token')).toBe(true)
+    expect(byProvider.isVetoed('app:secret:token')).toBe(true)
+    expect(byClient.isVetoed('app:secret:token')).toBe(true)
   })
 })
