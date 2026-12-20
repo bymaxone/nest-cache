@@ -185,3 +185,29 @@ describe('resolveTarget vetoes by writability', () => {
     expect(byNeither.isVetoed('app:secret:a')).toBe(false)
   })
 })
+
+describe('resolveTarget on a client that prefixes its keys', () => {
+  const withOptions = (options: unknown): FakeStore => Object.assign(new FakeStore(), { options })
+  const refusal = (client: FakeStore): unknown => {
+    const registry = registryOf({ app: { getClient: (): FakeStore => client } })
+    try {
+      resolveTarget(registry, [WRITABLE], WRITABLE, 'deleteKey', false)
+    } catch (error) {
+      return (error as { details?: unknown }).details
+    }
+    return undefined
+  }
+
+  it('refuses a client whose keyPrefix is not empty', () => {
+    expect(refusal(withOptions({ keyPrefix: 'P:' }))).toEqual({
+      reason: 'connection_has_key_prefix'
+    })
+  })
+
+  it('accepts an empty keyPrefix, a missing one and options that are not an object', () => {
+    expect(refusal(withOptions({ keyPrefix: '' }))).toBeUndefined()
+    expect(refusal(withOptions({}))).toBeUndefined()
+    expect(refusal(withOptions(null))).toBeUndefined()
+    expect(refusal(withOptions('P:'))).toBeUndefined()
+  })
+})

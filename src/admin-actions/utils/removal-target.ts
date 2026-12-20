@@ -47,6 +47,22 @@ function canUnlink(client: IRedisReader): client is RemovalClient {
 }
 
 /**
+ * Whether a client rewrites every key it sends, as an ioredis client built with `keyPrefix` does.
+ *
+ * `SCAN` returns the stored names, so a removal that scanned through such a client would send each
+ * name back to be prefixed a second time and `UNLINK` a different key than the one it listed.
+ *
+ * @param client - A client a source handed out.
+ * @returns `true` when it carries a non-empty `keyPrefix`.
+ */
+function hasKeyPrefix(client: RemovalClient): boolean {
+  const options: unknown = Reflect.get(client, 'options')
+  const prefix: unknown =
+    typeof options === 'object' && options !== null ? Reflect.get(options, 'keyPrefix') : undefined
+  return typeof prefix === 'string' && prefix.length > 0
+}
+
+/**
  * Resolves the connection of a scope and the scopes that veto keys on it.
  *
  * Nothing falls back to the cache module's own connection: a scope that names a connection the
@@ -60,7 +76,7 @@ function canUnlink(client: IRedisReader): client is RemovalClient {
  *   only then does a scope on another provider and another client leave the key alone.
  * @returns The client and the veto test.
  * @throws {CacheException} `INVALID_SCOPE` for an unresolved connection or a client that cannot
- *   unlink; `UNSUPPORTED_IN_CLUSTER` for a cluster.
+ *   unlink or that prefixes every key; `UNSUPPORTED_IN_CLUSTER` for a cluster.
  */
 export function resolveTarget(
   connections: Pick<AdminConnectionRegistry, 'connectionOf'>,
@@ -77,6 +93,11 @@ export function resolveTarget(
   if (!canUnlink(client)) {
     throw new CacheException(CACHE_ERROR_CODES.INVALID_SCOPE, {
       reason: 'connection_cannot_unlink'
+    })
+  }
+  if (hasKeyPrefix(client)) {
+    throw new CacheException(CACHE_ERROR_CODES.INVALID_SCOPE, {
+      reason: 'connection_has_key_prefix'
     })
   }
   const vetoes: Veto[] = scopes
