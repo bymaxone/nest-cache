@@ -4,7 +4,7 @@
  * Layer: admin. Kept apart from the service so the rule reads in one place: a value leaves the
  * store only after the sink has accepted the event that says it did.
  */
-import { CACHE_ERROR_CODES, CacheException, pinned } from '@bymax-one/nest-cache'
+import { CACHE_ERROR_CODES, CacheException } from '@bymax-one/nest-cache'
 
 import type {
   CacheAdminActor,
@@ -13,6 +13,7 @@ import type {
   ICacheAdminAuditSink
 } from '../interfaces/audit.interface'
 import type { RevealResult } from '../types/keyspace.types'
+import { recordBounded } from './audit-record'
 
 /**
  * Reads the actor a reveal names, refusing a call that names none.
@@ -46,7 +47,7 @@ export function requireActor(
 /**
  * Records a reveal and releases its result only when the record was accepted.
  *
- * A `revealed` outcome is fail-closed: a sink that throws or rejects discards the value and ends
+ * A `revealed` outcome is fail-closed: a sink that throws, rejects or does not answer in time discards the value and ends
  * the call with `AUDIT_FAILED`, the sink's own error on `cause` and never in the body. A `withheld`
  * or `missing` outcome moved no value, so a failing sink does not turn the answer into an error.
  *
@@ -54,14 +55,16 @@ export function requireActor(
  * @param actor - Who asked.
  * @param scopeId - The scope the caller named.
  * @param result - What the read produced.
+ * @param timeoutMs - How long to wait for the sink (`auditTimeoutMs`).
  * @returns `result`, unchanged.
- * @throws {CacheException} `AUDIT_FAILED` for a revealed value the sink did not accept.
+ * @throws {CacheException} `AUDIT_FAILED` for a revealed value the sink did not accept in time.
  */
 export async function recordReveal(
   sink: ICacheAdminAuditSink,
   actor: CacheAdminActor,
   scopeId: string,
-  result: RevealResult
+  result: RevealResult,
+  timeoutMs: number
 ): Promise<RevealResult> {
   // Built from named fields, never spread from `result`: the value must not be able to reach the sink.
   const event: CacheAdminAuditEvent = {
@@ -73,7 +76,7 @@ export async function recordReveal(
     outcome: result.status
   }
   try {
-    await pinned(sink.record(event))
+    await recordBounded(sink, event, timeoutMs)
   } catch (cause) {
     if (result.status === 'revealed') {
       throw new CacheException(CACHE_ERROR_CODES.AUDIT_FAILED, undefined, undefined, cause)

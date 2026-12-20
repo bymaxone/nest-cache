@@ -146,6 +146,7 @@ describe('threshold refusals', () => {
   const OPTIONS = [
     'degradedAboveMs',
     'probeTimeoutMs',
+    'auditTimeoutMs',
     'scanLimit',
     'scanRoundsLimit',
     'commandBatchLimit',

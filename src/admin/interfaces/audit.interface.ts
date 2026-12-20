@@ -36,7 +36,8 @@ export interface CacheAdminAuditEvent {
 /** Where reveals are recorded. */
 export interface ICacheAdminAuditSink {
   /**
-   * Records one event. For a `revealed` outcome a throw or a rejection discards the value and ends
+   * Records one event, within `auditTimeoutMs`. For a `revealed` outcome a throw, a rejection or no
+   * answer in time discards the value and ends
    * the call with `AUDIT_FAILED`; for `withheld` and `missing`, where no value left the store, it
    * is swallowed.
    *

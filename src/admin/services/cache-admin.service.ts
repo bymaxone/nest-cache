@@ -391,7 +391,13 @@ export class CacheAdminService {
       return await this.revealUnaudited(scopeId, key)
     }
     const actor = requireActor(context)
-    return await recordReveal(sink, actor, scopeId, await this.revealUnaudited(scopeId, key))
+    return await recordReveal(
+      sink,
+      actor,
+      scopeId,
+      await this.revealUnaudited(scopeId, key),
+      this.options.auditTimeoutMs
+    )
   }
 
   /**

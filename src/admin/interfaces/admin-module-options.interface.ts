@@ -18,6 +18,11 @@ export interface BymaxCacheAdminModuleOptions {
   degradedAboveMs?: number
   /** How long a health probe waits before reporting `down`. Default: 2000 ms. */
   probeTimeoutMs?: number
+  /**
+   * How long the audit sink may take to record an event before the call it guards is refused with
+   * `AUDIT_FAILED`. A whole number of milliseconds from 1 to 2^31-1. Default: 5000 ms.
+   */
+  auditTimeoutMs?: number
   /** Most keys one listing reads before reporting the page incomplete. Default: 500. */
   scanLimit?: number
   /**

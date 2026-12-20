@@ -94,6 +94,7 @@ export { BYMAX_CACHE_ADMIN_OPTIONS } from './bymax-cache-admin.constants'
 
 // Defaults, exported so a consumer can document what it did not override
 export {
+  DEFAULT_AUDIT_TIMEOUT_MS,
   DEFAULT_COMMAND_BATCH_LIMIT,
   DEFAULT_DEGRADED_ABOVE_MS,
   DEFAULT_PROBE_TIMEOUT_MS,

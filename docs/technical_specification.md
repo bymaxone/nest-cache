@@ -1697,6 +1697,7 @@ export class HealthController {
 | `scopes`            | `readonly CacheScope[]` | —       | Required, non-empty. The keyspaces this deployment exposes                                                        |
 | `degradedAboveMs`   | `number`                | `250`   | Round trip above which health reports `degraded`                                                                  |
 | `probeTimeoutMs`    | `number`                | `2000`  | How long a health probe waits before reporting `down`                                                             |
+| `auditTimeoutMs`    | `number`                | `5000`  | How long the audit sink may take to record an event before the call is refused with `cache.audit_failed`          |
 | `scanLimit`         | `number`                | `500`   | Most keys one listing reads before reporting the page incomplete                                                  |
 | `scanRoundsLimit`   | `number`                | `100`   | Most `SCAN` round trips one listing request makes before it returns a cursor; a whole number from 1 to 10 000     |
 | `commandBatchLimit` | `number`                | `100`   | Most commands one pipeline flush sends; a flush always carries at least one key, so a lower limit may be exceeded |

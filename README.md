@@ -821,6 +821,7 @@ await this.admin.revealValue('auth', 'auth:sess:1')  // { status: 'withheld', or
 | `scopes`            | `readonly CacheScope[]` | —       | The keyspaces this deployment exposes; required                                                             |
 | `degradedAboveMs`   | `number`                | `250`   | Probe latency above which `health()` reports `degraded`                                                     |
 | `probeTimeoutMs`    | `number`                | `2000`  | How long `health()` waits for `PING` before reporting `down`                                                |
+| `auditTimeoutMs`    | `number`                | `5000`  | How long the audit sink may take to record an event before the call is refused with `cache.audit_failed`    |
 | `scanLimit`         | `number`                | `500`   | Entries one `listKeys` page may carry (a page can slightly exceed it)                                       |
 | `scanRoundsLimit`   | `number`                | `100`   | `SCAN` round trips one `listKeys` request makes before it returns a cursor (a whole number, 1 to 10 000)    |
 | `commandBatchLimit` | `number`                | `100`   | Commands in one pipeline batch                                                                              |
@@ -847,7 +848,7 @@ Readings that would carry two meanings are unions, not nullables: `maxmemory` is
 
 ### Auditing reveals
 
-With `audit: { record(event) }` configured, `revealValue(scope, key, { actor: { id, tenantId? } })` requires the actor and records one `CacheAdminAuditEvent` per reveal: who, which scope and key, and the outcome (`revealed`, `withheld` or `missing`). The event never carries the value. A reveal the sink cannot record is **not returned**: the call fails with `cache.audit_failed` (503) and the value is discarded; a call without an actor fails with `cache.audit_actor_required` (400). Withheld and missing outcomes do not fail on a sink error. The actor `id` is stored by your sink, so use an opaque identifier, not an email address. The context is a `CacheAdminRevealContext` holding a `CacheAdminActor`. Without a sink the call behaves as before and the context is ignored.
+With `audit: { record(event) }` configured, `revealValue(scope, key, { actor: { id, tenantId? } })` requires the actor and records one `CacheAdminAuditEvent` per reveal: who, which scope and key, and the outcome (`revealed`, `withheld` or `missing`). The event never carries the value. A reveal the sink cannot record is **not returned**: the call fails with `cache.audit_failed` (503) and the value is discarded; a call without an actor, with an actor `id` that is not a non-empty string, or with a `tenantId` that is present and not a string fails with `cache.audit_actor_required` (400). A sink that does not answer within `auditTimeoutMs` (5000 ms by default) counts as one that cannot record: a revealed value is discarded and the call fails with `cache.audit_failed`. Withheld and missing outcomes do not fail on a sink error. The actor `id` is stored by your sink, so use an opaque identifier, not an email address. The context is a `CacheAdminRevealContext` holding a `CacheAdminActor`. Without a sink the call behaves as before and the context is ignored.
 
 ### Keys on another Redis
 

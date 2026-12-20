@@ -14,7 +14,6 @@ import {
   CacheService,
   DEFAULT_REDIS_PORT,
   guardClient,
-  settleWithin,
   pinned
 } from '@bymax-one/nest-cache'
 import type { ISerializer, ResolvedOptions } from '@bymax-one/nest-cache'
@@ -25,6 +24,7 @@ import type { IRedisReader } from '../interfaces/redis-reader.interface'
 import type { CacheConfig, CacheHealth, CacheMode, CacheProbe } from '../types/cache-health.types'
 import type { RedisStats } from '../types/redis-stats.types'
 import { readRedisStats } from '../utils/parse-info'
+import { DEADLINE, raceDeadline } from '../utils/race-deadline'
 import {
   AdminConnectionRegistry,
   DEFAULT_CONNECTION_ID,
@@ -51,33 +51,6 @@ const SCAN_UNSUPPORTED_MODE: CacheMode = 'cluster'
 
 /** The URL scheme that means the transport is encrypted. */
 const TLS_PROTOCOL = 'rediss:'
-
-/** Resolves when the probe's deadline passes, distinguishable from any reply. */
-const PROBE_TIMEOUT = Symbol('probe-timeout')
-
-/**
- * Waits for a probe, at most `timeoutMs`.
- *
- * Resolves to {@link PROBE_TIMEOUT} rather than rejecting, so a deadline is not
- * signalled through the same channel as a connection failure: the two produce
- * different `reason`s and must not be recovered by inspecting an error. The wait
- * goes through the library's guarded settlement, never `Promise.race`, so a
- * replaced built-in cannot turn a failed or late probe into a reply.
- *
- * @param work - The in-flight probe.
- * @param timeoutMs - How long to wait.
- * @returns The probe's value, or the timeout marker.
- * @throws The probe's own rejection, or the refusal of the promise guard.
- */
-async function raceDeadline<T>(
-  work: Promise<T>,
-  timeoutMs: number
-): Promise<T | typeof PROBE_TIMEOUT> {
-  const settlement = await pinned(settleWithin(work, timeoutMs))
-  if (settlement.kind === 'error') throw settlement.error
-  // `settleWithin` asserts the intrinsics last, and only microtasks run between that check and this return.
-  return settlement.kind === 'timeout' ? PROBE_TIMEOUT : (settlement.value as T)
-}
 
 /**
  * Reads a driver's syscall code from a thrown value.
@@ -346,13 +319,13 @@ export class CacheStatusService {
    */
   private async probe(target: ICacheProbe): Promise<CacheProbe> {
     const started = performance.now()
-    let reply: string | typeof PROBE_TIMEOUT
+    let reply: string | typeof DEADLINE
     try {
       reply = await pinned(raceDeadline(target.ping(), this.adminOptions.probeTimeoutMs))
     } catch (error) {
       return { status: 'down', reason: 'error', code: readErrorCode(error) }
     }
-    if (reply === PROBE_TIMEOUT) {
+    if (reply === DEADLINE) {
       return { status: 'down', reason: 'timeout', code: null }
     }
     if (reply !== PONG) {
