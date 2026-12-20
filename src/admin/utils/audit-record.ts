@@ -28,6 +28,8 @@ async function invoke(sink: ICacheAdminAuditSink, event: CacheAdminAuditEvent): 
  * @param timeoutMs - How long to wait for the sink.
  * @throws {CacheException} `AUDIT_FAILED` when the sink does not answer in time. A sink that throws
  *   or rejects in time is rethrown as it threw, for the caller to wrap.
+ *
+ * @deprecated Implementation helper; will leave the public surface in 2.0.0. Do not depend on it.
  */
 export async function recordBounded(
   sink: ICacheAdminAuditSink,

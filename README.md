@@ -92,6 +92,7 @@ One package, several entry points — import only what your app needs:
 | ----------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------: |
 | **Server**        | `@bymax-one/nest-cache`               | `BymaxCacheModule`, `CacheService`, `PubSubService`, `ScriptManagerService`, DI tokens, `CacheException`                                                                  |                             NestJS 12, ioredis 6, reflect-metadata                             |
 | **Admin**         | `@bymax-one/nest-cache/admin`         | Read-only administration — health, `INFO` statistics, keyspace listing, key inspection, value reveal                                                                      |                             NestJS 12, ioredis 6, the server entry                             |
+| **Admin actions** | `@bymax-one/nest-cache/admin-actions` | Scoped, audited removal — delete one key or invalidate a prefix a bounded page at a time, only in scopes you declare `isWritable`                                         |                   NestJS 12, ioredis 6, the server entry, the `/admin` entry                   |
 | **Observability** | `@bymax-one/nest-cache/observability` | Connection-lifecycle, operation, Pub/Sub backlog and drop metrics, a readiness indicator and the library's log events, through `@bymax-one/nest-core` and the Nest logger | NestJS 12, the server entry, optional peers `@bymax-one/nest-core` and `@prometheus-io/client` |
 | **Idempotency**   | `@bymax-one/nest-cache/idempotency`   | `RedisIdempotencyStore`, a Redis store for HTTP idempotency keys that implements `IIdempotencyStore` of `@bymax-one/nest-core`                                            |      NestJS 12, ioredis 6, the server entry; `@bymax-one/nest-core` `^1.8.4` (types only)      |
 | **Rate limit**    | `@bymax-one/nest-cache/rate-limit`    | `RedisRateLimitStore`, a Redis store for rate-limit counters and blocks that implements `IRateLimitStore` of `@bymax-one/nest-core`                                       |      NestJS 12, ioredis 6, the server entry; `@bymax-one/nest-core` `^1.8.4` (types only)      |
@@ -100,10 +101,12 @@ One package, several entry points — import only what your app needs:
 ```
 shared (zero deps)
      ↑
-  server  ←  admin
+  server  ←  admin  ←  admin-actions
      ↑
           observability
 ```
+
+`/admin-actions` is the only entry that removes keys on behalf of an operator, and it is a separate entry for the same reason: the read-only surface stays read-only (`pnpm check:admin-readonly`), and the one write the removal entry may send, `UNLINK`, is enforced by `pnpm check:admin-actions-commands`.
 
 `/admin` is a **privileged** surface and is kept out of the main entry on purpose: importing it is a greppable, reviewable act, a consumer who never wires it cannot resolve a reveal service from DI by accident, and it never lands in the main bundle.
 
@@ -915,6 +918,70 @@ Every scan-based operation throws `UNSUPPORTED_IN_CLUSTER`, inherited from `Cach
 
 ---
 
+## 🧹 Scoped removal (`/admin-actions`)
+
+`BymaxCacheAdminActionsModule` removes keys on behalf of an operator, inside the scopes your `/admin` configuration declares. It is **not global by default** and needs `BymaxCacheAdminModule` registered (with `isGlobal: true`, or imported beside it), because it takes its scopes, their connections and the `auditTimeoutMs` from there.
+
+A scope allows removal only when it declares `isWritable: true`. The flag is independent of `isReadable`: a scope can be readable and not writable, writable and withheld, or both. Omitting it means **not writable**.
+
+```ts
+import { Module } from '@nestjs/common'
+import { BymaxCacheAdminModule } from '@bymax-one/nest-cache/admin'
+import { BymaxCacheAdminActionsModule } from '@bymax-one/nest-cache/admin-actions'
+
+@Module({
+  imports: [
+    BymaxCacheAdminModule.forRoot({
+      isGlobal: true,
+      scopes: [
+        {
+          id: 'catalog',
+          label: 'Catalog',
+          pattern: 'catalog:*',
+          isReadable: true,
+          isWritable: true,
+          origin: 'Product pages rebuilt on demand'
+        },
+        {
+          id: 'sessions',
+          label: 'Sessions',
+          pattern: 'session:*',
+          isReadable: false,
+          origin: 'Written by the auth library'
+        }
+      ]
+    }),
+    BymaxCacheAdminActionsModule.forRoot({
+      audit: { record: async (event) => await saveAuditRow(event) }
+    })
+  ]
+})
+export class AdminModule {}
+```
+
+`audit` is **required**: a removal is audited or it does not happen. Without a sink the module refuses to boot with `cache.audit_unavailable` (503).
+
+```ts
+await actions.deleteKey('catalog', 'catalog:42', { actor: { id: 'op-7' } })
+const page = await actions.invalidatePrefix(
+  'catalog',
+  { subPrefix: 'featured:' },
+  { actor: { id: 'op-7' } }
+)
+// page: { scopeId, prefix, removedCount, skippedCount, isComplete, cursor, isDryRun }
+```
+
+- **Audited before it writes.** The `requested` event (`CacheAdminRemovalEvent`, `phase: 'requested'`) is recorded first; a sink that throws or does not answer within `auditTimeoutMs` ends the call with `cache.audit_failed` (503) and removes nothing. A `completed` event with the counts follows; its failure is logged with fixed text and never undoes the removal. A key that was not there answers `status: 'missing'` and is audited too. The actor is required, as for a reveal.
+- **Bounded.** `invalidatePrefix` runs at most `invalidateRoundsLimit` `SCAN` rounds (default 100, at most 10 000) per call and sends `UNLINK` in batches of at most `unlinkBatchLimit` keys (default 100, at most 10 000). When the page is not `isComplete`, call again with `cursor`. Each call is audited as a request of its own.
+- **`subPrefix`** narrows a prefix scope to a region inside it (1–256 characters, no `*`, `?`, `[`, `]` or `\`). The scope's prefix and the `subPrefix` are glob-escaped in the `MATCH` pattern, so neither widens the match.
+- **Deny wins.** A key is removed only when every scope that covers it on the same connection is writable. Naming `app:*` does not reach a key under a non-writable `app:secrets:*`; such keys are counted in `skippedCount` and left in place. A dry run (`isDryRun: true`) reports the same counts and sends no write; it is audited too.
+- **Connections.** A scope that names its own connection is removed on that connection; one that cannot be resolved fails like `/admin` does (`cache.invalid_scope`), and nothing falls back to the default client. A Redis Cluster connection fails with `cache.unsupported_in_cluster`.
+- **Warnings.** Invalidating a scope that another library also writes to — sessions, one-time codes, idempotency claims — removes that library's state. Declare `isWritable` only for keyspaces the application may lose without harm, and put the routes behind your own guard.
+
+`describeConfig()` returns the limits and the ids of the writable scopes. A custom audit sink that read `event.key` and `event.outcome` must now narrow `CacheAdminAuditEvent` on `action`: the type is a union of `CacheAdminRevealEvent` and `CacheAdminRemovalEvent`.
+
+---
+
 ## 🔁 Idempotency store (`/idempotency`)
 
 `RedisIdempotencyStore` implements `IIdempotencyStore` from `@bymax-one/nest-core`, so an application can keep the claims and answers of HTTP idempotency keys in the Redis it already uses for the cache. The subpath needs `@bymax-one/nest-core` `^1.8.4` for the types only, so the bundle holds no runtime reference to it. You bind the store to core's token yourself:
@@ -1227,7 +1294,9 @@ From `@bymax-one/nest-cache/shared` (also re-exported from the main entry): `CAC
 
 From `@bymax-one/nest-cache/admin`: `BymaxCacheAdminModuleOptions` and `BymaxCacheAdminModuleAsyncOptions` (the Options table above), `CacheScope`, `ListKeysOptions`, the result types `CacheHealth`, `CacheConfig`, `CacheMode`, `RedisStats`, `KeyspacePage`, `KeyEntry`, `KeyDetail`, `KeyTtl`, `RevealResult` and `RevealedValue`, the token `BYMAX_CACHE_ADMIN_OPTIONS`, the probe types `CacheProbe`, `CacheProbeUp`, `CacheProbeDegraded`, `CacheProbeDown` and `CacheProbeFailure` (the three states of a `PING`: answered in time, answered slowly, did not answer, and why), the `INFO` field types `BgsaveStatus`, `MaxMemory` and `ReplicationRole`, `AdminReadCommand` (the read commands `IRedisReader.call` may send), and the defaults `DEFAULT_DEGRADED_ABOVE_MS`, `DEFAULT_PROBE_TIMEOUT_MS`, `DEFAULT_SCAN_LIMIT`, `DEFAULT_COMMAND_BATCH_LIMIT`, `DEFAULT_REVEAL_LIMIT`, `DEFAULT_REVEAL_STRING_LIMIT` and `DEFAULT_AUDIT_TIMEOUT_MS`.
 
-The other names `/admin` exports (the scope and `INFO` helpers such as `validateScopes`, `findScope`, `isKeyInScope`, `readScopePattern`, `parseInfoFields`, `readRedisStats`, `readKeyTtl`, `readKeyType` and `readSizeBytes`, `resolveAdminOptions` and `ResolvedAdminOptions`, `ICacheProbe`, and the reader contracts `IRedisReader`, `IRedisReaderSource`, `IRedisPipeline` and `PipelineReply`) are implementation helpers, marked `@deprecated`: they will leave the public surface in 2.0.0, so do not depend on them.
+From `@bymax-one/nest-cache/admin-actions`: `BymaxCacheAdminActionsModule`, `BymaxCacheAdminActionsModuleAsyncOptions`, `BymaxCacheAdminActionsModuleOptions`, `CacheAdminActionsService`, `CacheAdminActionContext`, `DeleteKeyResult`, `InvalidatePrefixOptions`, `InvalidationPage`, `ActionsConfig`, the token `BYMAX_CACHE_ADMIN_ACTIONS_OPTIONS` and the defaults `DEFAULT_UNLINK_BATCH_LIMIT`, `DEFAULT_INVALIDATE_ROUNDS_LIMIT` and `MAX_SUB_PREFIX_LENGTH`.
+
+The other names `/admin` exports (the scope and `INFO` helpers such as `validateScopes`, `findScope`, `isKeyInScope`, `readScopePattern`, `parseInfoFields`, `readRedisStats`, `readKeyTtl`, `readKeyType` and `readSizeBytes`, `resolveAdminOptions` and `ResolvedAdminOptions`, `AdminConnectionRegistry`, `isClusterClient`, `refuseAdminOption`, `recordBounded`, `requireActor`, `SCAN_END_CURSOR`, `scanScope`, `ICacheProbe`, and the reader contracts `IRedisReader`, `IRedisReaderSource`, `IRedisPipeline` and `PipelineReply`) are implementation helpers, marked `@deprecated`: they will leave the public surface in 2.0.0, so do not depend on them.
 
 ---
 
@@ -1276,6 +1345,7 @@ Reliable atomic primitives are in scope; opinionated policies are not. By design
 - ❌ **BullMQ wiring** — [`@bymax-one/nest-queue`](https://github.com/bymaxone/nest-queue) takes this module's `ConnectionManager` client instead (its Mode A, standalone)
 - ❌ **Cache-aside / read-through patterns** — that policy belongs in your repositories, not in the client
 - ❌ **Compression and at-rest encryption** — implement a custom `ISerializer`
+- ❌ **Removal without an audit sink, or outside a scope you declared writable** — `/admin-actions` refuses both
 - ❌ **Tag-based invalidation** — namespaces and prefixes are the invalidation unit
 - ❌ **Redis Streams** — a different consumption model than Pub/Sub; out of scope for this package
 

@@ -25,6 +25,8 @@ import { recordBounded } from './audit-record'
  * @returns The actor.
  * @throws {CacheException} `AUDIT_ACTOR_REQUIRED` when there is no actor, its id is not a
  *   non-empty string, or its `tenantId` is present and not a string.
+ *
+ * @deprecated Implementation helper; will leave the public surface in 2.0.0. Do not depend on it.
  */
 export function requireActor(
   context: Partial<CacheAdminRevealContext> | undefined

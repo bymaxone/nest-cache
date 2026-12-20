@@ -35,6 +35,8 @@ function describeReceived(value: unknown): number | string {
  * @param value - The refused value; only its type, or the number itself, reaches the details.
  * @param bounds - Further fixed details such as the accepted range.
  * @throws {CacheException} Always, with `details` of `reason`, `option`, `received` and `bounds`.
+ *
+ * @deprecated Implementation helper; will leave the public surface in 2.0.0. Do not depend on it.
  */
 export function refuseAdminOption(
   option: string,

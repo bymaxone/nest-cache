@@ -18,7 +18,7 @@ export interface CacheAdminActor {
 }
 
 /** What a recorded reveal says. It never carries the value, a fragment of it, its size or its type. */
-export interface CacheAdminAuditEvent {
+export interface CacheAdminRevealEvent {
   /** The operation recorded. */
   readonly action: 'reveal'
   /** The scope the caller named. */
@@ -32,6 +32,36 @@ export interface CacheAdminAuditEvent {
   /** What the reveal returned: the value, a refusal, or nothing because the key is absent. */
   readonly outcome: 'revealed' | 'withheld' | 'missing'
 }
+
+/**
+ * What a recorded removal says: one event before the first write (`requested`) and, after a real
+ * run, one after it (`completed`) carrying the counts. It never carries a value.
+ */
+export interface CacheAdminRemovalEvent {
+  /** The operation recorded. */
+  readonly action: 'delete_key' | 'invalidate_prefix'
+  /** `requested` is recorded before any write; `completed` after the run, with the counts. */
+  readonly phase: 'requested' | 'completed'
+  /** The scope the caller named. */
+  readonly scopeId: string
+  /** The key a `delete_key` named. */
+  readonly key?: string
+  /** The literal prefix an `invalidate_prefix` removes under: the scope's prefix plus `subPrefix`. */
+  readonly prefix?: string
+  /** Who asked. */
+  readonly actor: CacheAdminActor
+  /** ISO 8601, by the reading host's clock. */
+  readonly at: string
+  /** Whether the request only counted what it would remove. */
+  readonly isDryRun: boolean
+  /** Keys removed; only on a `completed` event. */
+  readonly removedCount?: number
+  /** Keys a scope that is not writable kept; only on a `completed` event. */
+  readonly skippedCount?: number
+}
+
+/** Every event a sink receives; narrow on `action`. */
+export type CacheAdminAuditEvent = CacheAdminRevealEvent | CacheAdminRemovalEvent
 
 /** Where reveals are recorded. */
 export interface ICacheAdminAuditSink {

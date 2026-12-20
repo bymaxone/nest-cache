@@ -27,7 +27,7 @@ const SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(?\s*|(?:\b|_)require\s*\(\s*)(['"])
 const PEERS = ['@bymax-one/nest-core', '@prometheus-io/client']
 
 /** Entries that must not load a peer. */
-const PEER_FREE = ['server', 'admin', 'shared', 'idempotency', 'rate-limit']
+const PEER_FREE = ['server', 'admin', 'admin-actions', 'shared', 'idempotency', 'rate-limit']
 
 /**
  * Whether a specifier names a package or one of its subpaths.
@@ -46,7 +46,15 @@ const isPackage = (specifier, name) => specifier === name || specifier.startsWit
  */
 export function importGraphProblems(distDir) {
   const problems = []
-  const entries = ['server', 'admin', 'shared', 'observability', 'idempotency', 'rate-limit']
+  const entries = [
+    'server',
+    'admin',
+    'admin-actions',
+    'shared',
+    'observability',
+    'idempotency',
+    'rate-limit'
+  ]
   for (const entry of entries) {
     const file = join(distDir, entry, 'index.mjs')
     if (!existsSync(file)) {
@@ -62,9 +70,18 @@ export function importGraphProblems(distDir) {
       if (entry === 'server' && isPackage(specifier, '@bymax-one/nest-cache/admin')) {
         problems.push('server/index.mjs loads the admin subpath')
       }
+      if (
+        (entry === 'server' || entry === 'admin') &&
+        isPackage(specifier, '@bymax-one/nest-cache/admin-actions')
+      ) {
+        problems.push(`${entry}/index.mjs loads the admin-actions subpath`)
+      }
       if (entry === 'shared') {
         problems.push(`shared/index.mjs loads ${specifier}, and it must load no package`)
       }
+    }
+    if (entry !== 'admin-actions' && text.includes('CacheAdminActionsService')) {
+      problems.push(`${entry}/index.mjs has the admin-actions service inlined`)
     }
     if (entry === 'server' && text.includes('CacheAdminService')) {
       problems.push('server/index.mjs has the admin service inlined')

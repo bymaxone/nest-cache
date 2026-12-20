@@ -25,14 +25,14 @@ const roots = []
  * @param files - Relative path to file text.
  * @returns The command's exit status and combined output.
  */
-function run(files) {
+function run(files, extraArgs = []) {
   const root = mkdtempSync(join(tmpdir(), 'admin-readonly-'))
   roots.push(root)
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(root, path)), { recursive: true })
     writeFileSync(join(root, path), text)
   }
-  const result = spawnSync(process.execPath, [SCRIPT, root], { encoding: 'utf8' })
+  const result = spawnSync(process.execPath, [SCRIPT, root, ...extraArgs], { encoding: 'utf8' })
   return { status: result.status, output: `${result.stdout}${result.stderr}` }
 }
 
@@ -513,5 +513,43 @@ describe('admin read-only gate, which files it reads', () => {
 after(() => {
   for (const root of roots) {
     rmSync(root, { recursive: true, force: true })
+  }
+})
+
+describe('admin read-only gate, the one write the removal subpath may issue', () => {
+  const unlinking = {
+    'service.ts':
+      'export async function drop(client: Eraser, key: string) {\n  return await client.unlink(key)\n}\n'
+  }
+
+  // Scenario: `unlink` without an allowance, as `./admin` runs.
+  // Rule: it fails.
+  it('fails unlink by default', () => {
+    const result = run(unlinking)
+    assert.notEqual(result.status, 0, result.output)
+    assert.match(result.output, /unlink/)
+  })
+
+  // Scenario: the same file under `--allow=unlink`, as `./admin-actions` runs.
+  // Rule: it passes.
+  it('passes unlink when it is the allowed write', () => {
+    const result = run(unlinking, ['--allow=unlink'])
+    assert.equal(result.status, 0, result.output)
+  })
+
+  // Scenario: every other write, with `unlink` allowed.
+  // Rule: each still fails, the Buffer twin and the raw `call` included.
+  for (const snippet of [
+    'await client.del(key)',
+    'await client.unlinkBuffer(key)',
+    "await client.call('UNLINK', key)",
+    'await client.flushdb()',
+    'await client.set(key, 1)',
+    'await client.expire(key, 1)'
+  ]) {
+    it(`still fails ${snippet} with unlink allowed`, () => {
+      const result = run(sending(snippet), ['--allow=unlink'])
+      assert.notEqual(result.status, 0, result.output)
+    })
   }
 })

@@ -57,7 +57,8 @@
  * and a rule that no call resolves to a method declared by ioredis would need a type checker.
  *
  * Run as `pnpm check:admin-readonly`, optionally with a directory to read instead of `src/admin`
- * (the tests do); wired into `prepublishOnly` and the CI verify job.
+ * (the tests do). `pnpm check:admin-actions-commands` runs the same rules over `src/admin-actions`
+ * with `--allow=unlink`, the one write that subpath may issue; wired into `prepublishOnly` and the CI verify job.
  */
 
 import { readdirSync, readFileSync } from 'node:fs'
@@ -68,7 +69,17 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const ADMIN_DIR = process.argv[2] ? resolve(process.argv[2]) : join(ROOT, 'src', 'admin')
+const ARGS = process.argv.slice(2)
+const ADMIN_DIR =
+  ARGS[0] && !ARGS[0].startsWith('--') ? resolve(ARGS[0]) : join(ROOT, 'src', 'admin')
+/**
+ * Commands a subpath may use although they write, named on the command line as `--allow=<name>`.
+ * Only `./admin-actions` passes one (`unlink`); each name is allowed alone, never with its `Buffer`
+ * twin, and the allowance covers the member name, not `call('UNLINK')`, which stays refused.
+ */
+const ALLOWED_WRITES = new Set(
+  ARGS.filter((arg) => arg.startsWith('--allow=')).map((arg) => arg.slice(8).toLowerCase())
+)
 
 /** Redis commands that change state. Lowercased; matched against method names. */
 const MUTATING_COMMANDS = new Set([
@@ -257,6 +268,10 @@ for (const set of [MUTATING_COMMANDS, DENIED_MEMBERS]) {
   for (const name of [...set]) {
     set.add(`${name}buffer`)
   }
+}
+
+for (const name of ALLOWED_WRITES) {
+  MUTATING_COMMANDS.delete(name)
 }
 
 /** The subcommand literal a denied member may be called with, where the subpath needs one. */

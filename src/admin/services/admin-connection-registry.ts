@@ -43,7 +43,11 @@ function isReaderSource(value: unknown): value is IRedisReaderSource {
   )
 }
 
-/** Resolves the connections scopes name, once, and answers which one a scope or a label means. */
+/**
+ * Resolves the connections scopes name, once, and answers which one a scope or a label means.
+ *
+ * @deprecated Implementation helper; will leave the public surface in 2.0.0. Do not depend on it.
+ */
 @Injectable()
 export class AdminConnectionRegistry implements OnModuleInit {
   readonly #resolved: { token: unknown; source: IRedisReaderSource }[] = []
@@ -159,6 +163,8 @@ export class AdminConnectionRegistry implements OnModuleInit {
  *
  * @param client - A client a source handed out.
  * @returns `true` when the client says it is a cluster's.
+ *
+ * @deprecated Implementation helper; will leave the public surface in 2.0.0. Do not depend on it.
  */
 export function isClusterClient(client: IRedisReader): boolean {
   return Reflect.get(client, 'isCluster') === true
