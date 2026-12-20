@@ -291,4 +291,14 @@ describe('resolveTarget with a protected scope on a connection that refuses its 
       resolveTarget(registry(broken), [WRITABLE, PROTECTED], WRITABLE, 'deleteKey', true)
     ).toThrow('unrelated')
   })
+
+  it('does not hide a cache failure of another code either', () => {
+    const refused = (): FakeStore => {
+      throw new CacheException(CACHE_ERROR_CODES.INVALID_SCOPE, { reason: 'other' })
+    }
+
+    expect(() =>
+      resolveTarget(registry(refused), [WRITABLE, PROTECTED], WRITABLE, 'deleteKey', true)
+    ).toThrow(expect.objectContaining({ code: CACHE_ERROR_CODES.INVALID_SCOPE }))
+  })
 })
