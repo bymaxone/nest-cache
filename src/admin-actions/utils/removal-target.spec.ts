@@ -204,6 +204,13 @@ describe('resolveTarget on a client that prefixes its keys', () => {
     })
   })
 
+  it('refuses a keyPrefix that is not a string, whatever it holds', () => {
+    expect(refusal(withOptions({ keyPrefix: 5 }))).toEqual({ reason: 'connection_has_key_prefix' })
+    expect(refusal(withOptions({ keyPrefix: null }))).toEqual({
+      reason: 'connection_has_key_prefix'
+    })
+  })
+
   it('accepts an empty keyPrefix, a missing one and options that are not an object', () => {
     expect(refusal(withOptions({ keyPrefix: '' }))).toBeUndefined()
     expect(refusal(withOptions({}))).toBeUndefined()

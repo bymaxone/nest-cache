@@ -53,13 +53,13 @@ function canUnlink(client: IRedisReader): client is RemovalClient {
  * name back to be prefixed a second time and `UNLINK` a different key than the one it listed.
  *
  * @param client - A client a source handed out.
- * @returns `true` when it carries a non-empty `keyPrefix`.
+ * @returns `true` unless `keyPrefix` is absent or the empty string; any other shape is refused.
  */
 function hasKeyPrefix(client: RemovalClient): boolean {
   const options: unknown = Reflect.get(client, 'options')
   const prefix: unknown =
     typeof options === 'object' && options !== null ? Reflect.get(options, 'keyPrefix') : undefined
-  return typeof prefix === 'string' && prefix.length > 0
+  return prefix !== undefined && prefix !== ''
 }
 
 /**
