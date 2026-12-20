@@ -84,4 +84,30 @@ describe('resolveActionsOptions', () => {
     expect(() => resolveActionsOptions({ audit, [option]: ok })).not.toThrow()
     expect(detailsOf({ audit, [option]: tooMany })).toMatchObject({ option, max: ok })
   })
+
+  // A truthy non-boolean would switch off the cross-connection veto, so only a boolean is accepted.
+  it.each([['false'], ['true'], [1], [0], [null], [{}]])(
+    'refuses areConnectionsDisjoint = %s',
+    (value) => {
+      expect(detailsOf({ audit, areConnectionsDisjoint: value as never })).toMatchObject({
+        option: 'areConnectionsDisjoint'
+      })
+    }
+  )
+
+  it.each([[true], [false]])('accepts areConnectionsDisjoint = %s', (value) => {
+    expect(() => resolveActionsOptions({ audit, areConnectionsDisjoint: value })).not.toThrow()
+  })
+
+  it.each([['unlinkBatchLimit'], ['invalidateRoundsLimit']])(
+    'refuses a string for %s',
+    (option) => {
+      expect(detailsOf({ audit, [option]: '5' as never })).toMatchObject({ option })
+    }
+  )
+
+  // A truthy non-boolean such as 'false' would register the module globally.
+  it.each([['false'], ['true'], [1], [0], [null], [{}]])('refuses isGlobal = %s', (value) => {
+    expect(detailsOf({ audit, isGlobal: value as never })).toMatchObject({ option: 'isGlobal' })
+  })
 })

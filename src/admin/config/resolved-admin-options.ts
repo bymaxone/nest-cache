@@ -83,6 +83,20 @@ function readAuditSink(sink: unknown): ICacheAdminAuditSink | undefined {
 }
 
 /**
+ * Reads `isGlobal`: a boolean, or absent for `false`.
+ *
+ * @param value - The configured value, as the host wrote it.
+ * @returns The flag.
+ * @throws {CacheException} `INVALID_SCOPE` when the value is declared and is not a boolean.
+ */
+export function readGlobal(value: unknown): boolean {
+  if (value !== undefined && typeof value !== 'boolean') {
+    refuseAdminOption('isGlobal', 'must be a boolean', value)
+  }
+  return value ?? false
+}
+
+/**
  * Merges administration options with defaults, validates them, and freezes the
  * result.
  *
@@ -107,7 +121,7 @@ export function resolveAdminOptions(
     revealLimit: options.revealLimit ?? DEFAULT_REVEAL_LIMIT,
     revealStringLimit: options.revealStringLimit ?? DEFAULT_REVEAL_STRING_LIMIT,
     audit: readAuditSink(options.audit),
-    isGlobal: options.isGlobal ?? false
+    isGlobal: readGlobal(options.isGlobal)
   }
 
   requirePositiveInteger('degradedAboveMs', resolved.degradedAboveMs)

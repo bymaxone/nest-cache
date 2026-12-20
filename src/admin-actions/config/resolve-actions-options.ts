@@ -36,12 +36,30 @@ function requireLimit(option: string, value: number, max: number): void {
 }
 
 /**
+ * Reads a flag the host wrote: a boolean, or absent for `false`.
+ *
+ * A truthy non-boolean such as the string `'false'` would otherwise be read as `true`.
+ *
+ * @param option - The option name.
+ * @param value - The configured value, as the host wrote it.
+ * @returns The flag.
+ * @throws {CacheException} `INVALID_SCOPE` when the value is declared and is not a boolean.
+ */
+export function readFlag(option: string, value: unknown): boolean {
+  if (value !== undefined && typeof value !== 'boolean') {
+    refuseAdminOption(option, 'must be a boolean', value)
+  }
+  return value ?? false
+}
+
+/**
  * Merges the removal options with their defaults and validates them.
  *
  * @param options - What the host wrote.
  * @returns The frozen options.
  * @throws {CacheException} `AUDIT_UNAVAILABLE` when no sink with a `record` function is bound;
- *   `INVALID_SCOPE` for a limit that is not an integer in range.
+ *   `INVALID_SCOPE` for a limit that is not an integer in range , an
+ *   `areConnectionsDisjoint` that is not a boolean.
  */
 export function resolveActionsOptions(
   options: BymaxCacheAdminActionsModuleOptions
@@ -54,12 +72,14 @@ export function resolveActionsOptions(
   ) {
     throw new CacheException(CACHE_ERROR_CODES.AUDIT_UNAVAILABLE)
   }
+  const disjoint = readFlag('areConnectionsDisjoint', options.areConnectionsDisjoint)
+  const isGlobal = readFlag('isGlobal', options.isGlobal)
   const resolved: ResolvedActionsOptions = {
     audit: options.audit,
     unlinkBatchLimit: options.unlinkBatchLimit ?? DEFAULT_UNLINK_BATCH_LIMIT,
     invalidateRoundsLimit: options.invalidateRoundsLimit ?? DEFAULT_INVALIDATE_ROUNDS_LIMIT,
-    areConnectionsDisjoint: options.areConnectionsDisjoint ?? false,
-    isGlobal: options.isGlobal ?? false
+    areConnectionsDisjoint: disjoint,
+    isGlobal
   }
   requireLimit('unlinkBatchLimit', resolved.unlinkBatchLimit, MAX_UNLINK_BATCH_LIMIT)
   requireLimit('invalidateRoundsLimit', resolved.invalidateRoundsLimit, MAX_INVALIDATE_ROUNDS_LIMIT)

@@ -63,7 +63,7 @@ const ROOT = pkg.root
 // `mset` runs in and the reporting of its failures) and the refusal of an `eval` with more keys and
 // arguments than a call can carry.
 //
-// The admin budget (8 718 B, measured 8 688, which covers the key filters and count, the
+// The admin budget (8 718 B, measured 8 714, which covers the key filters and count, the
 // keyspace and limits report, the reveal audit sink, the bounded audit record and the per-scope
 // connection registry) is far smaller than the server's because the admin entry does NOT
 // bundle one: `@bymax-one/nest-cache` is external in the admin tsup entry, so the subpath imports
@@ -100,7 +100,7 @@ const ROOT = pkg.root
 // The admin entry also carries `CacheScope.isWritable` with its validation, the `auditTimeoutMs` race
 // and its default, and the implementation helpers the removal subpath imports (`scanScope`,
 // `requireActor`, the connection registry).
-// The admin-actions entry (3 118 B budget, measured 3 088) is the removal service (`deleteKey`,
+// The admin-actions entry (3 153 B budget, measured 3 141) is the removal service (`deleteKey`,
 // `invalidatePrefix`, the sweep with its round and batch bounds), the glob escape, the sub-prefix
 // and cursor validation, the per-key deny-wins check (applied on every connection unless the host
 // declares them disjoint), and the module with its option resolution; it imports the server and admin entries by package name, so neither
@@ -111,7 +111,7 @@ const BUDGETS = [
   {
     name: 'admin-actions (scoped removal)',
     path: 'dist/admin-actions/index.mjs',
-    brotli: 3_118
+    brotli: 3_153
   },
   {
     name: 'observability (operations, health, logs)',

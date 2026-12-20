@@ -266,4 +266,34 @@ describe('auditTimeoutMs', () => {
       resolveAdminOptions({ scopes: SCOPES, auditTimeoutMs: 2 ** 31 - 1 }).auditTimeoutMs
     ).toBe(2 ** 31 - 1)
   })
+
+  // Every numeric option is a loop bound or a timer: a string or NaN must stop the boot, and each
+  // refusal names its own option.
+  it.each([
+    'degradedAboveMs',
+    'probeTimeoutMs',
+    'auditTimeoutMs',
+    'scanLimit',
+    'scanRoundsLimit',
+    'commandBatchLimit',
+    'revealLimit',
+    'revealStringLimit'
+  ])('refuses a string or NaN for %s', (field) => {
+    for (const value of ['5', Number.NaN]) {
+      expect(() => resolveAdminOptions({ scopes: SCOPES, [field]: value as never })).toThrow(
+        expect.objectContaining({ details: expect.objectContaining({ option: field }) })
+      )
+    }
+  })
+
+  // A truthy non-boolean such as 'false' would register the module globally.
+  it.each([['false'], ['true'], [1], [0], [null], [{}]])('refuses isGlobal = %p', (value) => {
+    expect(() => resolveAdminOptions({ scopes: SCOPES, isGlobal: value as never })).toThrow(
+      expect.objectContaining({ details: expect.objectContaining({ option: 'isGlobal' }) })
+    )
+  })
+
+  it.each([[true], [false]])('accepts isGlobal = %p', (value) => {
+    expect(resolveAdminOptions({ scopes: SCOPES, isGlobal: value }).isGlobal).toBe(value)
+  })
 })

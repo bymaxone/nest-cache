@@ -94,6 +94,15 @@ describe('BymaxCacheAdminActionsModule.forRootAsync', () => {
     })
   })
 
+  // A truthy non-boolean such as 'false' would make the removal service injectable app-wide.
+  it.each([['false'], ['true'], [1], [0], [null]])('refuses isGlobal = %p', (value) => {
+    const useFactory = (): { audit: typeof SINK } => ({ audit: SINK })
+
+    expect(() =>
+      BymaxCacheAdminActionsModule.forRootAsync({ useFactory, isGlobal: value as never })
+    ).toThrow(expect.objectContaining({ details: expect.objectContaining({ option: 'isGlobal' }) }))
+  })
+
   it('is not global unless asked', () => {
     const useFactory = (): { audit: typeof SINK } => ({ audit: SINK })
 
