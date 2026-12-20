@@ -9,7 +9,10 @@ import { Logger } from '@nestjs/common'
 
 import { CACHE_ERROR_CODES, CacheException } from '@bymax-one/nest-cache'
 
+import { resolveTarget } from '../utils/removal-target'
 import { FakeStore, SCOPES, world } from './__tests__/actions.fixtures'
+
+import type { AdminConnectionRegistry } from '@bymax-one/nest-cache/admin'
 
 const CONTEXT = { actor: { id: 'op-1', tenantId: 't-1' } }
 
@@ -195,5 +198,36 @@ describe('what is sent to the store', () => {
 
     expect(page).toMatchObject({ removedCount: 1, skippedCount: 0 })
     expect([...store.keys]).toEqual(['app:b:1'])
+  })
+})
+
+describe('which keys a removal covers', () => {
+  const store = new FakeStore()
+  const registry = Object.assign(Object.create(null) as AdminConnectionRegistry, {
+    connectionOf: (): { id: string; source: { getClient: () => FakeStore } } => ({
+      id: 'c',
+      source: { getClient: (): FakeStore => store }
+    })
+  })
+  const target = resolveTarget(registry, [], SCOPES[0]!, 'deleteKey', false)
+  const actor = CONTEXT.actor
+  const scopeOf = (id: string): (typeof SCOPES)[number] => SCOPES.find((scope) => scope.id === id)!
+
+  it('covers an exact scope key only when the prefix is that very key', () => {
+    const { service } = world([])
+    const plan = { actor, scope: scopeOf('exact'), target }
+
+    expect(service['isUnder'](plan, 'flag:on', 'flag:on')).toBe(true)
+    expect(service['isUnder'](plan, 'flag:other', 'flag:on')).toBe(false)
+    expect(service['isUnder'](plan, 'flag:on', 'flag:on:x')).toBe(false)
+  })
+
+  it('covers a prefix scope key only when it is in scope and under the prefix', () => {
+    const { service } = world([])
+    const plan = { actor, scope: scopeOf('app'), target }
+
+    expect(service['isUnder'](plan, 'app:a:', 'app:a:1')).toBe(true)
+    expect(service['isUnder'](plan, 'app:a:', 'app:b:1')).toBe(false)
+    expect(service['isUnder'](plan, 'zz:', 'zz:1')).toBe(false)
   })
 })
