@@ -76,17 +76,23 @@ describe('cache admin actions (real Redis)', () => {
     await redis?.container.stop()
   })
 
-  // Scenario: a glob character in the sub-prefix is refused, and one in the scope is not widened.
-  // Rule: `a*b:` is refused as a sub-prefix; the literal key `a*b:one` is removable by name only.
-  it('refuses a glob in the sub-prefix and never widens a pattern', async () => {
+  // Scenario: a glob character in the sub-prefix is refused, and an accepted sub-prefix matches literally.
+  // Rule: `a*b:` is refused as a sub-prefix; the sub-prefix `aXb:` removes `aXb:two` and not the key
+  // `a*b:one` that a glob reading of `a*b:` would have reached; that key goes only when named.
+  it('refuses a glob in the sub-prefix and matches an accepted sub-prefix literally', async () => {
     await expect(
       actions.invalidatePrefix('app', { subPrefix: 'a*b:' }, CONTEXT)
     ).rejects.toMatchObject({ code: 'cache.invalid_query' })
 
+    const page = await actions.invalidatePrefix('app', { subPrefix: 'aXb:' }, CONTEXT)
+
+    expect(page).toMatchObject({ removedCount: 1, skippedCount: 0, isComplete: true })
+    expect(await cache.getClient().exists(`${NS}:aXb:two`)).toBe(0)
+    expect(await cache.getClient().exists(`${NS}:a*b:one`)).toBe(1)
+
     const removed = await actions.deleteKey('app', `${NS}:a*b:one`, CONTEXT)
 
     expect(removed.status).toBe('deleted')
-    expect(await cache.getClient().exists(`${NS}:aXb:two`)).toBe(1)
   })
 
   // Scenario: more keys than one call may remove, then a dry run, then the real removal by cursor.
