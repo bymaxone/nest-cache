@@ -21,11 +21,10 @@ import type { IRedisEraser } from '../types/removal.types'
 /** A client that can scan and unlink: the whole of what a removal sends. */
 export type RemovalClient = IRedisReader & IRedisEraser
 
-/** A scope that is not writable, with the provider and the client it lives on. */
+/** A scope that is not writable, and whether it can cover a key on the connection being used. */
 interface Veto {
   readonly pattern: string
-  readonly source: IRedisReaderSource
-  readonly connection: unknown
+  readonly isShared: boolean
 }
 
 /** Where a removal runs and what may veto a key there. */
@@ -60,6 +59,31 @@ function hasKeyPrefix(client: RemovalClient): boolean {
   const prefix: unknown =
     typeof options === 'object' && options !== null ? Reflect.get(options, 'keyPrefix') : undefined
   return prefix !== undefined && prefix !== ''
+}
+
+/**
+ * Whether a provider hands out exactly this client.
+ *
+ * A provider that refuses to give a client under Redis Cluster hands out none, so it is never the
+ * client of a connection that was resolved without that refusal.
+ *
+ * @param source - A provider.
+ * @param client - The client of the named scope's connection.
+ * @returns `true` when the provider's client is that object.
+ * @throws Whatever else the provider's `getClient` throws.
+ */
+function providesClient(source: IRedisReaderSource, client: unknown): boolean {
+  try {
+    return source.getClient() === client
+  } catch (error) {
+    if (
+      error instanceof CacheException &&
+      error.code === CACHE_ERROR_CODES.UNSUPPORTED_IN_CLUSTER
+    ) {
+      return false
+    }
+    throw error
+  }
 }
 
 /**
@@ -104,12 +128,12 @@ export function resolveTarget(
     .filter((scope) => scope !== named && scope.isWritable !== true)
     .map((scope) => {
       const { source: vetoSource } = connections.connectionOf(scope)
-      return { pattern: scope.pattern, source: vetoSource, connection: vetoSource.getClient() }
+      const isShared =
+        !areConnectionsDisjoint || vetoSource === source || providesClient(vetoSource, client)
+      return { pattern: scope.pattern, isShared }
     })
-  const isShared = (veto: Veto): boolean =>
-    !areConnectionsDisjoint || veto.source === source || veto.connection === client
   return {
     redis: client,
-    isVetoed: (key) => vetoes.some((veto) => isShared(veto) && isKeyInScope(veto.pattern, key))
+    isVetoed: (key) => vetoes.some((veto) => veto.isShared && isKeyInScope(veto.pattern, key))
   }
 }

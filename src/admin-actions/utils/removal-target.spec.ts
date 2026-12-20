@@ -4,6 +4,7 @@
  *
  * Layer: admin-actions.
  */
+import { CACHE_ERROR_CODES, CacheException } from '@bymax-one/nest-cache'
 import type { AdminConnectionRegistry, CacheScope } from '@bymax-one/nest-cache/admin'
 
 import { FakeStore } from '../services/__tests__/actions.fixtures'
@@ -216,5 +217,51 @@ describe('resolveTarget on a client that prefixes its keys', () => {
     expect(refusal(withOptions({}))).toBeUndefined()
     expect(refusal(withOptions(null))).toBeUndefined()
     expect(refusal(withOptions('P:'))).toBeUndefined()
+  })
+})
+
+describe('resolveTarget with a protected scope on a connection that refuses its client', () => {
+  /** What `CacheService.getClient()` does under Redis Cluster. */
+  const clusterMain = (): FakeStore => {
+    throw new CacheException(CACHE_ERROR_CODES.UNSUPPORTED_IN_CLUSTER, { operation: 'getClient' })
+  }
+  const registry = (secrets: () => FakeStore): Pick<AdminConnectionRegistry, 'connectionOf'> =>
+    registryOf({
+      app: { getClient: (): FakeStore => new FakeStore() },
+      secrets: { getClient: secrets }
+    })
+
+  it('still vetoes the key by default, without asking the refusing connection for a client', () => {
+    const target = resolveTarget(
+      registry(clusterMain),
+      [WRITABLE, PROTECTED],
+      WRITABLE,
+      'deleteKey',
+      false
+    )
+
+    expect(target.isVetoed('app:secret:token')).toBe(true)
+  })
+
+  it("leaves the key alone when declared disjoint, since a cluster is no other scope's client", () => {
+    const target = resolveTarget(
+      registry(clusterMain),
+      [WRITABLE, PROTECTED],
+      WRITABLE,
+      'deleteKey',
+      true
+    )
+
+    expect(target.isVetoed('app:secret:token')).toBe(false)
+  })
+
+  it('does not hide any other failure of that connection', () => {
+    const broken = (): FakeStore => {
+      throw new Error('unrelated')
+    }
+
+    expect(() =>
+      resolveTarget(registry(broken), [WRITABLE, PROTECTED], WRITABLE, 'deleteKey', true)
+    ).toThrow('unrelated')
   })
 })
