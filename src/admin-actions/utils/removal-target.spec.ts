@@ -135,6 +135,13 @@ describe('resolveTarget vetoes by writability', () => {
     expect(target.isVetoed('app:secret:a')).toBe(true)
   })
 
+  it('never vetoes the scope it was named for, whether or not it is writable', () => {
+    const target = resolveTarget(registry(), [PROTECTED, WRITABLE], PROTECTED, 'deleteKey', false)
+
+    expect(target.isVetoed('app:secret:a')).toBe(false)
+    expect(target.isVetoed('app:other')).toBe(false)
+  })
+
   it('vetoes a scope that omits isWritable and one that sets it to false', () => {
     const target = resolveTarget(
       registry(),
