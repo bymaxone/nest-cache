@@ -23,7 +23,7 @@ export type RemovalClient = IRedisReader & IRedisEraser
 interface Veto {
   readonly pattern: string
   readonly source: IRedisReaderSource
-  readonly client: unknown
+  readonly connection: unknown
 }
 
 /** Where a removal runs and what may veto a key there. */
@@ -78,7 +78,7 @@ export function resolveTarget(
     .filter((scope) => scope !== named && scope.isWritable !== true)
     .map((scope) => {
       const { source: vetoSource } = connections.connectionOf(scope)
-      return { pattern: scope.pattern, source: vetoSource, client: vetoSource.getClient() }
+      return { pattern: scope.pattern, source: vetoSource, connection: vetoSource.getClient() }
     })
   // Two providers can hand out one client, so the same provider is not the only way to share keys.
   return {
@@ -86,7 +86,7 @@ export function resolveTarget(
     isVetoed: (key) =>
       vetoes.some(
         (veto) =>
-          (veto.source === source || veto.client === client) && isKeyInScope(veto.pattern, key)
+          (veto.source === source || veto.connection === client) && isKeyInScope(veto.pattern, key)
       )
   }
 }
