@@ -84,9 +84,9 @@ describe('cache admin actions (real Redis)', () => {
       actions.invalidatePrefix('app', { subPrefix: 'a*b:' }, CONTEXT)
     ).rejects.toMatchObject({ code: 'cache.invalid_query' })
 
-    const page = await actions.invalidatePrefix('app', { subPrefix: 'aXb:' }, CONTEXT)
+    const walk = await resumeAll({ subPrefix: 'aXb:' })
 
-    expect(page).toMatchObject({ removedCount: 1, skippedCount: 0, isComplete: true })
+    expect(walk).toMatchObject({ removed: 1, skipped: 0 })
     expect(await cache.getClient().exists(`${NS}:aXb:two`)).toBe(0)
     expect(await cache.getClient().exists(`${NS}:a*b:one`)).toBe(1)
 
@@ -120,7 +120,7 @@ describe('cache admin actions (real Redis)', () => {
   })
 
   /** Calls `invalidatePrefix` until the walk completes, summing what each page reports. */
-  async function resumeAll(options: { isDryRun?: boolean }): Promise<{
+  async function resumeAll(options: { isDryRun?: boolean; subPrefix?: string }): Promise<{
     removed: number
     skipped: number
     pages: number
