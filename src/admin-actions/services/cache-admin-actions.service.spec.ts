@@ -146,6 +146,32 @@ describe('deleteKey', () => {
   })
 })
 
+describe('a connection that answers oddly', () => {
+  it('refuses a client that cannot unlink before sending anything', async () => {
+    const store = new FakeStore(['app:a'])
+    Object.defineProperty(store, 'unlink', { value: undefined })
+    const { service } = world(['app:a'], {}, SCOPES, store)
+
+    expect(await refusedWith(() => service.deleteKey('app', 'app:a', CONTEXT))).toBe(
+      CACHE_ERROR_CODES.INVALID_SCOPE
+    )
+    expect(store.commands).toEqual([])
+  })
+
+  it.each([['2'], [1.5], [undefined]])(
+    'counts nothing removed for an UNLINK reply that is not an integer (%j)',
+    async (reply) => {
+      const store = new FakeStore(['app:a'])
+      store.unlink = async (): Promise<number> => reply as never
+      const { service } = world(['app:a'], {}, SCOPES, store)
+
+      const result = await service.deleteKey('app', 'app:a', CONTEXT)
+
+      expect(result.status).toBe('missing')
+    }
+  )
+})
+
 describe('invalidatePrefix', () => {
   const KEYS = ['app:a:1', 'app:a:2', 'app:a:3', 'app:b:1', 'app:b:2', 'other:x']
 
