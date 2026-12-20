@@ -95,6 +95,7 @@ export type {
 // Implementation details: they leave the public surface in 2.0.0.
 export { AdminConnectionRegistry, isClusterClient } from './services/admin-connection-registry'
 export { refuseAdminOption } from './config/refuse-scope-option'
+export { refuseKeyPrefix } from './utils/refuse-key-prefix'
 export { recordBounded } from './utils/audit-record'
 export { requireActor } from './utils/audit-reveal'
 export { SCAN_END_CURSOR, scanScope } from './utils/scan-scope'

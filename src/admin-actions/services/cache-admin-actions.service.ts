@@ -46,6 +46,11 @@ interface Plan {
   readonly target: RemovalTarget
 }
 
+/** What a run has removed so far, kept outside the run so a failure part-way still reports it. */
+interface Progress {
+  removed: number
+}
+
 /** Removes keys from the scopes a host declared writable. */
 @Injectable()
 export class CacheAdminActionsService {
@@ -118,9 +123,17 @@ export class CacheAdminActionsService {
     }
     const base = { action: 'delete_key', scopeId: scope.id, key, actor, isDryRun: false } as const
     await this.record(sink, { ...base, phase: 'requested', at: now() })
-    const removed = await this.unlink(target.redis, [key])
-    await this.recordAfter(sink, { ...base, phase: 'completed', at: now(), removedCount: removed })
-    return { status: removed > 0 ? 'deleted' : 'missing', scopeId: scope.id, key }
+    const progress: Progress = { removed: 0 }
+    await this.untilFailure(sink, base, progress, async () => {
+      await this.unlink(target.redis, [key], progress)
+    })
+    await this.recordAfter(sink, {
+      ...base,
+      phase: 'completed',
+      at: now(),
+      removedCount: progress.removed
+    })
+    return { status: progress.removed > 0 ? 'deleted' : 'missing', scopeId: scope.id, key }
   }
 
   /**
@@ -162,7 +175,13 @@ export class CacheAdminActionsService {
       isDryRun
     } as const
     await this.record(sink, { ...base, phase: 'requested', at: now() })
-    const page = await this.sweep(plan, { pattern, prefix, cursor, isDryRun })
+    const progress: Progress = { removed: 0 }
+    const page = await this.untilFailure(
+      sink,
+      base,
+      progress,
+      async () => await this.sweep(plan, { pattern, prefix, cursor, isDryRun }, progress)
+    )
     if (!isDryRun) {
       await this.recordAfter(sink, {
         ...base,
@@ -180,15 +199,16 @@ export class CacheAdminActionsService {
    *
    * @param plan - The scope and connection settled for this request.
    * @param walk - The pattern, the prefix it stands for, where to start and whether to write.
+   * @param progress - Keeps the count removed, so a failure part-way still reports it.
    * @returns The page.
    */
   private async sweep(
     plan: Plan,
-    walk: { pattern: string; prefix: string; cursor: string; isDryRun: boolean }
+    walk: { pattern: string; prefix: string; cursor: string; isDryRun: boolean },
+    progress: Progress
   ): Promise<InvalidationPage> {
     const seen = new Set<string>()
     let cursor = walk.cursor
-    let removedCount = 0
     let skippedCount = 0
     for (let round = 0; round < this.options.invalidateRoundsLimit; round += 1) {
       const scan = await scanScope(plan.target.redis, walk.pattern, cursor, null, {
@@ -201,9 +221,11 @@ export class CacheAdminActionsService {
       keys.forEach((key) => seen.add(key))
       const removable = keys.filter((key) => !plan.target.isVetoed(key))
       skippedCount += keys.length - removable.length
-      removedCount += walk.isDryRun
-        ? removable.length
-        : await this.unlink(plan.target.redis, removable)
+      if (walk.isDryRun) {
+        progress.removed += removable.length
+      } else {
+        await this.unlink(plan.target.redis, removable, progress)
+      }
       if (cursor === SCAN_END_CURSOR) {
         break
       }
@@ -212,7 +234,7 @@ export class CacheAdminActionsService {
     return {
       scopeId: plan.scope.id,
       prefix: walk.prefix,
-      removedCount,
+      removedCount: progress.removed,
       skippedCount,
       isComplete,
       cursor: isComplete ? null : cursor,
@@ -241,16 +263,53 @@ export class CacheAdminActionsService {
    *
    * @param client - The connection's client.
    * @param keys - Keys to remove.
-   * @returns How many the server reports removed.
+   * @param progress - Adds what the server reports removed after each batch, so a later batch that
+   *   fails leaves the earlier ones counted.
    */
-  private async unlink(client: RemovalClient, keys: readonly string[]): Promise<number> {
+  private async unlink(
+    client: RemovalClient,
+    keys: readonly string[],
+    progress: Progress
+  ): Promise<void> {
     const size = this.options.unlinkBatchLimit
-    let removed = 0
     for (let start = 0; start < keys.length; start += size) {
       const reply: unknown = await pinned(client.unlink(...keys.slice(start, start + size)))
-      removed += typeof reply === 'number' && Number.isInteger(reply) ? reply : 0
+      progress.removed += typeof reply === 'number' && Number.isInteger(reply) ? reply : 0
     }
-    return removed
+  }
+
+  /**
+   * Runs the part of a removal that follows the `requested` event. When it throws, a real run
+   * records a `failed` event with the count removed so far, best effort, and the original error is
+   * rethrown unchanged. A dry run wrote nothing, so it records nothing.
+   *
+   * @param sink - The audit sink.
+   * @param base - The fields every event of this request shares.
+   * @param progress - What the run has removed so far.
+   * @param work - The scan and the writes.
+   * @returns What `work` returned.
+   * @throws Whatever `work` threw.
+   */
+  private async untilFailure<T>(
+    sink: ICacheAdminAuditSink,
+    base: Omit<CacheAdminRemovalEvent, 'phase' | 'at'>,
+    progress: Progress,
+    work: () => Promise<T>
+  ): Promise<T> {
+    try {
+      return await work()
+    } catch (error) {
+      if (!base.isDryRun) {
+        await this.recordAfter(sink, {
+          ...base,
+          phase: 'failed',
+          at: now(),
+          removedCount: progress.removed,
+          reason: 'removal_failed'
+        })
+      }
+      throw error
+    }
   }
 
   /**

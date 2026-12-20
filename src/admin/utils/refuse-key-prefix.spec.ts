@@ -3,6 +3,8 @@
  *
  * Layer: admin.
  */
+import { Cluster } from 'ioredis'
+
 import { CACHE_ERROR_CODES, CacheException } from '@bymax-one/nest-cache'
 
 import type { IRedisReader } from '../interfaces/redis-reader.interface'
@@ -45,6 +47,22 @@ describe('refuseKeyPrefix', () => {
     for (const options of [{ keyPrefix: '' }, {}, null, 'P:', undefined]) {
       const client = withOptions(options)
       expect(refuseKeyPrefix(client)).toBe(client)
+    }
+  })
+})
+
+describe('refuseKeyPrefix on a real ioredis Cluster', () => {
+  it('refuses a prefix given through redisOptions, which the Cluster exposes as options.keyPrefix', () => {
+    const cluster = new Cluster([{ host: '127.0.0.1', port: 1 }], {
+      lazyConnect: true,
+      redisOptions: { keyPrefix: 'P:' }
+    })
+    try {
+      expect(refusal(cluster as unknown as IRedisReader)).toMatchObject({
+        code: CACHE_ERROR_CODES.INVALID_SCOPE
+      })
+    } finally {
+      cluster.disconnect()
     }
   })
 })

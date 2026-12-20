@@ -13,6 +13,7 @@ import type { IRedisReader } from '../interfaces/redis-reader.interface'
 /**
  * Throws unless the client's `keyPrefix` is absent or the empty string. Any other shape is refused.
  *
+ * @deprecated Implementation helper; will leave the public surface in 2.0.0. Do not depend on it.
  * @param client - A client a scope's connection handed out.
  * @returns The same client.
  * @throws {CacheException} `INVALID_SCOPE` with `reason: 'connection_has_key_prefix'`.

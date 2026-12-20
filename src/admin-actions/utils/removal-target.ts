@@ -7,8 +7,8 @@
  * or a client object, and nothing here can tell, so a scope that is not writable vetoes the key
  * whichever connection it names, unless the host declares its connections disjoint.
  */
-import { CACHE_ERROR_CODES, CacheException } from '@bymax-one/nest-cache'
-import { isClusterClient, isKeyInScope } from '@bymax-one/nest-cache/admin'
+import { CACHE_ERROR_CODES, CacheException, guardClient } from '@bymax-one/nest-cache'
+import { isClusterClient, isKeyInScope, refuseKeyPrefix } from '@bymax-one/nest-cache/admin'
 import type {
   AdminConnectionRegistry,
   CacheScope,
@@ -46,22 +46,6 @@ function canUnlink(client: IRedisReader): client is RemovalClient {
 }
 
 /**
- * Whether a client rewrites every key it sends, as an ioredis client built with `keyPrefix` does.
- *
- * `SCAN` returns the stored names, so a removal that scanned through such a client would send each
- * name back to be prefixed a second time and `UNLINK` a different key than the one it listed.
- *
- * @param client - A client a source handed out.
- * @returns `true` unless `keyPrefix` is absent or the empty string; any other shape is refused.
- */
-function hasKeyPrefix(client: RemovalClient): boolean {
-  const options: unknown = Reflect.get(client, 'options')
-  const prefix: unknown =
-    typeof options === 'object' && options !== null ? Reflect.get(options, 'keyPrefix') : undefined
-  return prefix !== undefined && prefix !== ''
-}
-
-/**
  * Whether a provider hands out exactly this client.
  *
  * A provider that refuses to give a client under Redis Cluster hands out none, so it is never the
@@ -74,7 +58,7 @@ function hasKeyPrefix(client: RemovalClient): boolean {
  */
 function providesClient(source: IRedisReaderSource, client: unknown): boolean {
   try {
-    return source.getClient() === client
+    return guardClient(source.getClient()) === client
   } catch (error) {
     if (
       error instanceof CacheException &&
@@ -110,7 +94,7 @@ export function resolveTarget(
   areConnectionsDisjoint: boolean
 ): RemovalTarget {
   const { source } = connections.connectionOf(named)
-  const client = source.getClient()
+  const client = guardClient(source.getClient())
   if (isClusterClient(client)) {
     throw new CacheException(CACHE_ERROR_CODES.UNSUPPORTED_IN_CLUSTER, { operation })
   }
@@ -119,11 +103,7 @@ export function resolveTarget(
       reason: 'connection_cannot_unlink'
     })
   }
-  if (hasKeyPrefix(client)) {
-    throw new CacheException(CACHE_ERROR_CODES.INVALID_SCOPE, {
-      reason: 'connection_has_key_prefix'
-    })
-  }
+  refuseKeyPrefix(client)
   const vetoes: Veto[] = scopes
     .filter((scope) => scope !== named && scope.isWritable !== true)
     .map((scope) => {

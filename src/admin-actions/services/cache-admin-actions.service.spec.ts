@@ -424,3 +424,126 @@ describe('without an audit sink', () => {
     expect(store.commands).toEqual([])
   })
 })
+
+describe('a removal that fails after it was requested', () => {
+  /** Makes the second `UNLINK` reject, so the first batch is already gone. */
+  function failSecondBatch(store: FakeStore): void {
+    const original = store.unlink.bind(store)
+    let calls = 0
+    store.unlink = async (...keys: string[]): Promise<number> => {
+      calls += 1
+      if (calls === 2) {
+        throw new Error('connection lost: 10.0.0.5:6379')
+      }
+      return await original(...keys)
+    }
+  }
+
+  it('records one failed event with the count removed so far and rethrows the original error', async () => {
+    const { service, store, sink } = world(['app:a', 'app:b', 'app:c', 'app:d', 'app:e', 'app:f'])
+    failSecondBatch(store)
+
+    const error = await service
+      .invalidatePrefix('app', {}, CONTEXT)
+      .catch((cause: unknown) => cause)
+
+    expect((error as Error).message).toBe('connection lost: 10.0.0.5:6379')
+    expect(sink.events.map((event) => ('phase' in event ? event.phase : event.action))).toEqual([
+      'requested',
+      'failed'
+    ])
+    expect(sink.events[1]).toMatchObject({
+      action: 'invalidate_prefix',
+      phase: 'failed',
+      removedCount: 2,
+      reason: 'removal_failed',
+      isDryRun: false
+    })
+    expect(JSON.stringify(sink.events[1])).not.toContain('10.0.0.5')
+  })
+
+  it('records a failed event for a key whose single UNLINK rejects', async () => {
+    const { service, store, sink } = world(['app:a'])
+    store.unlink = async (): Promise<number> => {
+      throw new Error('down')
+    }
+
+    await expect(service.deleteKey('app', 'app:a', CONTEXT)).rejects.toThrow('down')
+
+    expect(sink.events[1]).toMatchObject({
+      action: 'delete_key',
+      key: 'app:a',
+      phase: 'failed',
+      removedCount: 0,
+      reason: 'removal_failed'
+    })
+  })
+
+  it('still rethrows the original error when the sink fails on the failed event', async () => {
+    const { service, store, sink } = world(['app:a'])
+    store.unlink = async (): Promise<number> => {
+      throw new Error('down')
+    }
+    sink.failOn = 1
+
+    await expect(service.deleteKey('app', 'app:a', CONTEXT)).rejects.toThrow('down')
+  })
+
+  it('records nothing for a dry run, which sends no write', async () => {
+    const { service, store, sink } = world(['app:a'])
+    store.scan = async (): Promise<[string, string[]]> => {
+      throw new Error('down')
+    }
+
+    await expect(service.invalidatePrefix('app', { isDryRun: true }, CONTEXT)).rejects.toThrow(
+      'down'
+    )
+
+    expect(sink.events.map((event) => ('phase' in event ? event.phase : event.action))).toEqual([
+      'requested'
+    ])
+  })
+
+  it('records a failed event when the scan of a real run fails after a batch was removed', async () => {
+    const { service, store, sink } = world(['app:a', 'app:b', 'app:c', 'app:d'])
+    const original = store.scan.bind(store)
+    let calls = 0
+    store.scan = async (...args: Parameters<FakeStore['scan']>): Promise<[string, string[]]> => {
+      calls += 1
+      if (calls === 2) {
+        throw new Error('down')
+      }
+      return await original(...args)
+    }
+
+    await expect(service.invalidatePrefix('app', {}, CONTEXT)).rejects.toThrow('down')
+
+    expect(sink.events[1]).toMatchObject({ phase: 'failed', removedCount: 2 })
+  })
+})
+
+describe('a client the driver guard refuses', () => {
+  it('sends no UNLINK while a key is planted on Object.prototype, and records the failure', async () => {
+    const { service, store, sink } = world(['app:a'])
+    Object.defineProperty(Object.prototype, 'plantedForTest', {
+      value: 1,
+      configurable: true,
+      enumerable: false
+    })
+    try {
+      expect(await refusedWith(async () => await service.deleteKey('app', 'app:a', CONTEXT))).toBe(
+        CACHE_ERROR_CODES.INVALID_OPTIONS
+      )
+    } finally {
+      Reflect.deleteProperty(Object.prototype, 'plantedForTest')
+    }
+
+    expect(store.commands).toEqual([])
+    expect([...store.keys]).toEqual(['app:a'])
+    expect(sink.events.map((event) => ('phase' in event ? event.phase : event.action))).toEqual([
+      'requested',
+      'failed'
+    ])
+    expect(sink.events[1]).toMatchObject({ removedCount: 0 })
+  })
+})

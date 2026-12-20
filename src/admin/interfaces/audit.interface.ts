@@ -35,13 +35,17 @@ export interface CacheAdminRevealEvent {
 
 /**
  * What a recorded removal says: one event before the first write (`requested`) and, after a real
- * run, one after it (`completed`) carrying the counts. It never carries a value.
+ * run, one after it: `completed` with the counts, or `failed` when the run ended in an error after
+ * some of it may already have been written. It never carries a value.
  */
 export interface CacheAdminRemovalEvent {
   /** The operation recorded. */
   readonly action: 'delete_key' | 'invalidate_prefix'
-  /** `requested` is recorded before any write; `completed` after the run, with the counts. */
-  readonly phase: 'requested' | 'completed'
+  /**
+   * `requested` is recorded before any write; `completed` after the run, with the counts; `failed`
+   * when the run ended in an error, with what was removed before it.
+   */
+  readonly phase: 'requested' | 'completed' | 'failed'
   /** The scope the caller named. */
   readonly scopeId: string
   /** The key a `delete_key` named. */
@@ -54,8 +58,10 @@ export interface CacheAdminRemovalEvent {
   readonly at: string
   /** Whether the request only counted what it would remove. */
   readonly isDryRun: boolean
-  /** Keys removed; only on a `completed` event. */
+  /** Keys removed; only on a `completed` or `failed` event. */
   readonly removedCount?: number
+  /** Fixed text naming why the run ended; only on a `failed` event. It never carries the error. */
+  readonly reason?: 'removal_failed'
   /** Keys a scope that is not writable kept; only on a `completed` event. */
   readonly skippedCount?: number
 }
