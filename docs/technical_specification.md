@@ -1760,6 +1760,35 @@ The subpath issues no mutating Redis command. `pnpm check:admin-types` holds it 
 
 ---
 
+## 19. The `./admin-actions` Subpath
+
+Scoped, audited removal. Kept apart from `./admin` so that the read-only guarantee of section 18.4 stays true of that subpath. It imports `@bymax-one/nest-cache` and `@bymax-one/nest-cache/admin` by package specifier (both `external` in the build) and never the reverse.
+
+### 19.1 Wiring
+
+`BymaxCacheAdminActionsModule.forRoot(options)` / `forRootAsync(...)`. Not global by default. Needs `BymaxCacheAdminModule` resolvable, since the scopes, their connections and `auditTimeoutMs` come from it. Options: `audit` (required), `unlinkBatchLimit` (default 100, at most 10 000), `invalidateRoundsLimit` (default 100, at most 10 000), `isGlobal`. A missing sink stops the boot with `cache.audit_unavailable` (503); a limit out of range stops it with `cache.invalid_scope`.
+
+### 19.2 Operations
+
+| Call                                                                       | Result                                                                          |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `deleteKey(scopeId, key, { actor })`                                       | `{ status: 'deleted' \| 'missing', scopeId, key }`                              |
+| `invalidatePrefix(scopeId, { subPrefix?, cursor?, isDryRun? }, { actor })` | `{ scopeId, prefix, removedCount, skippedCount, isComplete, cursor, isDryRun }` |
+| `describeConfig()`                                                         | `{ unlinkBatchLimit, invalidateRoundsLimit, writableScopeIds }`                 |
+
+Order of refusal, each before any Redis command: sink bound (`cache.audit_unavailable`), actor (`cache.audit_actor_required`), scope exists (`cache.scope_not_found`), scope writable (`cache.scope_not_writable`, 409), input shape (`cache.invalid_key`, `cache.key_not_in_scope`, `cache.invalid_query`), connection resolvable and not a cluster (`cache.invalid_scope`, `cache.unsupported_in_cluster`), then the per-key deny-wins check.
+
+### 19.3 Guarantees
+
+1. **Audit before write.** The `requested` event is recorded (bounded by `auditTimeoutMs`) before the first `UNLINK`; a sink that throws or times out ends the call with `cache.audit_failed` and nothing is removed. The `completed` event is best effort: its failure is logged with fixed text only.
+2. **Bounded.** One call runs at most `invalidateRoundsLimit` `SCAN` rounds with `COUNT = unlinkBatchLimit` and sends `UNLINK` in batches of at most `unlinkBatchLimit` keys. `cursor` resumes.
+3. **Exact `MATCH`.** The scope's prefix and the `subPrefix` are escaped (`* ? [ ] \\ ^ -`); a `subPrefix` may hold none of `* ? [ ] \\` and is 1 to 256 characters. Every key returned is re-checked against the scope and the prefix before it is removed.
+4. **Deny wins, per key, on the resolved connection.** A key is removed only when every scope that covers it and resolves to the same connection source is writable. A dry run reports the same `skippedCount`.
+5. **No fallback.** A scope whose connection cannot be resolved fails like `./admin`; the default client is never used in its place.
+6. **One write.** `UNLINK`. `pnpm check:admin-actions-commands` runs the rules of `check:admin-readonly` over `src/admin-actions` with `--allow=unlink`.
+
+---
+
 ## Appendix A — Glossary
 
 | Term                   | Meaning                                                            |
