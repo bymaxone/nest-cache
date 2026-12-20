@@ -2,6 +2,8 @@
  * End-to-end test of `/admin-actions` on a dedicated connection whose client was built with
  * `keyPrefix`: the removal is refused, because `SCAN` lists stored names and `UNLINK` would prefix
  * each of them again, deleting a key other than the one listed.
+ *
+ * Layer: e2e (real Redis through Testcontainers).
  */
 import { Module } from '@nestjs/common'
 import { Test, type TestingModule } from '@nestjs/testing'

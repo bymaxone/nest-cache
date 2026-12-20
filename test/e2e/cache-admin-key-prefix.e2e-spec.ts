@@ -1,3 +1,10 @@
+/**
+ * End-to-end test of `./admin` reads on a dedicated connection whose client was built with
+ * `keyPrefix`: every read is refused, because `SCAN` lists stored names and the key commands would
+ * prefix each of them again, reading a key other than the one listed.
+ *
+ * Layer: e2e (real Redis through Testcontainers).
+ */
 import { Module } from '@nestjs/common'
 import { Test, type TestingModule } from '@nestjs/testing'
 import { Redis } from 'ioredis'

@@ -4,6 +4,8 @@
  * A prefix holding more keys than one request may remove is invalidated across several calls by
  * the cursor; keys of a protected scope nested in the writable one survive, and the server's own
  * command counters show that the only write sent was `UNLINK`.
+ *
+ * Layer: e2e (real Redis through Testcontainers).
  */
 import { Module } from '@nestjs/common'
 import { Test } from '@nestjs/testing'

@@ -63,7 +63,7 @@ const ROOT = pkg.root
 // `mset` runs in and the reporting of its failures) and the refusal of an `eval` with more keys and
 // arguments than a call can carry.
 //
-// The admin budget (8 718 B, measured 8 714, which covers the key filters and count, the
+// The admin budget (8 819 B, measured 8 789, which covers the key filters and count, the
 // keyspace and limits report, the reveal audit sink, the bounded audit record and the per-scope
 // connection registry) is far smaller than the server's because the admin entry does NOT
 // bundle one: `@bymax-one/nest-cache` is external in the admin tsup entry, so the subpath imports
@@ -99,19 +99,19 @@ const ROOT = pkg.root
 // package version the build writes in.
 // The admin entry also carries `CacheScope.isWritable` with its validation, the `auditTimeoutMs` race
 // and its default, and the implementation helpers the removal subpath imports (`scanScope`,
-// `requireActor`, the connection registry).
-// The admin-actions entry (3 153 B budget, measured 3 141) is the removal service (`deleteKey`,
+// `requireActor`, the connection registry) and the refusal of a client that prefixes its keys.
+// The admin-actions entry (3 250 B budget, measured 3 220) is the removal service (`deleteKey`,
 // `invalidatePrefix`, the sweep with its round and batch bounds), the glob escape, the sub-prefix
-// and cursor validation, the per-key deny-wins check (applied on every connection unless the host
+// and cursor validation, the refusal of a client that prefixes its keys, the per-key deny-wins check (applied on every connection unless the host
 // declares them disjoint), and the module with its option resolution; it imports the server and admin entries by package name, so neither
 // carries any of it.
 const BUDGETS = [
   { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 23_938 },
-  { name: 'admin (administration surface)', path: 'dist/admin/index.mjs', brotli: 8_718 },
+  { name: 'admin (administration surface)', path: 'dist/admin/index.mjs', brotli: 8_819 },
   {
     name: 'admin-actions (scoped removal)',
     path: 'dist/admin-actions/index.mjs',
-    brotli: 3_153
+    brotli: 3_250
   },
   {
     name: 'observability (operations, health, logs)',
