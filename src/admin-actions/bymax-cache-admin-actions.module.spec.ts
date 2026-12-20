@@ -5,7 +5,7 @@
  *
  * Layer: admin-actions.
  */
-import { Global, Module } from '@nestjs/common'
+import { Global, Inject, Module } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 
 import { CACHE_ERROR_CODES, CacheException } from '@bymax-one/nest-cache'
@@ -120,4 +120,42 @@ describe('BymaxCacheAdminActionsModule.forRootAsync', () => {
     expect(failure).toBeInstanceOf(CacheException)
     expect(failure).toMatchObject({ code: CACHE_ERROR_CODES.AUDIT_UNAVAILABLE })
   })
+})
+
+describe('what the module exports', () => {
+  /** Injects both exports into a module that only imports the removal module. */
+  @Module({})
+  class Consumer {
+    constructor(
+      @Inject(CacheAdminActionsService) readonly service: CacheAdminActionsService,
+      @Inject(BYMAX_CACHE_ADMIN_ACTIONS_OPTIONS) readonly options: unknown
+    ) {}
+  }
+
+  it.each([['forRoot'], ['forRootAsync']])(
+    'hands the service and the options out by %s',
+    async (path) => {
+      const definition =
+        path === 'forRoot'
+          ? BymaxCacheAdminActionsModule.forRoot({ audit: SINK })
+          : BymaxCacheAdminActionsModule.forRootAsync({ useFactory: () => ({ audit: SINK }) })
+      const consumer: DynamicModule = {
+        module: Consumer,
+        imports: [definition],
+        providers: [Consumer]
+      }
+      const moduleRef = await Test.createTestingModule({
+        imports: [
+          FakeCacheModule,
+          BymaxCacheAdminModule.forRoot({ scopes: SCOPES, isGlobal: true }),
+          consumer
+        ]
+      }).compile()
+
+      const injected = moduleRef.get(Consumer)
+
+      expect(injected.service).toBeInstanceOf(CacheAdminActionsService)
+      expect(injected.options).toMatchObject({ unlinkBatchLimit: 100 })
+    }
+  )
 })

@@ -80,7 +80,7 @@ export function resolveTarget(
     })
   }
   const vetoes: Veto[] = scopes
-    .filter((scope) => scope !== named && scope.isWritable !== true)
+    .filter((scope) => scope.isWritable !== true)
     .map((scope) => {
       const { source: vetoSource } = connections.connectionOf(scope)
       return { pattern: scope.pattern, source: vetoSource, connection: vetoSource.getClient() }

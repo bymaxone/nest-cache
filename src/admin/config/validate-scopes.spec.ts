@@ -276,7 +276,10 @@ describe('validateScopes isWritable', () => {
     ['a number', 1],
     ['null', null]
   ])('refuses %s as isWritable', (_name, isWritable) => {
-    expect(refusal([{ ...base, isWritable }])).toMatchObject({ option: 'scopes[0].isWritable' })
+    expect(refusal([{ ...base, isWritable }])).toMatchObject({
+      option: 'scopes[0].isWritable',
+      reason: 'scopes[0].isWritable must be a boolean'
+    })
   })
 })
 

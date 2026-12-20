@@ -50,6 +50,12 @@ export class FakeStore {
   private readonly order: string[]
   /** The pattern of each `SCAN`. */
   readonly patterns: string[] = []
+  /** The cursor of each `SCAN`. */
+  readonly cursors: string[] = []
+  /** The keys of each `UNLINK`. */
+  readonly unlinks: string[][] = []
+  /** When set, `SCAN` returns every key whatever the pattern, as a server that ignored `MATCH`. */
+  isIgnoringMatch = false
 
   constructor(
     keys: readonly string[] = [],
@@ -70,7 +76,8 @@ export class FakeStore {
     this.commands.push('SCAN')
     this.trace.push('SCAN')
     this.patterns.push(pattern)
-    const matcher = globToRegExp(pattern)
+    this.cursors.push(cursor)
+    const matcher = this.isIgnoringMatch ? /^/u : globToRegExp(pattern)
     // The cursor indexes a frozen order, as a real one stays valid while keys are removed.
     const start = Number(cursor)
     const slice = this.order.slice(start, start + this.pageSize)
@@ -81,6 +88,7 @@ export class FakeStore {
 
   async unlink(...keys: string[]): Promise<number> {
     this.commands.push('UNLINK')
+    this.unlinks.push(keys)
     this.trace.push('UNLINK')
     return keys.filter((key) => this.keys.delete(key)).length
   }

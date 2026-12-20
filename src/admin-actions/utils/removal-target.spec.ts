@@ -98,3 +98,83 @@ describe('resolveTarget vetoes', () => {
     expect(byClient.isVetoed('app:secret:token')).toBe(true)
   })
 })
+
+describe('resolveTarget vetoes by writability', () => {
+  const NESTED_WRITABLE: CacheScope = { ...WRITABLE, id: 'nested', pattern: 'app:cache:*' }
+  const OMITTING: CacheScope = {
+    id: 'omits',
+    label: 'Omits',
+    pattern: 'app:omit:*',
+    isReadable: true,
+    origin: 'o'
+  }
+  const FALSE: CacheScope = { ...PROTECTED, id: 'false', pattern: 'app:false:*', isWritable: false }
+
+  const registry = (): ReturnType<typeof registryOf> => {
+    const client = new FakeStore()
+    const provider = { getClient: (): FakeStore => client }
+    return registryOf({
+      app: provider,
+      nested: provider,
+      omits: provider,
+      false: provider,
+      secrets: provider
+    })
+  }
+
+  it('does not veto a key under another writable scope', () => {
+    const target = resolveTarget(
+      registry(),
+      [WRITABLE, NESTED_WRITABLE, PROTECTED],
+      WRITABLE,
+      'deleteKey',
+      false
+    )
+
+    expect(target.isVetoed('app:cache:a')).toBe(false)
+    expect(target.isVetoed('app:secret:a')).toBe(true)
+  })
+
+  it('vetoes a scope that omits isWritable and one that sets it to false', () => {
+    const target = resolveTarget(
+      registry(),
+      [WRITABLE, OMITTING, FALSE],
+      WRITABLE,
+      'deleteKey',
+      false
+    )
+
+    expect(target.isVetoed('app:omit:a')).toBe(true)
+    expect(target.isVetoed('app:false:a')).toBe(true)
+    expect(target.isVetoed('app:free')).toBe(false)
+  })
+
+  it('vetoes through a shared provider whose client differs, when declared disjoint', () => {
+    // One provider that hands out a new client on every call: the provider is all they share.
+    const shared = { getClient: (): FakeStore => new FakeStore() }
+    const [appClient, secretsClient] = [new FakeStore(), new FakeStore()]
+    const sameProviderOnly = registryOf({ app: shared, secrets: shared })
+    const differentClients = registryOf({
+      app: { getClient: (): FakeStore => appClient },
+      secrets: { getClient: (): FakeStore => secretsClient }
+    })
+
+    const byProvider = resolveTarget(
+      sameProviderOnly,
+      [WRITABLE, PROTECTED],
+      WRITABLE,
+      'deleteKey',
+      true
+    )
+    const byNeither = resolveTarget(
+      differentClients,
+      [WRITABLE, PROTECTED],
+      WRITABLE,
+      'deleteKey',
+      true
+    )
+
+    expect(byProvider.isVetoed('app:secret:a')).toBe(true)
+    expect(byNeither.isVetoed('app:secret:a')).toBe(false)
+  })
+})

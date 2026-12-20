@@ -74,7 +74,10 @@ describe('resolveActionsOptions', () => {
     ['invalidateRoundsLimit', 0],
     ['invalidateRoundsLimit', Number.NaN]
   ])('refuses %s = %s', (option, value) => {
-    expect(detailsOf({ audit, [option]: value })).toMatchObject({ option })
+    expect(detailsOf({ audit, [option]: value })).toMatchObject({
+      option,
+      reason: `${option} must be a positive integer`
+    })
   })
 
   it.each([
@@ -82,7 +85,11 @@ describe('resolveActionsOptions', () => {
     ['invalidateRoundsLimit', 10_000, 10_001]
   ])('accepts %s at %s and refuses %s', (option, ok, tooMany) => {
     expect(() => resolveActionsOptions({ audit, [option]: ok })).not.toThrow()
-    expect(detailsOf({ audit, [option]: tooMany })).toMatchObject({ option, max: ok })
+    expect(detailsOf({ audit, [option]: tooMany })).toMatchObject({
+      option,
+      max: ok,
+      reason: `${option} is too large`
+    })
   })
 
   // A truthy non-boolean would switch off the cross-connection veto, so only a boolean is accepted.
@@ -90,7 +97,8 @@ describe('resolveActionsOptions', () => {
     'refuses areConnectionsDisjoint = %s',
     (value) => {
       expect(detailsOf({ audit, areConnectionsDisjoint: value as never })).toMatchObject({
-        option: 'areConnectionsDisjoint'
+        option: 'areConnectionsDisjoint',
+        reason: 'areConnectionsDisjoint must be a boolean'
       })
     }
   )
@@ -108,6 +116,9 @@ describe('resolveActionsOptions', () => {
 
   // A truthy non-boolean such as 'false' would register the module globally.
   it.each([['false'], ['true'], [1], [0], [null], [{}]])('refuses isGlobal = %s', (value) => {
-    expect(detailsOf({ audit, isGlobal: value as never })).toMatchObject({ option: 'isGlobal' })
+    expect(detailsOf({ audit, isGlobal: value as never })).toMatchObject({
+      option: 'isGlobal',
+      reason: 'isGlobal must be a boolean'
+    })
   })
 })

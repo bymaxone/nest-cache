@@ -289,7 +289,12 @@ describe('auditTimeoutMs', () => {
   // A truthy non-boolean such as 'false' would register the module globally.
   it.each([['false'], ['true'], [1], [0], [null], [{}]])('refuses isGlobal = %p', (value) => {
     expect(() => resolveAdminOptions({ scopes: SCOPES, isGlobal: value as never })).toThrow(
-      expect.objectContaining({ details: expect.objectContaining({ option: 'isGlobal' }) })
+      expect.objectContaining({
+        details: expect.objectContaining({
+          option: 'isGlobal',
+          reason: 'isGlobal must be a boolean'
+        })
+      })
     )
   })
 

@@ -230,10 +230,7 @@ export class CacheAdminActionsService {
    */
   private isUnder(plan: Plan, prefix: string, key: string): boolean {
     const { isPrefixMatch } = readScopePattern(plan.scope.pattern)
-    return (
-      isKeyInScope(plan.scope.pattern, key) &&
-      (isPrefixMatch ? key.startsWith(prefix) : key === prefix)
-    )
+    return isKeyInScope(plan.scope.pattern, key) && (!isPrefixMatch || key.startsWith(prefix))
   }
 
   /**
