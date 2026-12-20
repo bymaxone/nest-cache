@@ -255,6 +255,33 @@ describe('resolveTarget with a protected scope on a connection that refuses its 
     expect(target.isVetoed('app:secret:token')).toBe(false)
   })
 
+  it('removes nothing when the named scope sits on the refusing connection too', () => {
+    // The refusal is the only way a veto's connection is read as "not the same client", and the
+    // named scope's own connection is refused first, so no removal runs on a cluster at all.
+    const both = registryOf({
+      app: { getClient: clusterMain },
+      secrets: { getClient: clusterMain }
+    })
+
+    for (const isDisjoint of [false, true]) {
+      expect(() =>
+        resolveTarget(both, [WRITABLE, PROTECTED], WRITABLE, 'deleteKey', isDisjoint)
+      ).toThrow(expect.objectContaining({ code: CACHE_ERROR_CODES.UNSUPPORTED_IN_CLUSTER }))
+    }
+  })
+
+  it('refuses a named client that is itself a cluster, whatever the veto provider does', () => {
+    const cluster = Object.assign(new FakeStore(), { isCluster: true })
+    const named = registryOf({
+      app: { getClient: (): FakeStore => cluster },
+      secrets: { getClient: clusterMain }
+    })
+
+    expect(() => resolveTarget(named, [WRITABLE, PROTECTED], WRITABLE, 'deleteKey', true)).toThrow(
+      expect.objectContaining({ code: CACHE_ERROR_CODES.UNSUPPORTED_IN_CLUSTER })
+    )
+  })
+
   it('does not hide any other failure of that connection', () => {
     const broken = (): FakeStore => {
       throw new Error('unrelated')
