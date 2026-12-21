@@ -65,6 +65,9 @@ describe('ConnectionManager readiness under a swapped promise constructor', () =
 
     expect(outcome.settled).toBe('rejected')
     expect(redisInstances[0]?.disconnect).toHaveBeenCalled()
+    // The refused wait leaves its connect timer armed; the `end` settles it here, inside this test, instead
+    // of the timer firing during a later one.
+    redisInstances[0]?.emit('end')
   })
 
   // Scenario: the client is already ready, so the readiness wait returns without a check of its own.

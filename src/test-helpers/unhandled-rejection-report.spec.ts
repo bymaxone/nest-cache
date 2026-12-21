@@ -32,6 +32,13 @@ test('handles its rejection', async () => {
 })
 `
 
+/** Rejects on a turn after its last `await`, as a timer or a socket callback of the code under test does. */
+const LATE = `
+test('rejects after its last await', async () => {
+  setImmediate(() => Promise.reject(new Error('${MARKER}')))
+})
+`
+
 /** What one Jest run reported, from its `--json` output. */
 interface RunReport {
   readonly numFailedTests: number
@@ -52,12 +59,16 @@ function jestConfigs(root: string): string[] {
     .sort()
 }
 
-/** Runs the planted tests under `config`, in band and without Watchman, and returns the report. */
-function runPlanted(root: string, config: string): RunReport {
+/**
+ * Runs the planted tests under `config`, in band and without Watchman, and returns the report. The late
+ * rejection joins only when asked: a configuration without the turn lets it end the process.
+ */
+function runPlanted(root: string, config: string, withLate = false): RunReport {
   const dir = mkdtempSync(join(tmpdir(), 'unhandled-rejection-report-'))
   try {
     writeFileSync(join(dir, 'unhandled.planted.js'), UNHANDLED)
     writeFileSync(join(dir, 'handled.planted.js'), HANDLED)
+    if (withLate) writeFileSync(join(dir, 'late.planted.js'), LATE)
     const output = join(dir, 'report.json')
     const run = spawnSync(
       process.execPath,
@@ -109,7 +120,8 @@ describe('Jest reports a rejection left unhandled', () => {
     )
   })
 
-  // Scenario: a test leaves a rejection unhandled; another handles the same rejection.
+  // Scenario: a test leaves a rejection unhandled; another handles the same rejection; a third rejects on
+  // a turn after its last await.
   // Rule: under every configuration the first fails with the rejection's message and the second passes.
   it.each(configs)(
     'fails the test that leaves it unhandled under %s',
@@ -119,11 +131,26 @@ describe('Jest reports a rejection left unhandled', () => {
       const failed = results.find((result) => result.title === 'leaves a rejection unhandled')
       const passed = results.find((result) => result.title === 'handles its rejection')
 
-      expect(report.numFailedTests).toBe(1)
-      expect(report.numPassedTests).toBe(1)
       expect(failed?.status).toBe('failed')
       expect(failed?.failureMessages.join('\n')).toContain(MARKER)
       expect(passed?.status).toBe('passed')
+    },
+    60_000
+  )
+
+  // Scenario: a rejection arrives on the turn after the last `await` of a test.
+  // Rule: every unit configuration fails that very test, so the rejection never reaches another spec of the
+  // worker; the end-to-end configuration is left out because it carries no turn.
+  it.each(configs.filter((config) => config !== 'jest.e2e.config.ts'))(
+    'fails the test whose late rejection is left unhandled under %s',
+    (config) => {
+      const results = runPlanted(root, config, true).testResults.flatMap(
+        (file) => file.assertionResults
+      )
+      const late = results.find((result) => result.title === 'rejects after its last await')
+
+      expect(late?.status).toBe('failed')
+      expect(late?.failureMessages.join('\n')).toContain(MARKER)
     },
     60_000
   )

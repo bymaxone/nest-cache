@@ -10,6 +10,8 @@ const config: Config = {
   rootDir: 'src',
   coverageDirectory: '<rootDir>/../coverage',
   testMatch: ['**/*.spec.ts', '**/*.test.ts'],
+  // Gives every test a last turn, so a rejection it leaves unhandled fails that test and no other.
+  setupFilesAfterEnv: ['<rootDir>/test-helpers/settle-turn.setup.ts'],
   moduleFileExtensions: ['ts', 'js', 'json'],
   // Mirror the subpath aliases declared in tsconfig.json "paths" so that tests
   // exercise the exact same import specifiers that consumers and the tsup
