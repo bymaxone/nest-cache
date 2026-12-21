@@ -7,6 +7,10 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 ## [Unreleased]
 
+### Fixed
+
+- A cluster connection on ioredis 6.2.0 or later keeps `commandTimeoutIncludesOfflineQueue` from `cluster.options`; it was dropped when the options were copied, so the command timeout never counted the time a command waited in the offline queue.
+
 ## [1.7.0] - 2026-12-21
 
 **Breaking: `BymaxCacheAdminModule` and `BymaxCacheAdminActionsModule` refuse an `isGlobal` that is not a boolean, and `./admin` and `./admin-actions` refuse a connection built with a Redis `keyPrefix`.** See "Apply to a consumer".
