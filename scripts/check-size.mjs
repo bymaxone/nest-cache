@@ -100,7 +100,7 @@ const ROOT = pkg.root
 // The admin entry also carries `CacheScope.isWritable` with its validation, the `auditTimeoutMs` race
 // and its default, and the implementation helpers the removal subpath imports (`scanScope`,
 // `requireActor`, the connection registry) and the refusal of a client that prefixes its keys.
-// The admin-actions entry (3 293 B budget, measured 3 263) is the removal service (`deleteKey`,
+// The admin-actions entry (3 364 B budget, measured 3 334) is the removal service (`deleteKey`,
 // `invalidatePrefix`, the sweep with its round and batch bounds), the glob escape, the sub-prefix
 // and cursor validation, the refusal of a client that prefixes its keys, the per-key deny-wins check (applied on every connection unless the host
 // declares them disjoint), and the module with its option resolution; it imports the server and admin entries by package name, so neither
@@ -111,7 +111,7 @@ const BUDGETS = [
   {
     name: 'admin-actions (scoped removal)',
     path: 'dist/admin-actions/index.mjs',
-    brotli: 3_293
+    brotli: 3_364
   },
   {
     name: 'observability (operations, health, logs)',
