@@ -248,7 +248,8 @@ export class CacheAdminActionsService {
    * @param plan - The scope settled for this request.
    * @param prefix - The literal prefix being removed.
    * @param key - A key `SCAN` returned.
-   * @returns `true` when the key is inside the scope and starts with the prefix.
+   * @returns `true` when the key is inside the scope and, for a scope that matches a prefix, starts
+   *   with `prefix`, or, for a scope that matches one exact key, equals `prefix`.
    */
   private isUnder(plan: Plan, prefix: string, key: string): boolean {
     const { isPrefixMatch } = readScopePattern(plan.scope.pattern)
