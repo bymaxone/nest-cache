@@ -13,6 +13,7 @@ export class TcpProxy {
   #server: Server | undefined
   #dropReplies = false
   #hold: { marker: Buffer; ms: number } | undefined
+  #held = 0
 
   /**
    * @param port - The local port clients connect to; stays the same across a cut and a reopen.
@@ -58,6 +59,11 @@ export class TcpProxy {
     this.#hold = { marker: Buffer.from(marker, 'latin1'), ms }
   }
 
+  /** How many client writes `holdFrom` split and delayed, so a test can prove the hold took effect. */
+  get heldFrames(): number {
+    return this.#held
+  }
+
   #forward(upstream: Socket, chunk: Buffer): void {
     const hold = this.#hold
     const at = hold === undefined ? -1 : chunk.indexOf(hold.marker)
@@ -65,6 +71,7 @@ export class TcpProxy {
       upstream.write(chunk)
       return
     }
+    this.#held += 1
     upstream.write(chunk.subarray(0, at))
     setTimeout(() => upstream.write(chunk.subarray(at)), hold.ms).unref()
   }

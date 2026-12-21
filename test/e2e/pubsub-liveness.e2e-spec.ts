@@ -102,6 +102,11 @@ describe('Pub/Sub liveness (real Redis)', () => {
         () => numSub(raw, `e2e-liveness:${channel}-kept`),
         (count) => count === 1
       )
+      // A held case that held nothing would prove no more than the ordinary one: the replayed
+      // UNSUBSCRIBE must have been in a write the proxy split and delayed.
+      if (lateUnsubscribeMs !== undefined) {
+        expect(proxy.heldFrames).toBeGreaterThanOrEqual(1)
+      }
       const released = await pollUntil(
         () => numSub(raw, `e2e-liveness:${channel}`),
         (count) => count === 0
