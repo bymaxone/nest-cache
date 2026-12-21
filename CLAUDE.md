@@ -59,12 +59,13 @@
 
 ## Subpaths
 
-| Subpath           | Purpose                                                               | Peer Deps                                                                                   |
-| ----------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `.` (server)      | NestJS module + cache services                                        | NestJS 12, ioredis 6, reflect-metadata                                                      |
-| `./admin`         | Read-only administration (health, INFO, keyspace)                     | NestJS 12, ioredis 6, the server entry                                                      |
-| `./observability` | Connection/operation/backlog metrics, readiness indicator, log events | NestJS 12, the server entry, optional peers `@bymax-one/nest-core`, `@prometheus-io/client` |
-| `./shared`        | Types + constants (zero deps)                                         | None                                                                                        |
+| Subpath           | Purpose                                                                                        | Peer Deps                                                                                   |
+| ----------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `.` (server)      | NestJS module + cache services                                                                 | NestJS 12, ioredis 6, reflect-metadata                                                      |
+| `./admin`         | Read-only administration (health, INFO, keyspace)                                              | NestJS 12, ioredis 6, the server entry                                                      |
+| `./admin-actions` | Scoped, audited removal (`deleteKey`, `invalidatePrefix`) over scopes a host declares writable | NestJS 12, ioredis 6, the server entry, `./admin`                                           |
+| `./observability` | Connection/operation/backlog metrics, readiness indicator, log events                          | NestJS 12, the server entry, optional peers `@bymax-one/nest-core`, `@prometheus-io/client` |
+| `./shared`        | Types + constants (zero deps)                                                                  | None                                                                                        |
 
 **`./admin` rules.** Privileged and deliberately separate — never fold it into `.`.
 Its sources import the server surface by **package specifier** (`@bymax-one/nest-cache`),
@@ -76,12 +77,14 @@ published package. The subpath issues **no mutating Redis command** — enforced
 prefix with at most one trailing `*` so key-membership is exact by construction; do not
 relax this (a matcher more permissive than the server's is a silent cross-scope leak).
 
+**`./admin-actions` rules.** The only subpath that removes keys, kept apart from `./admin` so a host that wants read-only administration never loads a write path. It imports the server surface and the `./admin` helpers by **package specifier**, for the same reason as `./admin`. It sends `UNLINK` and nothing else: `pnpm check:admin-actions-commands` runs the read-only scan over `src/admin-actions` with `unlink` as the single allowed command. A removal needs a scope the host declared `isWritable`, is audited before it writes (a sink that fails ends it, nothing removed), is bounded per call, and a non-writable scope nested in or overlapping a writable one vetoes the key. A connection with a Redis `keyPrefix` or a cluster is refused. Do not add a command, widen the veto or let a removal fall back to the default connection.
+
 ---
 
 ## Verification — Run Before Completing Any Task
 
 ```bash
-pnpm typecheck && pnpm lint && pnpm check:admin-readonly && pnpm check:admin-types && pnpm test:cov:all && pnpm build && pnpm size && pnpm check:exports
+pnpm typecheck && pnpm lint && pnpm check:admin-readonly && pnpm check:admin-actions-commands && pnpm check:admin-types && pnpm test:cov:all && pnpm build && pnpm size && pnpm check:exports
 ```
 
 `pnpm check:api` compares the built `.d.ts` with the previous published version and always prints what differs. A difference passes only when the CHANGELOG section of the version being released holds an "Apply to a derived backend" (or "Apply to a consumer") note; there is no override. The release workflow runs it before the publish.
