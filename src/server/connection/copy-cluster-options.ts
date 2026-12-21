@@ -14,10 +14,14 @@ import { readKey } from '../config/read-key'
 type ClusterRedisOptions = NonNullable<ClusterOptions['redisOptions']>
 
 /**
- * Options ioredis declares from 6.1.0 on, named here so the records below are complete against the
- * newest declarations and still type-check against 6.0.x, which has none of them.
+ * Options ioredis declares from 6.1.0 on (`commandTimeoutIncludesOfflineQueue` from 6.2.0), named here
+ * so the records below are complete against the newest declarations and still type-check against
+ * 6.0.x, which has none of them.
  */
-type NewerClusterKey = 'shardedSubscriberHealthCheckInterval' | 'subscriberNodeRole'
+type NewerClusterKey =
+  | 'commandTimeoutIncludesOfflineQueue'
+  | 'shardedSubscriberHealthCheckInterval'
+  | 'subscriberNodeRole'
 type NewerNodeKey = 'maintEndpointType' | 'maintRelaxedCommandTimeout' | 'maintRelaxedSocketTimeout'
 
 /**
@@ -28,6 +32,7 @@ export const CLUSTER_OPTION_KEYS: Record<keyof ClusterOptions | NewerClusterKey,
   autoPipeliningIgnoredCommands: 0,
   clusterNodeRetryStrategy: 0,
   clusterRetryStrategy: 0,
+  commandTimeoutIncludesOfflineQueue: 0,
   dnsLookup: 0,
   enableAutoPipelining: 0,
   enableOfflineQueue: 0,

@@ -156,18 +156,19 @@ describe('copyClusterOptions', () => {
     expect(Object.keys(source)).toEqual([])
   })
 
-  // Scenario: a class instance keeps behind a getter an option that only ioredis 6.1.0 declares.
+  // Scenario: a class instance keeps behind a getter an option that only a later ioredis 6.x declares.
   // Rule: it reaches the driver like every documented option, whichever 6.x is installed.
-  it.each(['shardedSubscriberHealthCheckInterval', 'subscriberNodeRole'])(
-    'reads the cluster option %s through a getter',
-    (name) => {
-      const source = behindGetter(name)
+  it.each([
+    'commandTimeoutIncludesOfflineQueue',
+    'shardedSubscriberHealthCheckInterval',
+    'subscriberNodeRole'
+  ])('reads the cluster option %s through a getter', (name) => {
+    const source = behindGetter(name)
 
-      const copy = copyClusterOptions(source as ClusterOptions) as Record<string, unknown>
+    const copy = copyClusterOptions(source as ClusterOptions) as Record<string, unknown>
 
-      expect(copy[name]).toBe('set')
-    }
-  )
+    expect(copy[name]).toBe('set')
+  })
 
   // The same for the options a cluster hands to each node. `maintNotifications` is not among them: the
   // driver's cluster types leave it out and its connection pool sets it to `disabled` on every node.
