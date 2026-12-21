@@ -115,8 +115,9 @@ describe('CacheStatusService.health with the real cache under a then replaced ac
 })
 
 describe('CacheStatusService.health when the probe plants a self-restoring then', () => {
-  // The probe's promise rejects 5 ms after the call; a rejection the library left unhandled lands within
-  // this wait, so it fails this test and no other.
+  // The probe's promise rejects 5 ms after the call. Node fires timers in due order, so that rejection
+  // comes before this 20 ms wait ends: one the library left unhandled lands within this test, and fails
+  // it and no other.
   afterEach(async () => {
     await new Promise((resolve) => setTimeout(resolve, 20))
   })

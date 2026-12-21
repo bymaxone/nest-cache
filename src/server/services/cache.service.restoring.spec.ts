@@ -42,8 +42,9 @@ describe('self-restoring plant by a host call', () => {
     restoreBuiltins()
     jest.restoreAllMocks()
     await connection.onApplicationShutdown()
-    // The host promises of these cases reject 5 ms after the call; a rejection the library left unhandled
-    // lands within this wait, so it fails the test that planted it and no other.
+    // The host promises of these cases reject 5 ms after the call. Node fires timers in due order, so that
+    // rejection comes before this 20 ms wait ends: one the library left unhandled lands within this
+    // test, and fails it and no other.
     await new Promise((resolve) => setTimeout(resolve, 20))
   })
 
