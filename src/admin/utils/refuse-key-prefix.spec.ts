@@ -58,7 +58,7 @@ describe('refuseKeyPrefix on a real ioredis Cluster', () => {
       redisOptions: { keyPrefix: 'P:' }
     })
     try {
-      expect(refusal(cluster as unknown as IRedisReader)).toMatchObject({
+      expect(refusal(cluster)).toMatchObject({
         code: CACHE_ERROR_CODES.INVALID_SCOPE
       })
     } finally {
