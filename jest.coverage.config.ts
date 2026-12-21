@@ -21,6 +21,9 @@ const config: Config = {
   globals: { __PACKAGE_VERSION__: manifest.version },
   rootDir: '.',
   testMatch: ['<rootDir>/src/**/*.spec.ts', '<rootDir>/test/e2e/**/*.e2e-spec.ts'],
+  // Gives every test, E2E specs included, a last turn, so a rejection it leaves unhandled fails that test
+  // and no other.
+  setupFilesAfterEnv: ['<rootDir>/src/test-helpers/settle-turn.setup.ts'],
   // This config scans the whole project (rootDir '.'), so exclude build output
   // and Stryker sandboxes: both hold copies of `src/` that share the package's
   // Haste module name, which otherwise crashes jest-haste-map with

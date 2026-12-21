@@ -115,6 +115,13 @@ describe('CacheStatusService.health with the real cache under a then replaced ac
 })
 
 describe('CacheStatusService.health when the probe plants a self-restoring then', () => {
+  // The probe's promise rejects 5 ms after the call. Node fires timers in due order, so that rejection
+  // comes before this 20 ms wait ends: one the library left unhandled lands within this test, and fails
+  // it and no other.
+  afterEach(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
+
   // The ping plants accessors that answer PONG to the first await that reads them, then returns a rejection.
   it('reports down, never the PONG the planted then answers with', async () => {
     const probe = {
