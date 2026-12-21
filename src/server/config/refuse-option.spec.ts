@@ -194,6 +194,7 @@ const NOT_CREDENTIALS = [
   'maintEndpointType',
   'maintRelaxedCommandTimeout',
   'maintRelaxedSocketTimeout',
+  'commandTimeoutIncludesOfflineQueue',
   'shardedSubscriberHealthCheckInterval',
   'subscriberNodeRole'
 ]
