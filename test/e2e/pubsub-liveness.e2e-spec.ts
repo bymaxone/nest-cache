@@ -24,6 +24,29 @@ async function numSub(redis: Redis, channel: string): Promise<number> {
   return Number(reply[1])
 }
 
+/**
+ * Reads until `done` accepts what was read or `timeoutMs` passes, so a test waits for the state it
+ * asserts instead of for a fixed time that a loaded runner can overrun.
+ *
+ * @param read - Reads the state once.
+ * @param done - Whether what was read is the state waited for.
+ * @param timeoutMs - How long to keep reading.
+ * @returns The last value read, accepted or not.
+ */
+async function pollUntil<T>(
+  read: () => Promise<T>,
+  done: (value: T) => boolean,
+  timeoutMs = 15_000
+): Promise<T> {
+  const deadline = Date.now() + timeoutMs
+  let value = await read()
+  while (!done(value) && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    value = await read()
+  }
+  return value
+}
+
 describe('Pub/Sub liveness (real Redis)', () => {
   let redis: StartedRedis
   let raw: Redis
@@ -38,13 +61,22 @@ describe('Pub/Sub liveness (real Redis)', () => {
     await redis?.container.stop().catch(() => undefined)
   })
 
-  // The subscriber loses its connection, the application unsubscribes while it is down, and the
-  // connection comes back. The server must not hold the subscription the application released.
-  it('leaves no server-side subscription after an unsubscribe issued while the connection was down', async () => {
+  /**
+   * The subscriber loses its connection, the application unsubscribes while it is down, and the
+   * connection comes back. The server must not hold the subscription the application released.
+   *
+   * @param channel - A channel name of its own, so cases do not share server state.
+   * @param lateUnsubscribeMs - When set, the UNSUBSCRIBE the subscriber sends on reconnect reaches the
+   *   server this long after the SUBSCRIBE it is pipelined with.
+   */
+  async function unsubscribeWhileDown(channel: string, lateUnsubscribeMs?: number): Promise<void> {
     const proxy = new TcpProxy(await getFreePort(), {
       host: '127.0.0.1',
       port: redis.container.getMappedPort(6379)
     })
+    if (lateUnsubscribeMs !== undefined) {
+      proxy.holdFrom('*2\r\n$11\r\nunsubscribe', lateUnsubscribeMs)
+    }
     await proxy.open()
     const app: TestingModule = await bootCacheApp({
       connection: { host: '127.0.0.1', port: proxy.port, commandTimeout: 500 },
@@ -52,9 +84,9 @@ describe('Pub/Sub liveness (real Redis)', () => {
     })
     try {
       const pubsub = app.get(PubSubService)
-      const unsubscribe = await pubsub.subscribe('c8', () => undefined)
-      await pubsub.subscribe('c8-kept', () => undefined)
-      expect(await numSub(raw, 'e2e-liveness:c8')).toBe(1)
+      const unsubscribe = await pubsub.subscribe(channel, () => undefined)
+      await pubsub.subscribe(`${channel}-kept`, () => undefined)
+      expect(await numSub(raw, `e2e-liveness:${channel}`)).toBe(1)
 
       await proxy.cut()
       await new Promise((resolve) => setTimeout(resolve, 400))
@@ -63,18 +95,33 @@ describe('Pub/Sub liveness (real Redis)', () => {
         (error: unknown) => (error as { code?: string }).code ?? 'rejected'
       )
       await proxy.open()
-      // The subscriber reconnects and restores what it believes it is subscribed to.
-      await new Promise((resolve) => setTimeout(resolve, 3_000))
 
-      // The channel the application kept is back on the server, so the subscriber did reconnect
-      // and restore its subscriptions inside the wait above; the released one is not.
-      expect(await numSub(raw, 'e2e-liveness:c8-kept')).toBe(1)
-      expect([outcome, await numSub(raw, 'e2e-liveness:c8')]).toEqual([outcome, 0])
+      // The channel the application kept comes back on the server, so the subscriber did reconnect
+      // and restore its subscriptions; the released one settles at none, however late that lands.
+      const kept = await pollUntil(
+        () => numSub(raw, `e2e-liveness:${channel}-kept`),
+        (count) => count === 1
+      )
+      const released = await pollUntil(
+        () => numSub(raw, `e2e-liveness:${channel}`),
+        (count) => count === 0
+      )
+      expect([outcome, kept, released]).toEqual([outcome, 1, 0])
     } finally {
       await proxy.cut()
       await app.close()
     }
-  }, 30_000)
+  }
+
+  it('leaves no server-side subscription after an unsubscribe issued while the connection was down', async () => {
+    await unsubscribeWhileDown('c8')
+  }, 40_000)
+
+  // The UNSUBSCRIBE the subscriber replays on reconnect reaches the server after the SUBSCRIBE of the
+  // channels it restores, so the released channel is held for that long and then released.
+  it('leaves no server-side subscription when the replayed unsubscribe reaches the server late', async () => {
+    await unsubscribeWhileDown('c8-late', 1_500)
+  }, 40_000)
 
   // The server executes the UNSUBSCRIBE but its reply never reaches the client, so the call rejects
   // at the command timeout. The reconnect that follows must not subscribe the channel again: the
@@ -104,14 +151,16 @@ describe('Pub/Sub liveness (real Redis)', () => {
       await proxy.cut()
       proxy.dropReplies(false)
       await proxy.open()
-      await new Promise((resolve) => setTimeout(resolve, 3_000))
 
-      expect(await numSub(raw, 'e2e-liveness:c8b-kept')).toBe(1)
-      expect([outcome, heldBeforeReconnect, await numSub(raw, 'e2e-liveness:c8b')]).toEqual([
-        outcome,
-        0,
-        0
-      ])
+      const kept = await pollUntil(
+        () => numSub(raw, 'e2e-liveness:c8b-kept'),
+        (count) => count === 1
+      )
+      const released = await pollUntil(
+        () => numSub(raw, 'e2e-liveness:c8b'),
+        (count) => count === 0
+      )
+      expect([outcome, heldBeforeReconnect, kept, released]).toEqual([outcome, 0, 1, 0])
     } finally {
       await proxy.cut()
       await app.close()

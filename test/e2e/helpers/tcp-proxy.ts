@@ -12,6 +12,7 @@ export class TcpProxy {
   readonly #sockets = new Set<Socket>()
   #server: Server | undefined
   #dropReplies = false
+  #hold: { marker: Buffer; ms: number } | undefined
 
   /**
    * @param port - The local port clients connect to; stays the same across a cut and a reopen.
@@ -33,7 +34,8 @@ export class TcpProxy {
         socket.on('error', () => socket.destroy())
         socket.on('close', () => this.#sockets.delete(socket))
       }
-      client.pipe(upstream)
+      client.on('data', (chunk: Buffer) => this.#forward(upstream, chunk))
+      client.on('end', () => upstream.end())
       upstream.on('data', (chunk: Buffer) => {
         if (!this.#dropReplies) {
           client.write(chunk)
@@ -42,6 +44,29 @@ export class TcpProxy {
     })
     await new Promise<void>((resolve) => server.listen(this.port, '127.0.0.1', resolve))
     this.#server = server
+  }
+
+  /**
+   * Delays what the client sends from `marker` onward by `ms`, in the chunk that holds it, while
+   * what precedes `marker` in that chunk reaches the server at once. A client that pipelines two
+   * commands in one write is then seen by the server with the second one late.
+   *
+   * @param marker - The bytes the delayed part starts with.
+   * @param ms - How long the part from `marker` on waits before it is forwarded.
+   */
+  holdFrom(marker: string, ms: number): void {
+    this.#hold = { marker: Buffer.from(marker, 'latin1'), ms }
+  }
+
+  #forward(upstream: Socket, chunk: Buffer): void {
+    const hold = this.#hold
+    const at = hold === undefined ? -1 : chunk.indexOf(hold.marker)
+    if (hold === undefined || at <= 0) {
+      upstream.write(chunk)
+      return
+    }
+    upstream.write(chunk.subarray(0, at))
+    setTimeout(() => upstream.write(chunk.subarray(at)), hold.ms).unref()
   }
 
   /**
