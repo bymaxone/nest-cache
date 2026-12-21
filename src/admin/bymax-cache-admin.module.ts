@@ -19,7 +19,7 @@ import type { DynamicModule, InjectionToken, OptionalFactoryDependency } from '@
 import { pinned } from '@bymax-one/nest-cache'
 
 import { BYMAX_CACHE_ADMIN_OPTIONS } from './bymax-cache-admin.constants'
-import { resolveAdminOptions } from './config/resolved-admin-options'
+import { readGlobal, resolveAdminOptions } from './config/resolved-admin-options'
 import type { BymaxCacheAdminModuleOptions } from './interfaces/admin-module-options.interface'
 import { AdminConnectionRegistry } from './services/admin-connection-registry'
 import { CacheAdminService } from './services/cache-admin.service'
@@ -79,11 +79,12 @@ export class BymaxCacheAdminModule {
    *
    * @param options - Factory wiring plus the synchronous `isGlobal` flag.
    * @returns The dynamic module.
+   * @throws {CacheException} `INVALID_SCOPE` when `isGlobal` is declared and is not a boolean.
    */
   static forRootAsync(options: BymaxCacheAdminModuleAsyncOptions): DynamicModule {
     return {
       module: BymaxCacheAdminModule,
-      global: options.isGlobal ?? false,
+      global: readGlobal(options.isGlobal),
       imports: options.imports ?? [],
       providers: [
         {

@@ -1295,7 +1295,9 @@ export class CacheException extends HttpException {
 | `cache.invalid_scope`                | 500  | `./admin`: a scope or threshold is malformed (§18)                                                                                                                                                                                                                                                                                    |
 | `cache.invalid_query`                | 400  | `./admin`: a `type` or `expiry` filter is not one of the accepted values                                                                                                                                                                                                                                                              |
 | `cache.audit_actor_required`         | 400  | `./admin`: `revealValue` with an audit sink configured and no actor `id`                                                                                                                                                                                                                                                              |
-| `cache.audit_failed`                 | 503  | `./admin`: the audit sink could not record a reveal; the value is discarded                                                                                                                                                                                                                                                           |
+| `cache.audit_failed`                 | 503  | the audit sink could not record a `./admin` reveal (the value is discarded) or an `./admin-actions` removal (nothing is removed)                                                                                                                                                                                                      |
+| `cache.audit_unavailable`            | 503  | `/admin-actions`: no audit sink is bound, so nothing was removed                                                                                                                                                                                                                                                                      |
+| `cache.scope_not_writable`           | 409  | `/admin-actions`: the scope does not allow removals (`isWritable`), or a key falls under a scope that does not                                                                                                                                                                                                                        |
 | `cache.scope_not_found`              | 404  | `./admin`: no scope is declared under the given id                                                                                                                                                                                                                                                                                    |
 | `cache.scope_not_readable`           | 500  | Reserved, never thrown today: the library does not throw it; `revealValue` returns `status: 'withheld'` instead                                                                                                                                                                                                                       |
 | `cache.key_not_in_scope`             | 404  | `./admin`: the key does not belong to the named scope (decided without a Redis command)                                                                                                                                                                                                                                               |
@@ -1323,6 +1325,8 @@ export const CACHE_ERROR_CODES = {
   INVALID_QUERY: 'cache.invalid_query',
   AUDIT_ACTOR_REQUIRED: 'cache.audit_actor_required',
   AUDIT_FAILED: 'cache.audit_failed',
+  AUDIT_UNAVAILABLE: 'cache.audit_unavailable',
+  SCOPE_NOT_WRITABLE: 'cache.scope_not_writable',
   SCOPE_NOT_FOUND: 'cache.scope_not_found',
   SCOPE_NOT_READABLE: 'cache.scope_not_readable',
   KEY_NOT_IN_SCOPE: 'cache.key_not_in_scope',
@@ -1697,6 +1701,7 @@ export class HealthController {
 | `scopes`            | `readonly CacheScope[]` | —       | Required, non-empty. The keyspaces this deployment exposes                                                        |
 | `degradedAboveMs`   | `number`                | `250`   | Round trip above which health reports `degraded`                                                                  |
 | `probeTimeoutMs`    | `number`                | `2000`  | How long a health probe waits before reporting `down`                                                             |
+| `auditTimeoutMs`    | `number`                | `5000`  | How long the audit sink may take to record an event before the call is refused with `cache.audit_failed`          |
 | `scanLimit`         | `number`                | `500`   | Most keys one listing reads before reporting the page incomplete                                                  |
 | `scanRoundsLimit`   | `number`                | `100`   | Most `SCAN` round trips one listing request makes before it returns a cursor; a whole number from 1 to 10 000     |
 | `commandBatchLimit` | `number`                | `100`   | Most commands one pipeline flush sends; a flush always carries at least one key, so a lower limit may be exceeded |
@@ -1752,6 +1757,35 @@ The subpath issues no mutating Redis command. `pnpm check:admin-types` holds it 
 3. The subpath must not import `ioredis` as a value, so it cannot construct its own client.
 
 `CacheStatusService` reaches Redis through the server's `CacheService.ping()` and `info()`, which are read-only.
+
+---
+
+## 19. The `./admin-actions` Subpath
+
+Scoped, audited removal. Kept apart from `./admin` so that the read-only guarantee of section 18.4 stays true of that subpath.
+
+### 19.1 Wiring
+
+`BymaxCacheAdminActionsModule.forRoot(options)` / `forRootAsync(...)`. Not global by default. Needs `BymaxCacheAdminModule` resolvable, since the scopes, their connections and `auditTimeoutMs` come from it. Options: `audit` (required), `unlinkBatchLimit` (default 100, at most 10 000), `invalidateRoundsLimit` (default 100, at most 10 000), `areConnectionsDisjoint` (default `false`), `isGlobal`. A missing sink stops the boot with `cache.audit_unavailable` (503); a limit out of range stops it with `cache.invalid_scope`.
+
+### 19.2 Operations
+
+| Call                                                                       | Result                                                                          |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `deleteKey(scopeId, key, { actor })`                                       | `{ status: 'deleted' \| 'missing', scopeId, key }`                              |
+| `invalidatePrefix(scopeId, { subPrefix?, cursor?, isDryRun? }, { actor })` | `{ scopeId, prefix, removedCount, skippedCount, isComplete, cursor, isDryRun }` |
+| `describeConfig()`                                                         | `{ unlinkBatchLimit, invalidateRoundsLimit, writableScopeIds }`                 |
+
+Order of refusal, each before any Redis command: sink bound (`cache.audit_unavailable`), actor (`cache.audit_actor_required`), scope exists (`cache.scope_not_found`), scope writable (`cache.scope_not_writable`, 409), input shape (`cache.invalid_key`, `cache.key_not_in_scope`, `cache.invalid_query`), connection resolvable and not a cluster (`cache.invalid_scope`, `cache.unsupported_in_cluster`), then the per-key deny-wins check.
+
+### 19.3 Guarantees
+
+1. **Audit before write.** The `requested` event is recorded (bounded by `auditTimeoutMs`) before the first `UNLINK`; a sink that throws or times out ends the call with `cache.audit_failed` and nothing is removed. The `completed` event, absent from a dry run, is best effort: its failure is logged with fixed text only.
+2. **Bounded.** One call runs at most `invalidateRoundsLimit` `SCAN` rounds with `COUNT = unlinkBatchLimit` and sends `UNLINK` in batches of at most `unlinkBatchLimit` keys. `cursor` resumes.
+3. **Exact `MATCH`.** The scope's prefix and the `subPrefix` are escaped (`* ? [ ] \ ^ -`); a `subPrefix` may hold none of `* ? [ ] \` and is 1 to 256 characters. Every key returned is re-checked against the scope and the prefix before it is removed.
+4. **Deny wins, per key, on every connection.** A key is removed only when every scope that covers it is writable, whichever connection the scope names, because two clients can reach one server and database and nothing can tell. The option `areConnectionsDisjoint` (default `false`) declares that no two connections share a keyspace; a key is then vetoed only by a scope on the same provider or client. A dry run reports the same `skippedCount`.
+5. **No fallback.** A scope whose connection cannot be resolved fails like `./admin`; the default client is never used in its place.
+6. **One write.** `UNLINK`. `pnpm check:admin-actions-commands` runs the rules of `check:admin-readonly` over `src/admin-actions` with `--allow=unlink`.
 
 ---
 

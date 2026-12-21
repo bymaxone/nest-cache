@@ -43,6 +43,29 @@ export default defineConfig([
     treeshake: true,
     sourcemap: false
   },
+  // Admin-actions entry — scoped, audited removal. `@bymax-one/nest-cache/admin` is EXTERNAL for the
+  // reason the admin entry gives for the server: the registry and the option token are looked up by
+  // identity, so a second inlined copy would resolve to nothing in a consumer's container.
+  {
+    entry: { 'admin-actions/index': 'src/admin-actions/index.ts' },
+    format: ['esm'],
+    dts: true,
+    tsconfig: 'tsconfig.build.json',
+    outDir: 'dist',
+    outExtension: () => ({ js: '.mjs' }),
+    external: [
+      /^@nestjs\//,
+      'reflect-metadata',
+      'ioredis',
+      '@bymax-one/nest-cache',
+      '@bymax-one/nest-cache/admin'
+    ],
+    target: 'node26',
+    clean: false,
+    splitting: false,
+    treeshake: true,
+    sourcemap: false
+  },
   // Observability entry — connection lifecycle, operations, Pub/Sub backlog and drops on the
   // application's registry, a readiness indicator and the library's log events.
   //

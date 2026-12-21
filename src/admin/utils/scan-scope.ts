@@ -9,7 +9,11 @@ import { pinned } from '@bymax-one/nest-cache'
 import type { IRedisReader } from '../interfaces/redis-reader.interface'
 import type { KeyTypeFilter } from '../types/keyspace.types'
 
-/** The cursor Redis uses to mean "iteration finished". */
+/**
+ * The cursor Redis uses to mean "iteration finished".
+ *
+ * @deprecated Implementation helper; will leave the public surface in 2.0.0. Do not depend on it.
+ */
 export const SCAN_END_CURSOR = '0'
 
 /** What one bounded scan read. */
@@ -64,6 +68,8 @@ function scanRound(
  * @param type - The type filter, or `null`.
  * @param budget - When to stop.
  * @returns The keys read and the cursor reached.
+ *
+ * @deprecated Implementation helper; will leave the public surface in 2.0.0. Do not depend on it.
  */
 export async function scanScope(
   client: IRedisReader,

@@ -31,6 +31,8 @@ const CLEAN: Record<string, string> = {
   server: "import { Module } from '@nestjs/common'\nimport { Redis } from 'ioredis'\n",
   admin:
     "import { CacheService } from '@bymax-one/nest-cache'\nimport { Injectable } from '@nestjs/common'\n",
+  'admin-actions':
+    "import { CacheAdminService } from '@bymax-one/nest-cache/admin'\nimport { Injectable } from '@nestjs/common'\n",
   shared: 'export const X = 1\n',
   idempotency: "import { Redis } from 'ioredis'\n",
   'rate-limit': "import { Redis } from 'ioredis'\n",
@@ -80,7 +82,7 @@ describe('check-import-graph', () => {
     expect(result.output).toContain('server')
   })
 
-  it.each(['admin', 'shared', 'idempotency', 'rate-limit'])(
+  it.each(['admin', 'admin-actions', 'shared', 'idempotency', 'rate-limit'])(
     'fails when %s loads @prometheus-io/client',
     (entry) => {
       const result = run(
@@ -101,6 +103,28 @@ describe('check-import-graph', () => {
 
     expect(result.status).toBe(1)
     expect(result.output).toContain('admin')
+  })
+
+  // Rule: neither the main entry nor /admin loads the removal subpath, by import or inlined code;
+  // /admin-actions imports /admin by name and never carries a copy of it.
+  it.each([
+    [
+      'server',
+      'an import of the admin-actions subpath',
+      "import '@bymax-one/nest-cache/admin-actions'\n"
+    ],
+    [
+      'admin',
+      'an import of the admin-actions subpath',
+      "import '@bymax-one/nest-cache/admin-actions'\n"
+    ],
+    ['server', 'the removal service inlined', 'class CacheAdminActionsService {}\n'],
+    ['admin', 'the removal service inlined', 'class CacheAdminActionsService {}\n']
+  ])('fails when %s has %s', (entry, _name, text) => {
+    const result = run(dist({ ...CLEAN, [entry]: `${CLEAN[entry]}${text}` }))
+
+    expect(result.status).toBe(1)
+    expect(result.output).toContain('admin-actions')
   })
 
   // Rule: /shared holds types and constants only, so it loads no package at all.

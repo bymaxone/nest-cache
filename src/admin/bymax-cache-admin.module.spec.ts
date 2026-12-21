@@ -83,6 +83,16 @@ describe('BymaxCacheAdminModule.forRoot', () => {
 })
 
 describe('BymaxCacheAdminModule.forRootAsync', () => {
+  // A truthy non-boolean such as 'false' would make the administration services injectable app-wide.
+  it.each([['false'], ['true'], [1], [0], [null]])('refuses isGlobal = %p', (value) => {
+    expect(() =>
+      BymaxCacheAdminModule.forRootAsync({
+        useFactory: () => ({ scopes: SCOPES }),
+        isGlobal: value as never
+      })
+    ).toThrow(expect.objectContaining({ details: expect.objectContaining({ option: 'isGlobal' }) }))
+  })
+
   // The async path must wire the same services as the sync one; a factory that
   // built options nobody could resolve would fail only at first use.
   it('resolves both services from an async factory', async () => {

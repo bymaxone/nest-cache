@@ -13,15 +13,20 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 - `./admin`: an `audit` sink. With it, `revealValue(scope, key, { actor })` records one event per reveal and refuses to return a value it could not record (`cache.audit_failed`, 503), or a call with no actor (`cache.audit_actor_required`, 400).
 - `./admin`: a scope may name its own `connection` (an injection token) and `connectionLabel`; `health`, `stats` and `config` take that label; `listScopes()` reports each scope's `connectionId`.
 - Error codes `cache.invalid_query` (400), `cache.audit_actor_required` (400) and `cache.audit_failed` (503).
+- The `@bymax-one/nest-cache/admin-actions` subpath: `BymaxCacheAdminActionsModule` and `CacheAdminActionsService` with `deleteKey` and `invalidatePrefix`. A scope allows removal only with the new `isWritable: true`, independent of `isReadable`. Each removal is audited before it writes (the `audit` sink is required, `cache.audit_unavailable` (503) at boot without one), bounded by `invalidateRoundsLimit` and `unlinkBatchLimit`, resumable by cursor, glob-escaped in `MATCH`, refused where a non-writable scope also covers the key on any connection (counted in `skippedCount`; `areConnectionsDisjoint: true` limits the veto to the same provider or client), and supports a dry run. `UNLINK` is the only write it sends, enforced by `pnpm check:admin-actions-commands`. A Cluster connection fails with `cache.unsupported_in_cluster`.
+- `./admin`: `CacheScope.isWritable`, the option `auditTimeoutMs` (default 5000 ms; a sink that does not answer in time counts as one that cannot record), and the error code `cache.scope_not_writable` (409).
 
 ### Changed
 
 - `RedisStats` gains `keyspace`, `CacheConfig` gains `admin` and `connection.db`, `KeyspacePage` gains `scannedCount` and `filters`, `CacheAdminService.listScopes()` returns `ListedScope[]` (each scope with `connectionId`, without the provider token), and `IRedisReader` gains the read-only `ping` and `info`.
+- `BymaxCacheAdminModule` and `BymaxCacheAdminActionsModule` now refuse an `isGlobal` that is declared and is not a boolean, on `forRoot` and `forRootAsync`, with `cache.invalid_scope`. A string such as `'false'` was read as `true` and registered the module globally.
 
 #### Apply to a consumer
 
+- `CacheAdminAuditEvent` is now a union of `CacheAdminRevealEvent` (the previous shape, `action: 'reveal'`) and `CacheAdminRemovalEvent`. An audit sink that reads `event.key` or `event.outcome` must narrow on `event.action` first; a sink that only stores the event is unaffected.
 - A consumer that builds its own `RedisStats`, `CacheConfig`, `KeyspacePage` or `IRedisReader` value, for example a fake in a test, must add the new fields. A consumer that reads `listScopes()` as `CacheScope[]` should read it as `ListedScope[]`.
 - A consumer that exposes `revealValue` over a route should configure `audit` and pass the caller as `actor`; the actor `id` is stored by the sink, so use an opaque identifier.
+- A consumer that passes `isGlobal` from an environment variable must convert it to a boolean first; a string now stops the boot.
 
 ## [1.6.1] - 2026-12-16
 

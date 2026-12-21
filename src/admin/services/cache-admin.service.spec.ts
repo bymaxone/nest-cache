@@ -29,6 +29,25 @@ describe('CacheAdminService.listScopes', () => {
   })
 })
 
+describe('CacheAdminService.listScopes writability', () => {
+  it('reports isWritable only for a scope that declared it', () => {
+    const service = new CacheAdminService(
+      { getClient: (): never => undefined as never },
+      resolveAdminOptions({
+        scopes: [
+          { ...SCOPES[0]!, isWritable: true },
+          { ...SCOPES[1]!, isWritable: false }
+        ]
+      })
+    )
+
+    const listed = service.listScopes()
+
+    expect(listed.map((scope) => scope.isWritable)).toEqual([true, false])
+    expect('isWritable' in listed.map((scope) => scope)[0]!).toBe(true)
+  })
+})
+
 describe('CacheAdminService.listKeys', () => {
   // The happy path: one scan batch, described through a pipeline.
   it('lists the keys a scan returned with their type and ttl', async () => {

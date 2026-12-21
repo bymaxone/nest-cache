@@ -92,6 +92,7 @@ One package, several entry points — import only what your app needs:
 | ----------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------: |
 | **Server**        | `@bymax-one/nest-cache`               | `BymaxCacheModule`, `CacheService`, `PubSubService`, `ScriptManagerService`, DI tokens, `CacheException`                                                                  |                             NestJS 12, ioredis 6, reflect-metadata                             |
 | **Admin**         | `@bymax-one/nest-cache/admin`         | Read-only administration — health, `INFO` statistics, keyspace listing, key inspection, value reveal                                                                      |                             NestJS 12, ioredis 6, the server entry                             |
+| **Admin actions** | `@bymax-one/nest-cache/admin-actions` | Scoped, audited removal — delete one key or invalidate a prefix a bounded page at a time, only in scopes you declare `isWritable`                                         |                   NestJS 12, ioredis 6, the server entry, the `/admin` entry                   |
 | **Observability** | `@bymax-one/nest-cache/observability` | Connection-lifecycle, operation, Pub/Sub backlog and drop metrics, a readiness indicator and the library's log events, through `@bymax-one/nest-core` and the Nest logger | NestJS 12, the server entry, optional peers `@bymax-one/nest-core` and `@prometheus-io/client` |
 | **Idempotency**   | `@bymax-one/nest-cache/idempotency`   | `RedisIdempotencyStore`, a Redis store for HTTP idempotency keys that implements `IIdempotencyStore` of `@bymax-one/nest-core`                                            |      NestJS 12, ioredis 6, the server entry; `@bymax-one/nest-core` `^1.8.4` (types only)      |
 | **Rate limit**    | `@bymax-one/nest-cache/rate-limit`    | `RedisRateLimitStore`, a Redis store for rate-limit counters and blocks that implements `IRateLimitStore` of `@bymax-one/nest-core`                                       |      NestJS 12, ioredis 6, the server entry; `@bymax-one/nest-core` `^1.8.4` (types only)      |
@@ -100,10 +101,12 @@ One package, several entry points — import only what your app needs:
 ```
 shared (zero deps)
      ↑
-  server  ←  admin
+  server  ←  admin  ←  admin-actions
      ↑
           observability
 ```
+
+`/admin-actions` is the only entry that removes keys on behalf of an operator, and it is a separate entry for the same reason: the read-only surface stays read-only (`pnpm check:admin-readonly`), and the one write the removal entry may send, `UNLINK`, is enforced by `pnpm check:admin-actions-commands`.
 
 `/admin` is a **privileged** surface and is kept out of the main entry on purpose: importing it is a greppable, reviewable act, a consumer who never wires it cannot resolve a reveal service from DI by accident, and it never lands in the main bundle.
 
@@ -821,6 +824,7 @@ await this.admin.revealValue('auth', 'auth:sess:1')  // { status: 'withheld', or
 | `scopes`            | `readonly CacheScope[]` | —       | The keyspaces this deployment exposes; required                                                             |
 | `degradedAboveMs`   | `number`                | `250`   | Probe latency above which `health()` reports `degraded`                                                     |
 | `probeTimeoutMs`    | `number`                | `2000`  | How long `health()` waits for `PING` before reporting `down`                                                |
+| `auditTimeoutMs`    | `number`                | `5000`  | How long the audit sink may take to record an event before the call is refused with `cache.audit_failed`    |
 | `scanLimit`         | `number`                | `500`   | Entries one `listKeys` page may carry (a page can slightly exceed it)                                       |
 | `scanRoundsLimit`   | `number`                | `100`   | `SCAN` round trips one `listKeys` request makes before it returns a cursor (a whole number, 1 to 10 000)    |
 | `commandBatchLimit` | `number`                | `100`   | Commands in one pipeline batch                                                                              |
@@ -847,7 +851,7 @@ Readings that would carry two meanings are unions, not nullables: `maxmemory` is
 
 ### Auditing reveals
 
-With `audit: { record(event) }` configured, `revealValue(scope, key, { actor: { id, tenantId? } })` requires the actor and records one `CacheAdminAuditEvent` per reveal: who, which scope and key, and the outcome (`revealed`, `withheld` or `missing`). The event never carries the value. A reveal the sink cannot record is **not returned**: the call fails with `cache.audit_failed` (503) and the value is discarded; a call without an actor fails with `cache.audit_actor_required` (400). Withheld and missing outcomes do not fail on a sink error. The actor `id` is stored by your sink, so use an opaque identifier, not an email address. The context is a `CacheAdminRevealContext` holding a `CacheAdminActor`. Without a sink the call behaves as before and the context is ignored.
+With `audit: { record(event) }` configured, `revealValue(scope, key, { actor: { id, tenantId? } })` requires the actor and records one `CacheAdminAuditEvent` per reveal: who, which scope and key, and the outcome (`revealed`, `withheld` or `missing`). The event never carries the value. A reveal the sink cannot record is **not returned**: the call fails with `cache.audit_failed` (503) and the value is discarded; a call without an actor, with an actor `id` that is not a non-empty string, or with a `tenantId` that is present and not a string fails with `cache.audit_actor_required` (400). A sink that does not answer within `auditTimeoutMs` (5000 ms by default) counts as one that cannot record: a revealed value is discarded and the call fails with `cache.audit_failed`. Withheld and missing outcomes do not fail on a sink error. The actor `id` is stored by your sink, so use an opaque identifier, not an email address. The context is a `CacheAdminRevealContext` holding a `CacheAdminActor`. Without a sink the call behaves as before and the context is ignored.
 
 ### Keys on another Redis
 
@@ -911,6 +915,71 @@ that is gone by the time it is read, deleted or expired after its type was asked
 ### Cluster
 
 Every scan-based operation throws `UNSUPPORTED_IN_CLUSTER`, inherited from `CacheService.getClient()` rather than restated. `isScanSupported` travels on the health payload so a console never has to re-derive that rule from `mode`.
+
+---
+
+## 🧹 Scoped removal (`/admin-actions`)
+
+`BymaxCacheAdminActionsModule` removes keys on behalf of an operator, inside the scopes your `/admin` configuration declares. It is **not global by default** and needs `BymaxCacheAdminModule` registered (with `isGlobal: true`, or imported beside it), because it takes its scopes, their connections and the `auditTimeoutMs` from there.
+
+A scope allows removal only when it declares `isWritable: true`. The flag is independent of `isReadable`: a scope can be readable and not writable, writable and withheld, or both. Omitting it means **not writable**.
+
+```ts
+import { Module } from '@nestjs/common'
+import { BymaxCacheAdminModule } from '@bymax-one/nest-cache/admin'
+import { BymaxCacheAdminActionsModule } from '@bymax-one/nest-cache/admin-actions'
+
+@Module({
+  imports: [
+    BymaxCacheAdminModule.forRoot({
+      isGlobal: true,
+      scopes: [
+        {
+          id: 'catalog',
+          label: 'Catalog',
+          pattern: 'catalog:*',
+          isReadable: true,
+          isWritable: true,
+          origin: 'Product pages rebuilt on demand'
+        },
+        {
+          id: 'sessions',
+          label: 'Sessions',
+          pattern: 'session:*',
+          isReadable: false,
+          origin: 'Written by the auth library'
+        }
+      ]
+    }),
+    BymaxCacheAdminActionsModule.forRoot({
+      audit: { record: async (event) => await saveAuditRow(event) }
+    })
+  ]
+})
+export class AdminModule {}
+```
+
+`audit` is **required**: a removal is audited or it does not happen. Without a sink the module refuses to boot with `cache.audit_unavailable` (503).
+
+```ts
+await actions.deleteKey('catalog', 'catalog:42', { actor: { id: 'op-7' } })
+const page = await actions.invalidatePrefix(
+  'catalog',
+  { subPrefix: 'featured:' },
+  { actor: { id: 'op-7' } }
+)
+// page: { scopeId, prefix, removedCount, skippedCount, isComplete, cursor, isDryRun }
+```
+
+- **Audited before it writes.** The `requested` event (`CacheAdminRemovalEvent`, `phase: 'requested'`) is recorded first; a sink that throws or does not answer within `auditTimeoutMs` ends the call with `cache.audit_failed` (503) and removes nothing. A `completed` event with the counts follows a removal that ran (not a dry run); its failure is logged with fixed text and never undoes the removal. A real run that ends in an error after `requested` records one `failed` event instead (`phase: 'failed'`, `removedCount` so far, `reason: 'removal_failed'`, never the error) and rethrows the original error; a sink that fails on it is logged and changes nothing. A key that was not there answers `status: 'missing'` and is audited too. The actor is required, as for a reveal.
+- **Bounded.** `invalidatePrefix` runs at most `invalidateRoundsLimit` `SCAN` rounds (default 100, at most 10 000) per call and sends `UNLINK` in batches of at most `unlinkBatchLimit` keys (default 100, at most 10 000). When the page is not `isComplete`, call again with `cursor`. Each call is audited as a request of its own.
+- **No key-prefixing client.** A removal on a connection whose client was built with an ioredis `keyPrefix` is refused with `INVALID_SCOPE` (`details.reason: 'connection_has_key_prefix'`): `SCAN` lists the stored names and `UNLINK` would prefix each of them a second time, so it would delete a different key than the one listed. The read-only `./admin` refuses such a client the same way, for the same reason. Give the scope a client without `keyPrefix`.
+- **`subPrefix`** narrows a prefix scope to a region inside it (1–256 characters, no `*`, `?`, `[`, `]` or `\`). The scope's prefix and the `subPrefix` are glob-escaped in the `MATCH` pattern, so neither widens the match.
+- **Deny wins, on every connection.** A key is removed only when every scope that covers it is writable, whichever connection that scope names. Two connections can reach one Redis server and database through separate clients, which the library cannot detect, so a non-writable scope vetoes the key everywhere. Setting `areConnectionsDisjoint: true` on the module asserts that no two providers reach the same Redis server and database; a key is then vetoed only by a scope on the same provider or client. If that is false, a key a non-writable scope protects becomes deletable through a writable scope on the other provider. Naming `app:*` does not reach a key under a non-writable `app:secrets:*`; such keys are counted in `skippedCount` and left in place. A dry run (`isDryRun: true`) reports the same counts and sends no write; it is audited too.
+- **Connections.** A scope that names its own connection is removed on that connection; one that cannot be resolved fails like `/admin` does (`cache.invalid_scope`), and nothing falls back to the default client. A Redis Cluster connection fails with `cache.unsupported_in_cluster`.
+- **Warnings.** Invalidating a scope that another library also writes to — sessions, one-time codes, idempotency claims — removes that library's state. Declare `isWritable` only for keyspaces the application may lose without harm, and put the routes behind your own guard.
+
+`describeConfig()` returns the limits and the ids of the writable scopes. A custom audit sink that read `event.key` and `event.outcome` must now narrow `CacheAdminAuditEvent` on `action`: the type is a union of `CacheAdminRevealEvent` and `CacheAdminRemovalEvent`.
 
 ---
 
@@ -1224,9 +1293,11 @@ From `@bymax-one/nest-cache`:
 
 From `@bymax-one/nest-cache/shared` (also re-exported from the main entry): `CACHE_EVENT_NAMES`, `CacheEventName`, `CacheConnectionStatus`, `CacheErrorCode`, `CacheNamespace`, `CacheKeyPrefix`, `SerializableValue`, `CacheOperationName`, `CacheEvalOperation` and `CacheOperationOutcome`.
 
-From `@bymax-one/nest-cache/admin`: `BymaxCacheAdminModuleOptions` and `BymaxCacheAdminModuleAsyncOptions` (the Options table above), `CacheScope`, `ListKeysOptions`, the result types `CacheHealth`, `CacheConfig`, `CacheMode`, `RedisStats`, `KeyspacePage`, `KeyEntry`, `KeyDetail`, `KeyTtl`, `RevealResult` and `RevealedValue`, the token `BYMAX_CACHE_ADMIN_OPTIONS`, the probe types `CacheProbe`, `CacheProbeUp`, `CacheProbeDegraded`, `CacheProbeDown` and `CacheProbeFailure` (the three states of a `PING`: answered in time, answered slowly, did not answer, and why), the `INFO` field types `BgsaveStatus`, `MaxMemory` and `ReplicationRole`, `AdminReadCommand` (the read commands `IRedisReader.call` may send), and the defaults `DEFAULT_DEGRADED_ABOVE_MS`, `DEFAULT_PROBE_TIMEOUT_MS`, `DEFAULT_SCAN_LIMIT`, `DEFAULT_COMMAND_BATCH_LIMIT`, `DEFAULT_REVEAL_LIMIT` and `DEFAULT_REVEAL_STRING_LIMIT`.
+From `@bymax-one/nest-cache/admin`: `BymaxCacheAdminModuleOptions` and `BymaxCacheAdminModuleAsyncOptions` (the Options table above), `CacheScope`, `ListKeysOptions`, the result types `CacheHealth`, `CacheConfig`, `CacheMode`, `RedisStats`, `KeyspacePage`, `KeyEntry`, `KeyDetail`, `KeyTtl`, `RevealResult` and `RevealedValue`, the token `BYMAX_CACHE_ADMIN_OPTIONS`, the probe types `CacheProbe`, `CacheProbeUp`, `CacheProbeDegraded`, `CacheProbeDown` and `CacheProbeFailure` (the three states of a `PING`: answered in time, answered slowly, did not answer, and why), the `INFO` field types `BgsaveStatus`, `MaxMemory` and `ReplicationRole`, `AdminReadCommand` (the read commands `IRedisReader.call` may send), and the defaults `DEFAULT_DEGRADED_ABOVE_MS`, `DEFAULT_PROBE_TIMEOUT_MS`, `DEFAULT_SCAN_LIMIT`, `DEFAULT_COMMAND_BATCH_LIMIT`, `DEFAULT_REVEAL_LIMIT`, `DEFAULT_REVEAL_STRING_LIMIT` and `DEFAULT_AUDIT_TIMEOUT_MS`.
 
-The other names `/admin` exports (the scope and `INFO` helpers such as `validateScopes`, `findScope`, `isKeyInScope`, `readScopePattern`, `parseInfoFields`, `readRedisStats`, `readKeyTtl`, `readKeyType` and `readSizeBytes`, `resolveAdminOptions` and `ResolvedAdminOptions`, `ICacheProbe`, and the reader contracts `IRedisReader`, `IRedisReaderSource`, `IRedisPipeline` and `PipelineReply`) are implementation helpers, marked `@deprecated`: they will leave the public surface in 2.0.0, so do not depend on them.
+From `@bymax-one/nest-cache/admin-actions`: `BymaxCacheAdminActionsModule`, `BymaxCacheAdminActionsModuleAsyncOptions`, `BymaxCacheAdminActionsModuleOptions`, `CacheAdminActionsService`, `CacheAdminActionContext`, `DeleteKeyResult`, `InvalidatePrefixOptions`, `InvalidationPage`, `ActionsConfig`, the token `BYMAX_CACHE_ADMIN_ACTIONS_OPTIONS` and the defaults `DEFAULT_UNLINK_BATCH_LIMIT`, `DEFAULT_INVALIDATE_ROUNDS_LIMIT` and `MAX_SUB_PREFIX_LENGTH`.
+
+The other names `/admin` exports (the scope and `INFO` helpers such as `validateScopes`, `findScope`, `isKeyInScope`, `readScopePattern`, `parseInfoFields`, `readRedisStats`, `readKeyTtl`, `readKeyType` and `readSizeBytes`, `resolveAdminOptions` and `ResolvedAdminOptions`, `AdminConnectionRegistry`, `isClusterClient`, `refuseAdminOption`, `refuseKeyPrefix`, `recordBounded`, `requireActor`, `SCAN_END_CURSOR`, `scanScope`, `ICacheProbe`, and the reader contracts `IRedisReader`, `IRedisReaderSource`, `IRedisPipeline` and `PipelineReply`) are implementation helpers, marked `@deprecated`: they will leave the public surface in 2.0.0, so do not depend on them.
 
 ---
 
@@ -1257,7 +1328,9 @@ All errors are instances of `CacheException` and carry a stable `code` string fr
 | `cache.invalid_scope`                | 500  | `/admin` scope allowlist invalid at wiring                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `cache.invalid_query`                | 400  | `/admin` `listKeys` or `countKeys` got a `type` or `expiry` filter that is not one of the listed values                                                                                                                                                                                                                                                                                                                                                                                              |
 | `cache.audit_actor_required`         | 400  | `/admin` `revealValue` with an audit sink and no actor `id`                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `cache.audit_failed`                 | 503  | `/admin` reveal could not be recorded by the audit sink; the value is discarded                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `cache.audit_failed`                 | 503  | the audit sink could not record a `/admin` reveal (the value is discarded) or an `/admin-actions` removal (nothing is removed)                                                                                                                                                                                                                                                                                                                                                                       |
+| `cache.audit_unavailable`            | 503  | `/admin-actions`: no audit sink is bound, so nothing was removed                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `cache.scope_not_writable`           | 409  | `/admin-actions`: the scope does not allow removals (`isWritable`), or a key falls under a scope that does not                                                                                                                                                                                                                                                                                                                                                                                       |
 | `cache.scope_not_found`              | 404  | `/admin` call named an undeclared scope id                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `cache.scope_not_readable`           | 500  | Reserved, never thrown today (unreadable scopes return `withheld`)                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `cache.key_not_in_scope`             | 404  | `/admin` call named a key outside the named scope. Decided from the scope's pattern alone, with no Redis command, so the answer is the same for a key that exists and one that does not                                                                                                                                                                                                                                                                                                              |
@@ -1273,6 +1346,7 @@ Reliable atomic primitives are in scope; opinionated policies are not. By design
 - ❌ **BullMQ wiring** — [`@bymax-one/nest-queue`](https://github.com/bymaxone/nest-queue) takes this module's `ConnectionManager` client instead (its Mode A, standalone)
 - ❌ **Cache-aside / read-through patterns** — that policy belongs in your repositories, not in the client
 - ❌ **Compression and at-rest encryption** — implement a custom `ISerializer`
+- ❌ **Removal without an audit sink, or outside a scope you declared writable** — `/admin-actions` refuses both
 - ❌ **Tag-based invalidation** — namespaces and prefixes are the invalidation unit
 - ❌ **Redis Streams** — a different consumption model than Pub/Sub; out of scope for this package
 

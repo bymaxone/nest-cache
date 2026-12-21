@@ -220,3 +220,31 @@ describe('CacheAdminService.revealValue with a sink', () => {
     expect(events).toEqual([])
   })
 })
+
+// A sink that never answers must not hold the call: the bound is the `auditTimeoutMs` option.
+describe('CacheAdminService.revealValue with a sink that never answers', () => {
+  const hanging: ICacheAdminAuditSink = {
+    record: async (): Promise<void> => await new Promise<void>(() => undefined)
+  }
+
+  it('discards a revealed value and ends with AUDIT_FAILED once the timeout passes', async () => {
+    const error = await rejection(
+      build(holding(), { audit: hanging, auditTimeoutMs: 20 }).revealValue('cache', 'app:k', {
+        actor: ACTOR
+      })
+    )
+
+    expect(error.code).toBe(CACHE_ERROR_CODES.AUDIT_FAILED)
+    expect(JSON.stringify(error)).not.toContain('SECRET-VALUE')
+  })
+
+  it('still answers a missing key, which moved no value', async () => {
+    const result = await build(holding(null), { audit: hanging, auditTimeoutMs: 20 }).revealValue(
+      'cache',
+      'app:k',
+      { actor: ACTOR }
+    )
+
+    expect(result.status).toBe('missing')
+  })
+})

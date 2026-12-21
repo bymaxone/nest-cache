@@ -6,6 +6,7 @@
  * misleading answer on its first request.
  */
 import {
+  DEFAULT_AUDIT_TIMEOUT_MS,
   DEFAULT_DEGRADED_ABOVE_MS,
   DEFAULT_PROBE_TIMEOUT_MS,
   DEFAULT_SCAN_LIMIT,
@@ -29,6 +30,7 @@ export interface ResolvedAdminOptions {
   readonly scopes: readonly CacheScope[]
   readonly degradedAboveMs: number
   readonly probeTimeoutMs: number
+  readonly auditTimeoutMs: number
   readonly scanLimit: number
   readonly scanRoundsLimit: number
   readonly commandBatchLimit: number
@@ -81,6 +83,20 @@ function readAuditSink(sink: unknown): ICacheAdminAuditSink | undefined {
 }
 
 /**
+ * Reads `isGlobal`: a boolean, or absent for `false`.
+ *
+ * @param value - The configured value, as the host wrote it.
+ * @returns The flag.
+ * @throws {CacheException} `INVALID_SCOPE` when the value is declared and is not a boolean.
+ */
+export function readGlobal(value: unknown): boolean {
+  if (value !== undefined && typeof value !== 'boolean') {
+    refuseAdminOption('isGlobal', 'must be a boolean', value)
+  }
+  return value ?? false
+}
+
+/**
  * Merges administration options with defaults, validates them, and freezes the
  * result.
  *
@@ -98,19 +114,26 @@ export function resolveAdminOptions(
     scopes: validateScopes(options.scopes),
     degradedAboveMs: options.degradedAboveMs ?? DEFAULT_DEGRADED_ABOVE_MS,
     probeTimeoutMs: options.probeTimeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS,
+    auditTimeoutMs: options.auditTimeoutMs ?? DEFAULT_AUDIT_TIMEOUT_MS,
     scanLimit: options.scanLimit ?? DEFAULT_SCAN_LIMIT,
     scanRoundsLimit: options.scanRoundsLimit ?? DEFAULT_SCAN_ROUNDS_LIMIT,
     commandBatchLimit: options.commandBatchLimit ?? DEFAULT_COMMAND_BATCH_LIMIT,
     revealLimit: options.revealLimit ?? DEFAULT_REVEAL_LIMIT,
     revealStringLimit: options.revealStringLimit ?? DEFAULT_REVEAL_STRING_LIMIT,
     audit: readAuditSink(options.audit),
-    isGlobal: options.isGlobal ?? false
+    isGlobal: readGlobal(options.isGlobal)
   }
 
   requirePositiveInteger('degradedAboveMs', resolved.degradedAboveMs)
   requirePositiveInteger('probeTimeoutMs', resolved.probeTimeoutMs)
   if (resolved.probeTimeoutMs > MAX_TIMER_DELAY_MS) {
     refuseAdminOption('probeTimeoutMs', 'is too large', resolved.probeTimeoutMs, {
+      max: MAX_TIMER_DELAY_MS
+    })
+  }
+  requirePositiveInteger('auditTimeoutMs', resolved.auditTimeoutMs)
+  if (resolved.auditTimeoutMs > MAX_TIMER_DELAY_MS) {
+    refuseAdminOption('auditTimeoutMs', 'is too large', resolved.auditTimeoutMs, {
       max: MAX_TIMER_DELAY_MS
     })
   }

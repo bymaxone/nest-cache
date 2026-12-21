@@ -216,7 +216,9 @@ const EXEMPT: Record<string, string> = {
   [CACHE_ERROR_CODES.INVALID_QUERY]: FIXED_OR_OWNED,
   [CACHE_ERROR_CODES.AUDIT_ACTOR_REQUIRED]: 'it has no details',
   [CACHE_ERROR_CODES.AUDIT_FAILED]:
-    "its details hold fixed text; the sink's own error rides on `cause` and never in the body"
+    "its details hold fixed text; the sink's own error rides on `cause` and never in the body",
+  [CACHE_ERROR_CODES.AUDIT_UNAVAILABLE]: 'it has no details',
+  [CACHE_ERROR_CODES.SCOPE_NOT_WRITABLE]: FIXED_OR_OWNED
 }
 
 describe('what an error response carries', () => {

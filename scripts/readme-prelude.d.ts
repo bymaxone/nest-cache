@@ -13,6 +13,8 @@ import type {
   PubSubService,
   ScriptManagerService
 } from '@bymax-one/nest-cache'
+import type { CacheAdminAuditEvent } from '@bymax-one/nest-cache/admin'
+import type { CacheAdminActionsService } from '@bymax-one/nest-cache/admin-actions'
 
 declare global {
   /**
@@ -50,6 +52,10 @@ declare global {
   }
   const expected: string
   const next: string
+
+  /** The removal service and the host's own audit writer the `/admin-actions` snippets use. */
+  const actions: CacheAdminActionsService
+  function saveAuditRow(event: CacheAdminAuditEvent): Promise<void>
 
   /** NestJS names a snippet uses without importing them. */
   const NestFactory: typeof NestFactoryClass

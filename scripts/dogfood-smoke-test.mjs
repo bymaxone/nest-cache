@@ -45,6 +45,8 @@ const EXPECTED_DIST_FILES = [
   'dist/shared/index.d.ts',
   'dist/admin/index.mjs',
   'dist/admin/index.d.ts',
+  'dist/admin-actions/index.mjs',
+  'dist/admin-actions/index.d.ts',
   'dist/observability/index.mjs',
   'dist/observability/index.d.ts',
   'dist/idempotency/index.mjs',
@@ -137,7 +139,15 @@ const required = createRequire(process.cwd() + '/probe.cjs')(process.argv[1])
 if (Object.keys(imported).join() !== Object.keys(required).join()) process.exit(6)
 process.stdout.write(JSON.stringify([...seen]))
 `
-for (const entry of ['server', 'admin', 'shared', 'observability', 'idempotency', 'rate-limit']) {
+for (const entry of [
+  'server',
+  'admin',
+  'admin-actions',
+  'shared',
+  'observability',
+  'idempotency',
+  'rate-limit'
+]) {
   // The package imports itself by name, so the `exports` map resolves each subpath as it would
   // for a consumer.
   const specifier = entry === 'server' ? '@bymax-one/nest-cache' : `@bymax-one/nest-cache/${entry}`

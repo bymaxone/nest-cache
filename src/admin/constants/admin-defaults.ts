@@ -25,6 +25,15 @@ export const DEFAULT_DEGRADED_ABOVE_MS = 250
 export const DEFAULT_PROBE_TIMEOUT_MS = 2_000
 
 /**
+ * How long an audit record waits for the sink before the call it guards is refused.
+ *
+ * A sink is the host's code, often a network write. Without a bound, one that never answers holds
+ * every reveal and every action behind it for as long as it is stuck. Longer than a health probe,
+ * because a sink commonly writes to a database rather than answering a `PING`.
+ */
+export const DEFAULT_AUDIT_TIMEOUT_MS = 5_000
+
+/**
  * Most keys a single listing reads before reporting the page incomplete.
  *
  * A cap rather than a full scan: an administration surface asks about keyspaces

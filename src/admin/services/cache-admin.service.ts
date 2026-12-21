@@ -47,6 +47,7 @@ import { requireActor, recordReveal } from '../utils/audit-reveal'
 import { readFilters, readTypeFilter } from '../utils/read-query'
 import { readKeyTtl, readKeyType, readSizeBytes } from '../utils/read-replies'
 import { scanUpTo } from '../utils/read-scan'
+import { refuseKeyPrefix } from '../utils/refuse-key-prefix'
 import { SCAN_END_CURSOR, scanScope } from '../utils/scan-scope'
 import {
   AdminConnectionRegistry,
@@ -242,6 +243,7 @@ export class CacheAdminService {
       pattern: scope.pattern,
       isReadable: scope.isReadable,
       origin: scope.origin,
+      ...(scope.isWritable === undefined ? {} : { isWritable: scope.isWritable }),
       ...(scope.connectionLabel === undefined ? {} : { connectionLabel: scope.connectionLabel }),
       connectionId: scope.connectionLabel ?? DEFAULT_CONNECTION_ID
     }))
@@ -391,7 +393,13 @@ export class CacheAdminService {
       return await this.revealUnaudited(scopeId, key)
     }
     const actor = requireActor(context)
-    return await recordReveal(sink, actor, scopeId, await this.revealUnaudited(scopeId, key))
+    return await recordReveal(
+      sink,
+      actor,
+      scopeId,
+      await this.revealUnaudited(scopeId, key),
+      this.options.auditTimeoutMs
+    )
   }
 
   /**
@@ -464,14 +472,15 @@ export class CacheAdminService {
    * @param scope - A declared scope.
    * @returns The guarded client of the scope's connection, the cache module's by default.
    * @throws {CacheException} `INVALID_SCOPE` when the scope names a connection and this service was
-   *   built without the registry that resolves it, so it never reads another connection's keys.
+   *   built without the registry that resolves it, so it never reads another connection's keys, or
+   *   when the client prefixes its keys.
    */
   private clientOf(scope: CacheScope): IRedisReader {
     const source = this.sourceOf(scope)
     if (source === undefined) {
       throw new CacheException(CACHE_ERROR_CODES.INVALID_SCOPE, { reason: 'connection_unresolved' })
     }
-    return guardClient(source.getClient())
+    return refuseKeyPrefix(guardClient(source.getClient()))
   }
 
   /**

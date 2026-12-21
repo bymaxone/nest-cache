@@ -39,7 +39,9 @@ export const CACHE_ERROR_CODES = literal({
   INVALID_OPTIONS: 'cache.invalid_options',
   INVALID_QUERY: 'cache.invalid_query',
   AUDIT_ACTOR_REQUIRED: 'cache.audit_actor_required',
-  AUDIT_FAILED: 'cache.audit_failed'
+  AUDIT_FAILED: 'cache.audit_failed',
+  AUDIT_UNAVAILABLE: 'cache.audit_unavailable',
+  SCOPE_NOT_WRITABLE: 'cache.scope_not_writable'
 }) satisfies Record<string, `cache.${string}`>
 
 /** Union of every cache error code string value. */

@@ -80,6 +80,8 @@ jobs:
         run: pnpm check:mutants
       - name: The admin subpath issues no mutating command
         run: pnpm check:admin-readonly
+      - name: Check that the removal subpath issues no write but UNLINK
+        run: pnpm check:admin-actions-commands
       - name: The admin subpath reaches Redis only through the reader contract
         run: pnpm check:admin-types
       - name: Choose the revision the baseline is compared with
@@ -131,7 +133,7 @@ jobs:
         run: pnpm build
       - name: Verify build output integrity
         run: |
-          for subpath in server admin observability idempotency rate-limit shared; do
+          for subpath in server admin admin-actions observability idempotency rate-limit shared; do
             for ext in mjs d.ts; do
               if [ ! -f "dist/$subpath/index.$ext" ]; then
                 echo "Missing dist/$subpath/index.$ext"

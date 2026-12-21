@@ -85,15 +85,27 @@ export type {
 export type {
   CacheAdminActor,
   CacheAdminAuditEvent,
+  CacheAdminRemovalEvent,
   CacheAdminRevealContext,
+  CacheAdminRevealEvent,
   ICacheAdminAuditSink
 } from './interfaces/audit.interface'
+
+// Helpers `./admin-actions` shares so the two subpaths agree on scopes, connections and audit.
+// Implementation details: they leave the public surface in 2.0.0.
+export { AdminConnectionRegistry, isClusterClient } from './services/admin-connection-registry'
+export { refuseAdminOption } from './config/refuse-scope-option'
+export { refuseKeyPrefix } from './utils/refuse-key-prefix'
+export { recordBounded } from './utils/audit-record'
+export { requireActor } from './utils/audit-reveal'
+export { SCAN_END_CURSOR, scanScope } from './utils/scan-scope'
 
 // Injection token
 export { BYMAX_CACHE_ADMIN_OPTIONS } from './bymax-cache-admin.constants'
 
 // Defaults, exported so a consumer can document what it did not override
 export {
+  DEFAULT_AUDIT_TIMEOUT_MS,
   DEFAULT_COMMAND_BATCH_LIMIT,
   DEFAULT_DEGRADED_ABOVE_MS,
   DEFAULT_PROBE_TIMEOUT_MS,

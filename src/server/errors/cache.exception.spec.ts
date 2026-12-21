@@ -105,6 +105,8 @@ describe('CacheException', () => {
     [CACHE_ERROR_CODES.INVALID_QUERY, HttpStatus.BAD_REQUEST],
     [CACHE_ERROR_CODES.AUDIT_ACTOR_REQUIRED, HttpStatus.BAD_REQUEST],
     [CACHE_ERROR_CODES.AUDIT_FAILED, HttpStatus.SERVICE_UNAVAILABLE],
+    [CACHE_ERROR_CODES.AUDIT_UNAVAILABLE, HttpStatus.SERVICE_UNAVAILABLE],
+    [CACHE_ERROR_CODES.SCOPE_NOT_WRITABLE, HttpStatus.CONFLICT],
     [CACHE_ERROR_CODES.FLUSH_DISABLED_IN_PRODUCTION, HttpStatus.FORBIDDEN]
   ])('defaults %s to its canonical HTTP status', (code, status) => {
     expect(new CacheException(code).getStatus()).toBe(status)
@@ -144,7 +146,9 @@ describe('CacheException', () => {
       'cache.invalid_options': 500,
       'cache.invalid_query': 400,
       'cache.audit_actor_required': 400,
-      'cache.audit_failed': 503
+      'cache.audit_failed': 503,
+      'cache.audit_unavailable': 503,
+      'cache.scope_not_writable': 409
     })
   })
 

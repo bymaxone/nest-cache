@@ -26,6 +26,7 @@
       "@bymax-one/nest-cache": ["./src/server/index.ts"],
       "@bymax-one/nest-cache/shared": ["./src/shared/index.ts"],
       "@bymax-one/nest-cache/admin": ["./src/admin/index.ts"],
+      "@bymax-one/nest-cache/admin-actions": ["./src/admin-actions/index.ts"],
       "@bymax-one/nest-cache/observability": ["./src/observability/index.ts"],
       "@bymax-one/nest-cache/idempotency": ["./src/idempotency/index.ts"],
       "@bymax-one/nest-cache/rate-limit": ["./src/rate-limit/index.ts"]
