@@ -22,7 +22,7 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 ### Fixed
 
-- `./admin` and `./admin-actions` refuse a connection whose client was built with an ioredis `keyPrefix` (`cache.invalid_scope`, `reason: 'connection_has_key_prefix'`). A scan lists the names Redis stores and every following command prefixes them again, so a read or a removal on such a client named a different key than the one the scope was checked against.
+- `./admin` and `./admin-actions` refuse a connection whose client was built with an ioredis `keyPrefix` (`cache.invalid_scope`, `reason: 'connection_has_key_prefix'`); `./admin-actions` refuses every cluster connection first, with `cache.unsupported_in_cluster`. A scan lists the names Redis stores and every following command prefixes them again, so a read or a removal on such a client named a different key than the one the scope was checked against.
 - README: states that a call refused before the `requested` audit event records no event, so the audit trail holds the removals that were attempted, not the refusals.
 
 ### Changed
