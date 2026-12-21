@@ -7,6 +7,10 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-21
+
+**Breaking: `BymaxCacheAdminModule` and `BymaxCacheAdminActionsModule` refuse an `isGlobal` that is not a boolean, and `./admin` and `./admin-actions` refuse a connection built with a Redis `keyPrefix`.** See "Apply to a consumer".
+
 ### Added
 
 - `./admin`: `listKeys` filters by Redis `type` and `expiry` and reports `scannedCount` and the applied `filters`; `countKeys(scope, { cursor, type })` counts a scope's keys within the scan round bound, including a scope with `isReadable: false`; `stats()` reports `keyspace` per database; `config()` reports the connection's database, the admin limits and `isRevealAudited`.
@@ -15,6 +19,11 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 - Error codes `cache.invalid_query` (400), `cache.audit_actor_required` (400) and `cache.audit_failed` (503).
 - The `@bymax-one/nest-cache/admin-actions` subpath: `BymaxCacheAdminActionsModule` and `CacheAdminActionsService` with `deleteKey` and `invalidatePrefix`. A scope allows removal only with the new `isWritable: true`, independent of `isReadable`. Each removal is audited before it writes (the `audit` sink is required, `cache.audit_unavailable` (503) at boot without one), bounded by `invalidateRoundsLimit` and `unlinkBatchLimit`, resumable by cursor, glob-escaped in `MATCH`, refused where a non-writable scope also covers the key on any connection (counted in `skippedCount`; `areConnectionsDisjoint: true` limits the veto to the same provider or client), and supports a dry run. `UNLINK` is the only write it sends, enforced by `pnpm check:admin-actions-commands`. A Cluster connection fails with `cache.unsupported_in_cluster`.
 - `./admin`: `CacheScope.isWritable`, the option `auditTimeoutMs` (default 5000 ms; a sink that does not answer in time counts as one that cannot record), and the error code `cache.scope_not_writable` (409).
+
+### Fixed
+
+- `./admin` and `./admin-actions` refuse a connection whose client was built with an ioredis `keyPrefix` (`cache.invalid_scope`, `reason: 'connection_has_key_prefix'`); `./admin-actions` refuses every cluster connection first, with `cache.unsupported_in_cluster`. A scan lists the names Redis stores and every following command prefixes them again, so a read or a removal on such a client named a different key than the one the scope was checked against.
+- README: states that a call refused before the `requested` audit event records no event, so the audit trail holds the removals that were attempted, not the refusals.
 
 ### Changed
 
@@ -27,6 +36,7 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 - A consumer that builds its own `RedisStats`, `CacheConfig`, `KeyspacePage` or `IRedisReader` value, for example a fake in a test, must add the new fields. A consumer that reads `listScopes()` as `CacheScope[]` should read it as `ListedScope[]`.
 - A consumer that exposes `revealValue` over a route should configure `audit` and pass the caller as `actor`; the actor `id` is stored by the sink, so use an opaque identifier.
 - A consumer that passes `isGlobal` from an environment variable must convert it to a boolean first; a string now stops the boot.
+- A consumer that gives `./admin` or `./admin-actions` a connection built with `keyPrefix` must give those subpaths a client without one: the same Redis, a dedicated connection declared on the scope, with `keyPrefix` left unset or empty. A prefixed connection is refused with `cache.invalid_scope`.
 
 ## [1.6.1] - 2026-12-16
 
@@ -1442,7 +1452,8 @@ type or export moved.
 - Published with npm OIDC provenance — no long-lived tokens
 - Zero direct runtime dependencies (`dependencies: {}`) — `ioredis` and NestJS via peer deps
 
-[Unreleased]: https://github.com/bymaxone/nest-cache/compare/v1.6.1...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-cache/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/bymaxone/nest-cache/compare/v1.6.1...v1.7.0
 [1.6.1]: https://github.com/bymaxone/nest-cache/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/bymaxone/nest-cache/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/bymaxone/nest-cache/compare/v1.4.0...v1.5.0
