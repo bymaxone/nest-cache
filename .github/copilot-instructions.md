@@ -22,8 +22,10 @@ pnpm size             # bundle-size gate (scripts/check-size.mjs)
 src/
   server/         →  exported as "."                (NestJS module, services, connection manager, DI tokens, errors)
   admin/          →  exported as "./admin"          (read-only administration)
+  admin-actions/  →  exported as "./admin-actions"  (scoped, audited removal; UNLINK only)
   observability/  →  exported as "./observability"  (connection and operation metrics, readiness, log events)
   idempotency/    →  exported as "./idempotency"    (Redis idempotency store)
+  rate-limit/     →  exported as "./rate-limit"     (Redis store for the nest-core rate limiter)
   shared/         →  exported as "./shared"         (zero-dependency types + constants shared with consumers)
 ```
 

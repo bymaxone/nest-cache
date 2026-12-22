@@ -3,7 +3,7 @@
 > **Type:** npm public library (NOT an application)
 > **Package:** `@bymax-one/nest-cache` — typed Redis cache for NestJS based on ioredis 6, with namespace strategy, Pub/Sub and Lua script management
 > **Runtime:** Node.js 26+ | ESM only | Zero direct dependencies (functionality via peer deps)
-> **Status:** v1.5.0 — 100% coverage, 100% mutation score. Ships the `./admin` subpath (read-only administration) and the optional `./observability` subpath; the namespace is rejected when it carries a Redis glob metacharacter, because `flushNamespace` builds a destructive match pattern from it. See [docs/mutation_testing_results.md](./docs/mutation_testing_results.md).
+> **Status:** v1.7.1 — 100% coverage, 100% mutation score. Ships the `./admin` subpath (read-only administration), `./admin-actions` (scoped, audited removal) and the optional `./observability`, `./idempotency` (Redis idempotency store) and `./rate-limit` (Redis rate-limit store) subpaths, next to `./shared`; the namespace is rejected when it carries a Redis glob metacharacter, because `flushNamespace` builds a destructive match pattern from it. See [docs/mutation_testing_results.md](./docs/mutation_testing_results.md).
 
 ---
 
@@ -28,7 +28,7 @@
 **4. Security — Non-Negotiable**
 
 - **Namespace every key** via the key builder — never expose raw `getClient()` keys that bypass namespacing (tenant isolation).
-- **`prefix` and `id` are caller-owned:** under the default `keyEscaping: 'legacy'`, `KeyBuilder` rejects only empty values, so a separator inside either collides (`build('a','b:c') === build('a:b','c')`) and a glob metacharacter in `prefix` widens `keys()`/`scan()` within the namespace. Set `keyEscaping: 'strict'` to escape each part (`%`, every separator character, prefix glob metacharacters, unpaired surrogates), which makes the composition injective; under `'legacy'` reject or escape them yourself with `KeyBuilder.escapePart`. Never apply `encodeURIComponent` per field under `'strict'` (it is escaped twice), and keep the separator free of `%` under `'strict'`.
+- **`prefix` and `id` are caller-owned:** `KeyBuilder` refuses empty values and unpaired surrogates in both modes (`KeyBuilder.escapePart` turns a surrogate into a `%uXXXX` token, so escape it first); under the default `keyEscaping: 'legacy'` it checks nothing else, so a separator inside either collides (`build('a','b:c') === build('a:b','c')`) and a glob metacharacter in `prefix` widens `keys()`/`scan()` within the namespace. Set `keyEscaping: 'strict'` to escape each part (`%`, every separator character, prefix glob metacharacters), which makes the composition injective; under `'legacy'` reject or escape them yourself with `KeyBuilder.escapePart`. Never apply `encodeURIComponent` per field under `'strict'` (it is escaped twice), and keep the separator free of `%` under `'strict'`.
 - **Deserialization fails closed on malformed input** — a payload that is not valid JSON, or that a custom serializer cannot decode, throws `CacheException(DESERIALIZATION_FAILED)`, never a partial value; valid JSON is not validated against `T`, so callers validate the shape of untrusted data.
 - **Never log or echo secret values** — no part of a stored value appears in an error `details` (fixed text and length only).
 - `flushNamespace` is disabled in production unless an explicit flag is set (`FLUSH_DISABLED_IN_PRODUCTION`).
@@ -65,6 +65,8 @@
 | `./admin`         | Read-only administration (health, INFO, keyspace)                                              | NestJS 12, ioredis 6, the server entry                                                      |
 | `./admin-actions` | Scoped, audited removal (`deleteKey`, `invalidatePrefix`) over scopes a host declares writable | NestJS 12, ioredis 6, the server entry, `./admin`                                           |
 | `./observability` | Connection/operation/backlog metrics, readiness indicator, log events                          | NestJS 12, the server entry, optional peers `@bymax-one/nest-core`, `@prometheus-io/client` |
+| `./idempotency`   | Redis store for HTTP idempotency keys (`RedisIdempotencyStore`)                                | NestJS 12, ioredis 6, the server entry, `@bymax-one/nest-core` (types only)                 |
+| `./rate-limit`    | Redis store for rate-limit counters and blocks (`RedisRateLimitStore`)                         | NestJS 12, ioredis 6, the server entry, `@bymax-one/nest-core` (types only)                 |
 | `./shared`        | Types + constants (zero deps)                                                                  | None                                                                                        |
 
 **`./admin` rules.** Privileged and deliberately separate — never fold it into `.`.

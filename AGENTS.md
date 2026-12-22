@@ -40,7 +40,8 @@ public, MIT, zero-runtime-dependency package.
   server surface and `./admin` by package specifier), `./observability` (optional: connection, operation and Pub/Sub metrics, a
   readiness indicator and log events; the one entry that loads the optional peers
   `@bymax-one/nest-core` and `@prometheus-io/client`), `./idempotency` (Redis
-  idempotency store) and `./shared` (zero-dependency types + constants).
+  idempotency store), `./rate-limit` (Redis store for the `@bymax-one/nest-core` rate limiter) and
+  `./shared` (zero-dependency types + constants).
 - **Dynamic module:** `BymaxCacheModule.forRoot()` / `forRootAsync()` built on
   `ConfigurableModuleBuilder`, global by default via `setExtras` →
   `DynamicModule.global` (not a manual `@Global()` — see spec §0).
