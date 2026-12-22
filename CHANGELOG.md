@@ -7,6 +7,8 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-21
+
 ### Fixed
 
 - A cluster connection on ioredis 6.2.0 or later keeps `commandTimeoutIncludesOfflineQueue` from `cluster.options`; it was dropped when a getter-backed options object was copied, so the command timeout could not be made to include the cluster offline queue.
@@ -1456,7 +1458,8 @@ type or export moved.
 - Published with npm OIDC provenance — no long-lived tokens
 - Zero direct runtime dependencies (`dependencies: {}`) — `ioredis` and NestJS via peer deps
 
-[Unreleased]: https://github.com/bymaxone/nest-cache/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-cache/compare/v1.7.1...HEAD
+[1.7.1]: https://github.com/bymaxone/nest-cache/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/bymaxone/nest-cache/compare/v1.6.1...v1.7.0
 [1.6.1]: https://github.com/bymaxone/nest-cache/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/bymaxone/nest-cache/compare/v1.5.0...v1.6.0
