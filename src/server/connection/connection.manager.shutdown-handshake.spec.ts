@@ -29,6 +29,25 @@ const REPLIES: Readonly<Record<string, string>> = {
   CLIENT: '+OK\r\n'
 }
 
+/**
+ * Closes of what a test opened: its servers and its clients. A test that fails before its own close
+ * would leave them listening, and a close that throws midway leaves its client connected.
+ */
+const closers: Array<() => void> = []
+
+afterEach(() => {
+  for (const close of closers.splice(0)) close()
+})
+
+/** Hard-disconnects the client of a manager; one whose boot failed has no client to give. */
+const disconnectClientOf = (manager: ConnectionManager): void => {
+  try {
+    manager.getClient().disconnect()
+  } catch {
+    // A failed boot already ended the client.
+  }
+}
+
 /** A server that stops the handshake at `stage`. */
 async function stallingServer(stage: Stage): Promise<{ port: number; close: () => void }> {
   const sockets: Socket[] = []
@@ -47,13 +66,12 @@ async function stallingServer(stage: Stage): Promise<{ port: number; close: () =
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   const address = server.address()
-  return {
-    port: typeof address === 'object' && address !== null ? address.port : 0,
-    close: (): void => {
-      sockets.forEach((socket) => socket.destroy())
-      server.close()
-    }
+  const close = (): void => {
+    sockets.forEach((socket) => socket.destroy())
+    server.close()
   }
+  closers.push(close)
+  return { port: typeof address === 'object' && address !== null ? address.port : 0, close }
 }
 
 /** Long enough for the handshake to reach its stage, and for a late event to arrive. */
@@ -78,6 +96,7 @@ async function managerAt(stage: Stage): Promise<{
       }
     }
   )
+  closers.push(() => disconnectClientOf(manager))
   return { manager, errors, close: server.close }
 }
 
@@ -104,6 +123,7 @@ describe.each(STAGES)('a shutdown %s', (stage) => {
   it('reports nothing when the subscriber closes', async () => {
     const { manager, errors, close } = await managerAt(stage)
     const subscriber = manager.createSubscriberClient()
+    closers.push(() => subscriber.disconnect())
     await settle()
     expect(subscriber.status).toBe('connect')
 

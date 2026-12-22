@@ -58,9 +58,27 @@ const thrownBy = async (run: () => Promise<unknown> | unknown): Promise<CacheExc
   throw new Error('expected the call to throw')
 }
 
+// The wait for a ready client must end within the test's own time limit (Jest: 5 s).
+// The library default is 10 s, so a test that fails first would leave its timer to fire in the next.
+const BOOT_WAIT_MS = 1_000
+
+// A test that fails before it settles the boot leaves the connect timer armed. Ending every client
+// it made settles that wait inside the test; the `end` refusal carries no driver error to redact.
+afterEach(() => {
+  for (const client of [...instances]) client.emit('end')
+})
+
+/** A manager on a client that stays 'wait' until the test settles it. */
+const managerOnFakeClient = (): ConnectionManager => {
+  const manager = new ConnectionManager(
+    applyDefaults({ connection: { host: 'h', connectTimeout: BOOT_WAIT_MS } })
+  )
+  return manager
+}
+
 /** A manager whose client errors with the poisoned message before it is ready. */
 const bootWithPoisonedError = async (): Promise<void> => {
-  const manager = new ConnectionManager(applyDefaults({ connection: { host: 'h' } }))
+  const manager = managerOnFakeClient()
   const init = manager.onModuleInit()
   instances[0]?.emit('error', new Error(POISON))
   await init
@@ -69,7 +87,7 @@ const bootWithPoisonedError = async (): Promise<void> => {
 /** A script registry whose `EVALSHA` rejects with the poisoned message. */
 const poisonedScript = (): Promise<unknown> => {
   const options = applyDefaults({
-    connection: { host: 'h' },
+    connection: { host: 'h', connectTimeout: BOOT_WAIT_MS },
     scripts: [{ name: 'cas', lua: 'return 1' }]
   })
   const connection = new ConnectionManager(options)
@@ -112,7 +130,7 @@ const CASES: readonly {
     name: 'a later call after that failed boot',
     code: CACHE_ERROR_CODES.CONNECTION_FAILED,
     make: async (): Promise<CacheException> => {
-      const manager = new ConnectionManager(applyDefaults({ connection: { host: 'h' } }))
+      const manager = managerOnFakeClient()
       const init = manager.onModuleInit()
       instances[0]?.emit('error', new Error(POISON))
       await init.catch(() => undefined)
