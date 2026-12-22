@@ -54,12 +54,25 @@ beforeEach(() => {
   clusterInstances = []
 })
 
+// The wait for a ready client must end within the test's own time limit (Jest: 5 s).
+// The library default is 10 s, so a test that fails first would leave its timer to fire in the next.
+const BOOT_WAIT_MS = 1_000
+
+// A test that fails before it settles the boot leaves the connect timer armed. Ending every client
+// it made settles that wait inside the test; the `end` refusal carries no driver error to redact.
+afterEach(() => {
+  for (const client of [...redisInstances, ...clusterInstances]) client.emit('end')
+})
+
 /** Builds a manager from resolved defaults plus an optional events bag. */
 const makeManager = (
   options: Partial<BymaxCacheModuleOptions>,
   events?: ICacheEvents
 ): ConnectionManager => {
-  const resolved: ResolvedOptions = applyDefaults({ connection: { host: 'h' }, ...options })
+  const resolved: ResolvedOptions = applyDefaults({
+    connection: { host: 'h', connectTimeout: BOOT_WAIT_MS },
+    ...options
+  })
   return new ConnectionManager(resolved, events)
 }
 

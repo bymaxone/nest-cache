@@ -17,6 +17,25 @@ import { ConnectionManager } from './connection.manager'
 /** Long enough for the drop to be seen, and for a late event to arrive. */
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 150))
 
+/**
+ * Closes of what a test opened: its servers and its clients. A test that fails before its own close
+ * would leave them listening, and a close that throws midway leaves its client connected.
+ */
+const closers: Array<() => void> = []
+
+afterEach(() => {
+  for (const close of closers.splice(0)) close()
+})
+
+/** Hard-disconnects the client of a manager; one whose boot failed has no client to give. */
+const disconnectClientOf = (manager: ConnectionManager): void => {
+  try {
+    manager.getClient().disconnect()
+  } catch {
+    // A failed boot already ended the client.
+  }
+}
+
 /** A manager in its retry delay, on a server that answered `HELLO` and dropped the socket. */
 async function managerAfterDrop(enableOfflineQueue = false): Promise<{
   manager: ConnectionManager
@@ -52,19 +71,16 @@ async function managerAfterDrop(enableOfflineQueue = false): Promise<{
       }
     }
   )
+  const close = (): void => {
+    sockets.forEach((socket) => socket.destroy())
+    server.close()
+  }
+  closers.push(close, () => disconnectClientOf(manager))
   const boot = manager.onModuleInit().catch((error: unknown) => error)
   const client = manager.getClient()
   await settle()
   expect(client.status).toBe('reconnecting')
-  return {
-    manager,
-    errors,
-    boot,
-    close: (): void => {
-      sockets.forEach((socket) => socket.destroy())
-      server.close()
-    }
-  }
+  return { manager, errors, boot, close }
 }
 
 describe('a shutdown after the socket dropped mid-handshake', () => {

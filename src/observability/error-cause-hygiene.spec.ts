@@ -92,6 +92,9 @@ async function boot(
       enableReadyCheck: false,
       maxRetriesPerRequest: 0,
       retryStrategy: () => null,
+      // The wait for a ready client must end within the test's own time limit (Jest: 5 s).
+      // The library default is 10 s, so a test that fails first would leave its timer to fire in the next.
+      connectTimeout: 1_000,
       ...connection
     },
     scripts: [{ name: 'touch', lua: 'return 1' }],
