@@ -73,8 +73,7 @@ const makeManager = (
     connection: { host: 'h', connectTimeout: BOOT_WAIT_MS },
     ...options
   })
-  const manager = new ConnectionManager(resolved, events)
-  return manager
+  return new ConnectionManager(resolved, events)
 }
 
 describe('ConnectionManager boot wait', () => {

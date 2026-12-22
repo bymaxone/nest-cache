@@ -70,10 +70,9 @@ afterEach(() => {
 
 /** A manager on a client that stays 'wait' until the test settles it. */
 const managerOnFakeClient = (): ConnectionManager => {
-  const manager = new ConnectionManager(
+  return new ConnectionManager(
     applyDefaults({ connection: { host: 'h', connectTimeout: BOOT_WAIT_MS } })
   )
-  return manager
 }
 
 /** A manager whose client errors with the poisoned message before it is ready. */
