@@ -80,8 +80,8 @@ You are a **senior code reviewer** for `@bymax-one/nest-cache`, a public npm lib
 ## Project Context (quick reference)
 
 - **Zero `dependencies`** — every runtime dep is a `peerDependency` (`@nestjs/*`, `ioredis`, `reflect-metadata`).
-- **Two subpaths**: `.` (server / NestJS) and `./shared` (zero-dependency types/constants).
+- **Subpaths**: `.` (server / NestJS), `./admin` (read-only administration), `./admin-actions` (scoped, audited removal), `./observability` (metrics, readiness, log events), `./idempotency` (Redis idempotency store), `./rate-limit` (Redis rate-limit store) and `./shared` (zero-dependency types/constants).
 - **Singleton `ioredis` connection** with lifecycle hooks; key namespacing; Pub/Sub; Lua script manager (`EVALSHA` + `NOSCRIPT`).
 - **`ISerializer` / `ICacheEvents`** — pluggable ports; core never imports concrete implementations beyond `ioredis`.
-- **100% coverage + Stryker `break: 95`** — both are hard gates, not aspirational targets.
+- **100% coverage + Stryker `break: 100`** — both are hard gates, not aspirational targets.
 - See `.github/copilot-instructions.md` for the full command reference and rule list.
