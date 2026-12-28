@@ -22,10 +22,12 @@ const config: Config = {
   // Watchman can stall on its cookie file, and a mutant a test kills is then reported as a timeout.
   watchman: false,
   // `promise-statics.scan.spec.ts` reads the text of `src`, which the sandbox copies instrument, so it
-  // fails the dry run.
+  // fails the dry run. `mutate-const-tables.spec.ts` runs a repository script on fixture directories
+  // and touches no code in `src`, so it kills no mutant; `pnpm test` still runs it.
   testPathIgnorePatterns: [
     ...(base.testPathIgnorePatterns ?? ['/node_modules/']),
-    '/promise-statics\\.scan\\.spec\\.ts$'
+    '/promise-statics\\.scan\\.spec\\.ts$',
+    '/mutate-const-tables\\.spec\\.ts$'
   ]
 }
 

@@ -7,7 +7,15 @@
  * Layer: repository tooling, tests.
  */
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
@@ -53,7 +61,11 @@ function repo(files: Record<string, string>, required: readonly string[]): strin
       "const text = readFileSync(file, 'utf8')",
       "appendFileSync('log.jsonl', JSON.stringify(text) + '\\n')",
       `const required = ${JSON.stringify(required)}`,
-      'process.exit(required.every((snippet) => text.includes(snippet)) ? 0 : 1)'
+      'if (!required.every((snippet) => text.includes(snippet))) {',
+      // The script counts a kill only from a test summary that names a failed test.
+      "  console.error('Tests:       1 failed, 1 total')",
+      '  process.exit(1)',
+      '}'
     ].join('\n')
   )
   symlinkSync(REPOSITORY_MODULES, join(root, 'node_modules'))
@@ -64,11 +76,14 @@ function repo(files: Record<string, string>, required: readonly string[]): strin
   return root
 }
 
+/**
+ * The checker as a test command. It already says `--runInBand`, so the script has no second
+ * spelling of it to try on the unmutated file.
+ */
+const CHECKER = ['--', 'node', 'checker.mjs', '{file}', '--runInBand'] as const
+
 /** Runs the script against `root`, with the checker as the test command unless `args` say otherwise. */
-function run(
-  root: string,
-  args: readonly string[] = ['--', 'node', 'checker.mjs', '{file}']
-): Result {
+function run(root: string, args: readonly string[] = CHECKER): Result {
   const result = spawnSync('node', [SCRIPT, '--root', root, ...args], {
     encoding: 'utf8',
     env: ENV
@@ -76,9 +91,14 @@ function run(
   return { status: result.status, stdout: result.stdout, stderr: result.stderr }
 }
 
-/** The texts the checker saw, one per run: the unmutated baseline first, then each mutant. */
+/**
+ * The texts the checker saw, one per run: the unmutated baseline of each table file first, then
+ * each mutant. Empty when the checker never ran.
+ */
 function seen(root: string): string[] {
-  return readFileSync(join(root, 'log.jsonl'), 'utf8')
+  const log = join(root, 'log.jsonl')
+  if (!existsSync(log)) return []
+  return readFileSync(log, 'utf8')
     .split('\n')
     .filter((line) => line !== '')
     .map((line) => JSON.parse(line) as string)
@@ -91,6 +111,21 @@ afterAll(() => {
 const TABLE = 'export const T = { a: 1, b: 2 } as const\n'
 
 describe('mutate-const-tables', () => {
+  // A symlinked directory is a second spelling of the script's path; a skipped run exits 0.
+  it('should run when its path goes through a symlink', () => {
+    const root = repo({ 'src/table.ts': TABLE }, ['a: 1'])
+    symlinkSync(dirname(SCRIPT), join(root, 'linked'), 'dir')
+    const linked = join(root, 'linked', 'mutate-const-tables.mjs')
+
+    const result = spawnSync('node', [linked, '--root', root, ...CHECKER], {
+      encoding: 'utf8',
+      env: ENV
+    })
+
+    expect(result.status).toBe(1)
+    expect(result.stdout).toContain('2 mutant(s) survived')
+  })
+
   // A checker that pins every entry by exact text kills the removal and the bump of each one.
   it('should kill every mutant of a table the command pins in full', () => {
     const root = repo({ 'src/table.ts': TABLE }, ['a: 1', 'b: 2'])
@@ -172,8 +207,59 @@ describe('mutate-const-tables', () => {
 
     const result = run(root)
 
-    expect(seen(root)).toHaveLength(1)
+    expect(seen(root)).toHaveLength(0)
     expect(result.status).toBe(0)
+  })
+
+  // A run that tested nothing must not read as a run that killed everything.
+  it('should say there was no table to mutate, and exit 0, when no --only was given', () => {
+    const root = repo({ 'src/table.ts': 'export const U = { z: 1 }\n' }, [])
+
+    const result = run(root)
+
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('There is no `as const` table to mutate; nothing was tested.')
+    expect(result.stdout).not.toContain('Every mutant')
+    expect(seen(root)).toHaveLength(0)
+  })
+
+  it.each([
+    ['a path that does not exist', 'no-such-path'],
+    ['a file with no `as const` table', 'plain']
+  ])('should exit 2 and name --only when it matches %s', (_name, only) => {
+    const root = repo({ 'src/plain.ts': 'export const U = { z: 1 }\n', 'src/table.ts': TABLE }, [])
+
+    const result = run(root, ['--only', only, ...CHECKER])
+
+    expect(result.status).toBe(2)
+    expect(result.stderr).toContain(
+      `No \`as const\` table matched --only "${only}"; nothing was tested.`
+    )
+    expect(result.stdout).not.toContain('Every mutant')
+    expect(seen(root)).toHaveLength(0)
+  })
+
+  it('should count the killed mutants and the files on success', () => {
+    const root = repo({ 'src/one.ts': TABLE, 'src/two.ts': TABLE.replace('T', 'U') }, [
+      'a: 1',
+      'b: 2'
+    ])
+
+    const result = run(root)
+
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain(
+      'Every mutant of every `as const` table was killed. 8 mutants in 2 files.'
+    )
+  })
+
+  it('should count one file and one mutant in the singular', () => {
+    const root = repo({ 'src/one.ts': "export const T = ['a'] as const\n" }, ["'a'"])
+
+    const result = run(root, ['--only', 'one', ...CHECKER])
+
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('was killed. 1 mutant in 1 file.')
   })
 
   // Specs, tests, declaration files and barrels never hold a table worth mutating.
@@ -184,7 +270,7 @@ describe('mutate-const-tables', () => {
 
       run(root)
 
-      expect(seen(root)).toHaveLength(1)
+      expect(seen(root)).toHaveLength(0)
     }
   )
 
@@ -192,7 +278,7 @@ describe('mutate-const-tables', () => {
   it('should mutate only the files matching --only', () => {
     const root = repo({ 'src/one.ts': TABLE, 'src/two.ts': TABLE.replace('T', 'U') }, [])
 
-    run(root, ['--only', 'two', '--', 'node', 'checker.mjs', 'src/two.ts'])
+    run(root, ['--only', 'two', ...CHECKER])
 
     expect(seen(root)).toHaveLength(5)
   })
@@ -201,7 +287,7 @@ describe('mutate-const-tables', () => {
   it('should mutate only the files under --src', () => {
     const root = repo({ 'lib/one.ts': TABLE, 'src/two.ts': TABLE }, [])
 
-    run(root, ['--src', 'lib', '--', 'node', 'checker.mjs', 'lib/one.ts'])
+    run(root, ['--src', 'lib', ...CHECKER])
 
     expect(seen(root)).toHaveLength(5)
   })
@@ -214,11 +300,10 @@ describe('mutate-const-tables', () => {
       "import { appendFileSync } from 'node:fs'\nappendFileSync('env.log', `${process.argv[2]}|${process.env.MUTATED_FILE}\\n`)\n"
     )
 
-    run(root, ['--', 'node', 'env.mjs', '{file}'])
+    run(root, ['--', 'node', 'env.mjs', '{file}', '--runInBand'])
 
     const lines = readFileSync(join(root, 'env.log'), 'utf8').split('\n').filter(Boolean)
-    expect(lines[0]).toBe('|')
-    expect(lines.slice(1)).toEqual(Array<string>(4).fill('src/table.ts|src/table.ts'))
+    expect(lines).toEqual(Array<string>(5).fill('src/table.ts|src/table.ts'))
   })
 
   // With no command the tool cannot run anything; it must say how to call it.
@@ -238,7 +323,7 @@ describe('mutate-const-tables', () => {
     const result = run(root)
 
     expect(result.status).toBe(2)
-    expect(result.stderr).toContain('fails on the unmutated tree')
+    expect(result.stderr).toContain('fails on the unmutated file src/table.ts')
     expect(seen(root)).toHaveLength(1)
   })
   // An inner object is part of the table it sits in, so its entries are mutated too.
@@ -267,9 +352,9 @@ describe('mutate-const-tables', () => {
     expect(seen(root)).toContain('export const T = { b: 2 } as const\n')
   })
 
-  // Only a plain decimal integer is bumped: adding one to a float, a hex, an exponent or a value
+  // A plain decimal integer is bumped elsewhere in this suite; adding one to a float, a hex, an exponent or a value
   // past 2^53 would change nothing, or something other than adding one. Those are only removed.
-  it('should bump a plain integer and only remove other forms of number', () => {
+  it('should only remove a float, a hex, an exponent and a value past 2^53, one mutant each', () => {
     const source = 'export const T = { f: 1.5, h: 0x10, e: 1e3, big: 9007199254740992 } as const\n'
     const root = repo({ 'src/table.ts': source }, [])
 
