@@ -10,6 +10,9 @@ import { FakeStore, SCOPES, world } from './__tests__/actions.fixtures'
 
 const CONTEXT = { actor: { id: 'op-1', tenantId: 't-1' } }
 
+/** Who asked and on which scope: every audit event of a prefix removal must carry both. */
+const WHO_AND_WHERE = { scopeId: 'app', actor: CONTEXT.actor }
+
 /** Runs a call and returns the code it was refused with, or `undefined` when it succeeded. */
 async function refusedWith(call: () => Promise<unknown>): Promise<string | undefined> {
   try {
@@ -275,7 +278,7 @@ describe('invalidatePrefix', () => {
     expect(store.commands).not.toContain('UNLINK')
     expect(store.keys.size).toBe(3)
     expect(sink.events).toHaveLength(1)
-    expect(sink.events[0]).toMatchObject({ isDryRun: true, prefix: 'app:' })
+    expect(sink.events[0]).toMatchObject({ ...WHO_AND_WHERE, isDryRun: true, prefix: 'app:' })
   })
 
   it('audits the request before the first command and the counts after the run', async () => {
@@ -286,12 +289,18 @@ describe('invalidatePrefix', () => {
     expect(trace).toEqual(['audit:requested', 'SCAN', 'UNLINK', 'audit:completed'])
     expect(sink.events).toHaveLength(2)
     expect(sink.events[0]).toMatchObject({
+      ...WHO_AND_WHERE,
       action: 'invalidate_prefix',
       phase: 'requested',
       prefix: 'app:',
       isDryRun: false
     })
-    expect(sink.events[1]).toMatchObject({ phase: 'completed', removedCount: 1, skippedCount: 1 })
+    expect(sink.events[1]).toMatchObject({
+      ...WHO_AND_WHERE,
+      phase: 'completed',
+      removedCount: 1,
+      skippedCount: 1
+    })
   })
 
   it('touches nothing when the sink fails on the request event', async () => {
@@ -452,7 +461,9 @@ describe('a removal that fails after it was requested', () => {
       'requested',
       'failed'
     ])
+    expect(sink.events[0]).toMatchObject({ ...WHO_AND_WHERE, phase: 'requested' })
     expect(sink.events[1]).toMatchObject({
+      ...WHO_AND_WHERE,
       action: 'invalidate_prefix',
       phase: 'failed',
       removedCount: 2,
